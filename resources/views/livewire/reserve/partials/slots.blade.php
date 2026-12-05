@@ -1,0 +1,15 @@
+{{-- ปุ่มรอบเรือกริด 2 คอลัมน์: จำนวนรอบในหัวข้อนับจากรอบจริงของวันนั้นในฐานข้อมูล --}}
+<section aria-labelledby="slots-{{ $key }}">
+    <h2 id="slots-{{ $key }}" class="mb-3 font-semibold">{{ $heading }} ({{ $slots->count() }} รอบต่อวัน)</h2>
+    @if ($slots->isEmpty())
+        <p class="rounded-control bg-slate-100 p-4 text-slate-600">วันที่เลือกยังไม่มีรอบเรือ ลองเลือกวันอื่น</p>
+    @else
+        <div class="grid grid-cols-2 gap-3">
+            @foreach ($slots as $slot)
+                <x-ui.time-slot wire:key="{{ $key }}-{{ $slot['trip']->id }}" :time="$slot['trip']->departs_at->format('H:i')"
+                                :state="$slot['state']" :note="$slot['note']" wire:click="{{ $action }}({{ $slot['trip']->id }})" />
+            @endforeach
+        </div>
+    @endif
+    @error($field)<x-ui.alert class="mt-3">{{ $message }}</x-ui.alert>@enderror
+</section>
