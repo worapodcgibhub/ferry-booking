@@ -9,7 +9,11 @@ class Booking extends Model
     protected $guarded = [];
     protected $casts = [
         'expires_at' => 'datetime', 'seats_released_at' => 'datetime', 'confirmed_at' => 'datetime',
+        'has_pet' => 'boolean', 'child_ages' => 'array',
     ];
+
+    /** "มาโดย" ของผู้จอง */
+    public const ARRIVAL_LABELS = ['car' => 'ขับรถ', 'plane' => 'เครื่องบิน', 'tour_bus' => 'รถทัวร์'];
 
     public const BOOKING_LABELS = [
         'pending' => 'รอดำเนินการ', 'confirmed' => 'ยืนยันแล้ว', 'cancelled' => 'ยกเลิก', 'expired' => 'หมดเวลา',

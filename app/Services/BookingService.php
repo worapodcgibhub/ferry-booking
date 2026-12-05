@@ -22,6 +22,7 @@ class BookingService
     /**
      * สร้างการจอง และกันที่นั่งครบทุกขาในธุรกรรมเดียว
      * $data: outbound_trip_id, return_trip_id?, passengers, contact_name, contact_phone, contact_email, idempotency_key
+     *        + ข้อมูลผู้จองเพิ่มเติม (ไม่บังคับ) ดู bookerDetails()
      */
     public function create(array $data): Booking
     {
@@ -73,7 +74,7 @@ class BookingService
                     'passengers' => $passengers,
                     'total_amount' => 0,
                     'expires_at' => now()->addMinutes(config('ferry.hold_minutes')),
-                ]);
+                ] + $this->bookerDetails($data));
 
                 $total = 0;
                 foreach (['outbound' => $outbound, 'return' => $return] as $direction => $trip) {
@@ -102,6 +103,31 @@ class BookingService
             }
             throw $e;
         }
+    }
+
+    /**
+     * ข้อมูลผู้จองเพิ่มเติม (ไม่บังคับ): ส่งมาเฉพาะคีย์ที่มี ที่ไม่ส่งได้ค่าว่าง/ค่าเริ่มต้นของคอลัมน์
+     * emergency_phone, arrival_by, has_pet, dropoff_place, pickup_place, child_ages
+     */
+    private function bookerDetails(array $data): array
+    {
+        $text = fn (?string $v) => ($v = trim((string) $v)) === '' ? null : $v;
+        $map = [
+            'emergency_phone' => fn ($v) => $text($v) === null ? null : Booking::normalizePhone($v),
+            'arrival_by' => $text,
+            'has_pet' => fn ($v) => (bool) $v,
+            'dropoff_place' => $text,
+            'pickup_place' => $text,
+            'child_ages' => fn ($v) => $v === null ? null : array_map('intval', array_values((array) $v)),
+        ];
+        $out = [];
+        foreach ($map as $key => $cast) {
+            if (array_key_exists($key, $data)) {
+                $out[$key] = $cast($data[$key]);
+            }
+        }
+
+        return $out;
     }
 
     /** ส่งหลัง commit แล้วเท่านั้น ถ้าส่งไม่สำเร็จให้บันทึก log และการจองยังสำเร็จตามปกติ */
