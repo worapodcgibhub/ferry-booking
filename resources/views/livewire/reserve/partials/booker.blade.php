@@ -51,14 +51,14 @@
         <div class="divide-y divide-slate-100 rounded-card border border-slate-200 px-4">
             {{-- wire:key มีค่าสูงสุดอยู่ด้วย: ค่าสูงสุดเปลี่ยนแล้ว Alpine ต้องเริ่มใหม่ (x-data ไม่อ่านค่าใหม่หลัง morph) --}}
             <x-ui.stepper wire:key="pax-total-{{ $maxPax }}" label="ผู้โดยสารรวม" :value="$totalPax" :min="1" :max="$maxPax" wire:model.live="totalPax" />
-            <x-ui.stepper wire:key="pax-adults-{{ $maxPax }}" label="ผู้ใหญ่" hint="อายุ 12 ปีขึ้นไป" :value="$adults" :min="1" :max="$maxPax" wire:model.live="adults" />
-            <x-ui.stepper wire:key="pax-children-{{ $maxPax - $adults }}" label="เด็ก" hint="อายุไม่เกิน 11 ปี" :value="$children" :min="0" :max="$maxPax - $adults" wire:model.live="children" />
+            <x-ui.stepper wire:key="pax-adults-{{ $maxPax }}" label="ผู้ใหญ่" :hint="'อายุ '.($childMaxAge + 1).' ปีขึ้นไป'" :value="$adults" :min="1" :max="$maxPax" wire:model.live="adults" />
+            <x-ui.stepper wire:key="pax-children-{{ $maxPax - $adults }}" label="เด็ก" :hint="'อายุไม่เกิน '.$childMaxAge.' ปี'" :value="$children" :min="0" :max="$maxPax - $adults" wire:model.live="children" />
         </div>
 
         @if ($children > 0)
             <fieldset class="space-y-3">
                 <legend class="mb-1 font-semibold">อายุเด็ก (ปี)</legend>
-                <p class="text-sm text-slate-500">กรอกอายุ 0–11 ปี ถ้าอายุ 12 ปีขึ้นไปให้นับเป็นผู้ใหญ่</p>
+                <p class="text-sm text-slate-500">กรอกอายุ 0–{{ $childMaxAge }} ปี ถ้าอายุ {{ $childMaxAge + 1 }} ปีขึ้นไปให้นับเป็นผู้ใหญ่</p>
                 <div class="grid grid-cols-2 gap-3">
                     @foreach ($childAges as $i => $age)
                         <x-ui.input wire:key="child-age-{{ $i }}" label="เด็กคนที่ {{ $i + 1 }}" name="childAges.{{ $i }}" type="text"

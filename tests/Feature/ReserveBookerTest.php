@@ -311,3 +311,12 @@ it('ช่องอายุเด็กเป็นช่องข้อคว�
     expect($m[0] ?? '')->toContain('type="text"')->toContain('inputmode="numeric"')
         ->toContain('pattern="[0-9]*"')->not->toContain('type="number"');
 });
+
+it('อายุเด็กสูงสุดของ wizard อ่านจาก config ferry.child_max_age', function () {
+    config(['ferry.child_max_age' => 9]);
+
+    bkFill(bkAtBooker(), 2)->assertSee('อายุไม่เกิน 9 ปี')->assertSee('อายุ 10 ปีขึ้นไป')
+        ->set('totalPax', 2)->set('childAges', [10])
+        ->call('next')->assertHasErrors('childAges.0')->assertSee('อายุ 10 ปีขึ้นไปนับเป็นผู้ใหญ่')->assertSet('sub', 3)
+        ->set('childAges', [9])->call('next')->assertHasNoErrors()->assertSet('sub', 4);
+});

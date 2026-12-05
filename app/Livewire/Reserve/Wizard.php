@@ -41,9 +41,6 @@ class Wizard extends Component
     /** จำนวนหน้าย่อยของขั้นข้อมูลผู้จอง */
     public const BOOKER_PAGES = 6;
 
-    /** อายุเด็กสูงสุด (ปี) อายุมากกว่านี้นับเป็นผู้ใหญ่ */
-    public const CHILD_MAX_AGE = 11;
-
     public int $step = 1;
     public string $tripType = 'round';
 
@@ -402,9 +399,9 @@ class Wizard extends Component
             if ($age === null || $age === '') {
                 $this->addError($field, "กรุณากรอกอายุของเด็กคนที่ {$n}");
             } elseif (! (is_int($age) && $age >= 0) && ! (is_string($age) && ctype_digit($age))) {
-                $this->addError($field, "อายุของเด็กคนที่ {$n} ต้องเป็นตัวเลข (ปี) ระหว่าง 0–".self::CHILD_MAX_AGE);
-            } elseif ((int) $age > self::CHILD_MAX_AGE) {
-                $this->addError($field, 'อายุ 12 ปีขึ้นไปนับเป็นผู้ใหญ่ กรุณาลดจำนวนเด็กแล้วเพิ่มในจำนวนผู้ใหญ่แทน');
+                $this->addError($field, "อายุของเด็กคนที่ {$n} ต้องเป็นตัวเลข (ปี) ระหว่าง 0–".$this->childMaxAge());
+            } elseif ((int) $age > $this->childMaxAge()) {
+                $this->addError($field, 'อายุ '.($this->childMaxAge() + 1).' ปีขึ้นไปนับเป็นผู้ใหญ่ กรุณาลดจำนวนเด็กแล้วเพิ่มในจำนวนผู้ใหญ่แทน');
             } else {
                 $this->childAges[$i] = (int) $age;
             }
@@ -510,6 +507,12 @@ class Wizard extends Component
     private function clamp(mixed $value, int $min, int $max): int
     {
         return max($min, min($max, (int) $value));
+    }
+
+    /** อายุเด็กสูงสุด (ปี) จาก config อายุมากกว่านี้นับเป็นผู้ใหญ่ */
+    private function childMaxAge(): int
+    {
+        return (int) config('ferry.child_max_age');
     }
 
     private function maxPax(): int
@@ -659,6 +662,7 @@ class Wizard extends Component
             'today' => today()->toDateString(),
             'maxDate' => $this->maxDate()->toDateString(),
             'maxPax' => $this->maxPax(),
+            'childMaxAge' => $this->childMaxAge(),
             'arrivalLabels' => Booking::ARRIVAL_LABELS,
         ])->layout('components.layouts.mobile', ['title' => self::TITLES[$screen].' — เรือไปเกาะ']);
     }
