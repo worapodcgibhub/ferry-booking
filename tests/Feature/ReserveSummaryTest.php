@@ -285,3 +285,57 @@ it('ต่อเวลา: ราคาเปลี่ยน แจ้งรา�
     $c->call('pay');
     expect(Booking::sole()->total_amount)->toBe($old - 150);
 });
+
+// ---------- A3 ย้อนกลับ / แก้ไขต่อหมวด ข้อมูลไม่หาย เริ่มนับใหม่เมื่อกลับมาหน้าสรุป ----------
+
+it('ย้อนกลับจากหน้าสรุป: ไปหน้าย่อย 6/6 ข้อมูลไม่หาย กลับมาแล้วเริ่มนับเวลาใหม่', function () {
+    $c = smAtSummary();
+    $this->travel(3)->minutes();
+
+    $c->call('back')->assertSet('step', 4)->assertSet('sub', 6)
+        ->assertSet('contactName', 'สมชาย ใจดี')->assertSet('childAges', [8])->assertSet('dropoffPlace', 'บ้านริมหาด');
+    $c->call('next')->assertSet('step', 5)->assertSet('summaryStartedAt', now()->getTimestamp())->assertSeeHtml('data-seconds="300"');
+});
+
+it('ลิงก์แก้ไขต่อหมวดพาไปหน้าที่ถูกต้อง ข้อมูลไม่หาย', function (string $section, int $step, int $sub) {
+    $html = smAtSummary('round')->call('edit', $section)->assertSet('step', $step)
+        ->assertSet('contactName', 'สมชาย ใจดี')->assertSet('childAges', [8])
+        ->assertSet('outTripId', smOutTrip()->id)->assertSet('retTripId', smRetTrip()->id);
+    if ($step === 4) {
+        $html->assertSet('sub', $sub);
+    }
+})->with([
+    'เที่ยวเรือ' => ['trips', 2, 0],
+    'ผู้จอง' => ['booker', 4, 1],
+    'ผู้โดยสาร' => ['passengers', 4, 3],
+    'ที่พัก' => ['stay', 4, 5],
+]);
+
+it('หน้าสรุปมีลิงก์แก้ไขครบทุกหมวด', function () {
+    $c = smAtSummary();
+    foreach (['trips', 'booker', 'passengers', 'stay'] as $section) {
+        $c->assertSeeHtml("wire:click=\"edit('{$section}')\"");
+    }
+});
+
+it('แก้ไขจำนวนผู้โดยสารแล้วกดถัดไปจนถึงหน้าสรุป: ยอดและเวลาเริ่มใหม่ตามข้อมูลใหม่', function () {
+    $c = smAtSummary();
+    $old = $c->get('shownTotal');
+    $this->travel(2)->minutes();
+
+    $c->call('edit', 'passengers')->set('childAges', [1])->call('next')->call('next')->call('next')->call('next')
+        ->assertSet('step', 5)->assertSet('summaryStartedAt', now()->getTimestamp());
+    expect($c->get('shownTotal'))->toBeLessThan($old);
+    $c->call('pay');
+    expect(Booking::sole()->child_ages)->toBe([1]);
+});
+
+it('หมวดที่ไม่มีอยู่จริงหรือเรียกนอกหน้าสรุป: ไม่เปลี่ยนหน้า', function () {
+    smAtSummary()->call('edit', 'xyz')->assertSet('step', 5);
+    Livewire::test(Wizard::class)->call('edit', 'booker')->assertSet('step', 1);
+});
+
+it('เข้าหน้าสรุปจากหน้าย่อย 6/6 ตรวจข้อมูลทุกหน้าซ้ำ ข้อมูลที่ถูกแก้ให้ผิดจะถูกพากลับไปแก้', function () {
+    smAtSummary()->call('back')->set('contactEmail', 'not-an-email')->call('next')
+        ->assertSet('step', 4)->assertSet('sub', 2)->assertHasErrors('contactEmail');
+});

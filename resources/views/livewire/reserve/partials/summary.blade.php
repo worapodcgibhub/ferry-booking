@@ -34,7 +34,10 @@
     @endif
 
     <section aria-labelledby="sum-trips">
-        <h2 id="sum-trips" class="mb-2 font-semibold">เที่ยวเรือ</h2>
+        <div class="mb-1 flex items-center justify-between gap-3">
+            <h2 id="sum-trips" class="font-semibold">เที่ยวเรือ</h2>
+            <button type="button" wire:click="edit('trips')" class="-mr-2 min-h-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-trips">แก้ไข</button>
+        </div>
         <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">
             @foreach ($legs as $leg => [$route, $trip])
                 <div class="px-4 py-3">
@@ -49,7 +52,10 @@
     </section>
 
     <section aria-labelledby="sum-booker">
-        <h2 id="sum-booker" class="mb-2 font-semibold">ข้อมูลผู้จอง</h2>
+        <div class="mb-1 flex items-center justify-between gap-3">
+            <h2 id="sum-booker" class="font-semibold">ข้อมูลผู้จอง</h2>
+            <button type="button" wire:click="edit('booker')" class="-mr-2 min-h-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-booker">แก้ไข</button>
+        </div>
         <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">
             @foreach ($rows as $label => [$value])
                 <div class="flex gap-3 px-4 py-2.5">
@@ -61,7 +67,10 @@
     </section>
 
     <section aria-labelledby="sum-pax">
-        <h2 id="sum-pax" class="mb-2 font-semibold">ผู้โดยสาร {{ $totalPax }} คน</h2>
+        <div class="mb-1 flex items-center justify-between gap-3">
+            <h2 id="sum-pax" class="font-semibold">ผู้โดยสาร {{ $totalPax }} คน</h2>
+            <button type="button" wire:click="edit('passengers')" class="-mr-2 min-h-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-pax">แก้ไข</button>
+        </div>
         <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">
             <div class="flex gap-3 px-4 py-2.5">
                 <dt class="w-28 shrink-0 text-slate-500">ผู้ใหญ่</dt>
@@ -115,7 +124,10 @@
     @endif
 
     <section aria-labelledby="sum-stay">
-        <h2 id="sum-stay" class="mb-2 font-semibold">ที่พักให้รถรับ-ส่ง</h2>
+        <div class="mb-1 flex items-center justify-between gap-3">
+            <h2 id="sum-stay" class="font-semibold">ที่พักให้รถรับ-ส่ง</h2>
+            <button type="button" wire:click="edit('stay')" class="-mr-2 min-h-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-stay">แก้ไข</button>
+        </div>
         <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">
             @foreach (['ไปส่งที่' => $dropoffPlace, 'รับกลับที่' => $pickupPlace] as $label => $place)
                 <div class="flex gap-3 px-4 py-2.5">

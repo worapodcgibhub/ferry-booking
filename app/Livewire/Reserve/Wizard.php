@@ -326,6 +326,13 @@ class Wizard extends Component
         $this->resetErrorBag();
         $this->notice = null;
 
+        // หน้าสรุปย้อนกลับไปหน้าย่อยสุดท้ายของข้อมูลผู้จอง (กลับมาหน้าสรุปอีกครั้งจะเริ่มนับเวลาใหม่)
+        if ($this->step === 5) {
+            $this->step = 4;
+            $this->sub = self::BOOKER_PAGES;
+
+            return;
+        }
         if ($this->step === 4 && $this->sub > 1) {
             $this->sub--;
 
@@ -353,9 +360,27 @@ class Wizard extends Component
         }
         if ($this->sub < self::BOOKER_PAGES) {
             $this->sub++;
-        } else {
+        } elseif ($this->revalidate()) {
+            // ข้อมูลอาจถูกแก้ระหว่างกลับไปแก้ไข: ตรวจทุกขั้นก่อนเข้าหน้าสรุป ไม่ผ่านจะถูกพาไปหน้าที่ต้องแก้
             $this->enterSummary();
         }
+    }
+
+    /** ลิงก์ "แก้ไข" ต่อหมวดบนหน้าสรุป: พาไปหน้าของหมวดนั้น ข้อมูลอื่นคงไว้ */
+    public function edit(string $section): void
+    {
+        $target = [
+            'trips' => [2, $this->sub],
+            'booker' => [4, 1],
+            'passengers' => [4, 3],
+            'stay' => [4, 5],
+        ][$section] ?? null;
+        if ($this->step !== 5 || ! $target) {
+            return;
+        }
+        $this->resetErrorBag();
+        $this->notice = $this->summaryNotice = null;
+        [$this->step, $this->sub] = $target;
     }
 
     /** 1/6 ชื่อผู้จอง เบอร์โทรหลัก เบอร์ฉุกเฉิน */
