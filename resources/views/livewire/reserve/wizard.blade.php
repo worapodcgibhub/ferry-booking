@@ -107,7 +107,15 @@
                 @if ($step > 1)
                     <x-ui.button variant="outline" wire:click="back" class="flex-1">ย้อนกลับ</x-ui.button>
                 @endif
-                <x-ui.button type="submit" class="flex-[2]" wire:loading.attr="disabled" :disabled="$step === 4">ถัดไป</x-ui.button>
+                {{--
+                    wire:loading.attr ล้าง disabled ออกหลังโหลดเสร็จ (ทำหลัง morph บน node เดิม)
+                    ปุ่มที่กดไม่ได้จึงต้องเป็นคนละ node (wire:key ต่างกัน) และไม่มี wire:loading
+                --}}
+                @if ($step === 4)
+                    <x-ui.button type="submit" class="flex-[2]" wire:key="nav-next-locked" disabled>ถัดไป</x-ui.button>
+                @else
+                    <x-ui.button type="submit" class="flex-[2]" wire:key="nav-next" wire:loading.attr="disabled">ถัดไป</x-ui.button>
+                @endif
             </div>
         </div>
     </form>

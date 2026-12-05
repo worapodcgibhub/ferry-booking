@@ -242,6 +242,14 @@ it('เที่ยวเดียวข้ามขั้น 3: เลขขั
     $c->call('back')->assertSet('step', 2)->assertSet('outTripId', $t->id);
 });
 
+it('หน้าพักรอขั้นถัดไป ปุ่มถัดไปกดไม่ได้ และไม่ใช้ wire:loading.attr ที่จะลบ disabled ออกหลังโหลดเสร็จ', function () {
+    $c = atStep2(['tripType' => 'oneway'])->set('outDate', '2026-12-06')
+        ->call('pickOutbound', tripAt(koodRoute(), '2026-12-06 11:00')->id)->call('next')->assertSet('step', 4);
+
+    // wire:key ต่างจากปุ่มปกติ เพื่อให้ Livewire เปลี่ยน node (ไม่งั้น cleanup ของ wire:loading จะลบ disabled หลัง morph)
+    expect($c->html())->toMatch('/<button type="submit"(?![^>]*wire:loading\.attr)[^>]*wire:key="nav-next-locked"[^>]*\sdisabled/');
+});
+
 // ---------- ขั้น 3: วันที่และรอบขากลับ ----------
 
 /** ไปถึงขั้น 3 โดยเลือกขาไปรอบ $time ของวันที่ $date */
