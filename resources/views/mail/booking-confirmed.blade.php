@@ -1,17 +1,20 @@
-<div style="font-family:Tahoma,sans-serif;color:#0b1f4d">
-    <h2>ยืนยันการจองเรือเรียบร้อยแล้ว</h2>
-    <p>เรียน คุณ{{ $booking->contact_name }}</p>
-    <p>เลขจองของคุณ: <strong style="font-size:20px">{{ $booking->reference }}</strong></p>
-    @foreach ($booking->legs as $leg)
-        <p>
-            <strong>{{ $leg->direction === 'return' ? 'ขากลับ' : 'ขาไป' }}</strong>:
-            {{ $leg->trip->route->label }}<br>
-            ออกเดินทาง {{ thai_datetime($leg->trip->departs_at) }} น.<br>
-            ท่าขึ้นเรือ: {{ $leg->trip->route->origin->name }}
-            @if ($leg->trip->route->origin->boarding_point) ({{ $leg->trip->route->origin->boarding_point }}) @endif
-        </p>
-    @endforeach
-    <p>จำนวนผู้โดยสาร: {{ $booking->passengers }} คน · ยอดรวม {{ number_format($booking->total_amount) }} บาท</p>
-    <p>ดูสถานะการจอง: <a href="{{ route('booking.show', $booking->access_token) }}">{{ route('booking.show', $booking->access_token) }}</a> (ลิงก์ส่วนตัว อย่าแชร์ให้ผู้อื่น)</p>
-    <p>กรุณามาถึงท่าก่อนเวลาเรือออกอย่างน้อย 30 นาที และแสดงเลขจองต่อเจ้าหน้าที่</p>
-</div>
+<x-mail.shell heading="ยืนยันการจองเรือเรียบร้อยแล้ว" accent="#0C9474">
+    <p style="margin:0 0 14px;">เรียน คุณ{{ $booking->contact_name }}<br>ทีมงานตรวจยอดและยืนยันการจองของคุณแล้ว</p>
+
+    <div style="margin:0 0 16px;padding:14px 16px;background:#E7F6F1;border-left:4px solid #0C9474;">
+        <strong>กรุณามาถึงท่าก่อนเรือออกอย่างน้อย 30 นาที</strong><br>แล้วแจ้งเลขจองกับเจ้าหน้าที่
+    </div>
+
+    @include('mail.partials.booking-details', ['booking' => $booking])
+
+    <div style="margin:0 0 16px;">
+        <div style="font-weight:700;">วิธีชำระเงิน</div>
+        <div>โอนเงินผ่านธนาคาร <strong style="color:#0C9474;">ตรวจยอดแล้ว</strong> ไม่ต้องโอนเพิ่ม</div>
+    </div>
+
+    <div style="margin:0 0 8px;">
+        <a href="{{ route('booking.show', $booking->access_token) }}" style="display:inline-block;padding:13px 22px;background:#0558C8;color:#FFFFFF;font-weight:700;text-decoration:none;border-radius:12px;">ดูการจองของคุณ</a>
+    </div>
+    <p style="margin:0;font-size:12px;color:#64748B;">ลิงก์นี้เป็นของคุณคนเดียว อย่าแชร์ให้ผู้อื่น<br>
+        <a href="{{ route('booking.show', $booking->access_token) }}" style="color:#0558C8;word-break:break-all;">{{ route('booking.show', $booking->access_token) }}</a></p>
+</x-mail.shell>

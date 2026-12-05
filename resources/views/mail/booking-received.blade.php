@@ -1,20 +1,33 @@
-<div style="font-family:Tahoma,sans-serif;color:#0b1f4d">
-    <h2>รับคำขอจองเรือแล้ว</h2>
-    <p>เรียน คุณ{{ $booking->contact_name }}</p>
-    <p>เลขอ้างอิงการจอง: <strong style="font-size:20px">{{ $booking->reference }}</strong></p>
-    @foreach ($booking->legs as $leg)
-        <p>
-            <strong>{{ $leg->direction === 'return' ? 'ขากลับ' : 'ขาไป' }}</strong>: {{ $leg->trip->route->label }}<br>
-            ออกเดินทาง {{ thai_datetime($leg->trip->departs_at) }} น.
-        </p>
-    @endforeach
-    <p>จำนวนผู้โดยสาร: {{ $booking->passengers }} คน · ยอดที่ต้องโอน <strong>{{ number_format($booking->total_amount) }} บาท</strong></p>
-    <p style="padding:12px;background:#fff4e5;border:1px solid #f5b041">
-        <strong>กรุณาแจ้งโอนและแนบสลิปก่อน {{ thai_datetime($booking->expires_at) }} น.</strong>
-        หลังจากนั้นระบบจะคืนที่นั่งและต้องจองใหม่<br>
-        ถ้าโอนทีหลัง ให้กลับมาที่ลิงก์นี้ภายใน {{ thai_datetime($booking->expires_at) }} น.:<br>
-        <a href="{{ route('booking.show', $booking->access_token) }}">{{ route('booking.show', $booking->access_token) }}</a>
-    </p>
-    <p style="font-size:12px;color:#64748b">ลิงก์นี้เป็นส่วนตัว อย่าแชร์ให้ผู้อื่น หากลิงก์หาย สามารถค้นหาได้ที่
-        <a href="{{ route('booking.lookup') }}">{{ route('booking.lookup') }}</a> ด้วยเลขอ้างอิงและเบอร์โทรหรืออีเมลที่ใช้จอง</p>
-</div>
+@php($bank = \App\Support\ContactInfo::bank())
+<x-mail.shell heading="รับคำขอจองเรือแล้ว" accent="#F4720C">
+    <p style="margin:0 0 14px;">เรียน คุณ{{ $booking->contact_name }}<br>เรากันที่นั่งไว้ให้แล้ว การจองจะยืนยันหลังทีมงานตรวจยอดเงินของคุณ</p>
+
+    <div style="margin:0 0 16px;padding:14px 16px;background:#FFF1E6;border-left:4px solid #F4720C;">
+        <strong>กรุณาแจ้งโอนและแนบสลิปก่อน {{ thai_datetime($booking->expires_at) }} น.</strong><br>
+        หลังจากนั้นระบบจะคืนที่นั่งและต้องจองใหม่
+    </div>
+
+    @include('mail.partials.booking-details', ['booking' => $booking])
+
+    <div style="margin:0 0 16px;">
+        <div style="font-weight:700;">วิธีชำระเงิน</div>
+        <div>โอนเงินผ่านธนาคาร ยอดที่ต้องโอน <strong>{{ number_format($booking->total_amount) }} บาท</strong> แล้วแนบสลิปที่หน้าสถานะการจอง</div>
+        @if ($bank)
+            <div style="margin-top:8px;padding:12px 16px;border:2px solid #0558C8;border-radius:12px;">
+                <div>ธนาคาร: <strong>{{ $bank['name'] }}</strong></div>
+                <div>ชื่อบัญชี: <strong>{{ $bank['account_name'] }}</strong></div>
+                <div>เลขบัญชี: <strong style="font-size:19px;">{{ $bank['account_no'] }}</strong></div>
+            </div>
+        @else
+            <div style="margin-top:8px;">กรุณาสอบถามช่องทางโอนเงินกับทีมงานก่อนโอน</div>
+        @endif
+    </div>
+
+    <div style="margin:0 0 8px;">
+        <a href="{{ route('booking.show', $booking->access_token) }}" style="display:inline-block;padding:13px 22px;background:#F4720C;color:#FFFFFF;font-weight:700;text-decoration:none;border-radius:12px;">เปิดหน้าสถานะและแนบสลิป</a>
+    </div>
+    <p style="margin:0 0 14px;font-size:13px;">ถ้าโอนทีหลัง ให้กลับมาที่ลิงก์นี้ภายใน {{ thai_datetime($booking->expires_at) }} น.<br>
+        <a href="{{ route('booking.show', $booking->access_token) }}" style="color:#0558C8;word-break:break-all;">{{ route('booking.show', $booking->access_token) }}</a></p>
+    <p style="margin:0;font-size:12px;color:#64748B;">ลิงก์นี้เป็นของคุณคนเดียว อย่าแชร์ให้ผู้อื่น หากลิงก์หาย ค้นหาได้ที่
+        <a href="{{ route('booking.lookup') }}" style="color:#0558C8;word-break:break-all;">{{ route('booking.lookup') }}</a> ด้วยเลขจองกับเบอร์โทรหรืออีเมลที่ใช้จอง</p>
+</x-mail.shell>
