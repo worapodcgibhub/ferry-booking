@@ -902,7 +902,7 @@ class Wizard extends Component
     /**
      * การจองเดียวกัน (ข้อมูลเดียวกัน ใน session เดียวกัน) ได้ key เดียวกัน: กดซ้ำหรือเปิดสองแท็บ
      * BookingService จะคืนการจองเดิมแทนการสร้างใหม่ (ทั้งแบบต่อเนื่องและพร้อมกัน)
-     * ถ้าการจองของ key นั้นใช้ไม่ได้แล้ว (หมดอายุ/ยกเลิก/เลยเวลากันที่นั่ง) ต่อ key ด้วย id ของการจองนั้น เพื่อจองใหม่ได้
+     * ถ้าการจองของ key นั้นใช้ไม่ได้แล้ว (หมดอายุ/ยกเลิก/เลยเวลากันที่นั่งโดยยังไม่แจ้งโอน) ต่อ key ด้วย id ของการจองนั้น เพื่อจองใหม่ได้
      */
     private function idempotencyKey(): string
     {
@@ -928,8 +928,10 @@ class Wizard extends Component
 
     private function stillActive(Booking $booking): bool
     {
+        // แจ้งโอนแล้ว (submitted) ไม่ถูกหมดเวลา (expireDue ข้าม) และยังถือที่นั่งอยู่ จึงนับว่าใช้ได้แม้เลย expires_at
         return $booking->booking_status === 'confirmed'
-            || ($booking->booking_status === 'pending' && $booking->seats_released_at === null && $booking->expires_at?->isFuture());
+            || ($booking->booking_status === 'pending' && $booking->seats_released_at === null
+                && ($booking->payment_status === 'submitted' || $booking->expires_at?->isFuture()));
     }
 
     private function currentQuote(): PriceQuote

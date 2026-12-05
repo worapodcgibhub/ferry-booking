@@ -8,6 +8,7 @@ use App\Models\Route;
 use App\Models\Trip;
 use App\Services\BookingService;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -662,4 +663,20 @@ it('ข้อมูลถูกเปลี่ยนหลังตรวจส�
 
     $tab2->set('contactName', 'คนอื่น')->call('pay')->assertNoRedirect()->assertSee('ข้อมูลการจองมีการเปลี่ยนแปลง');
     expect(Booking::count())->toBe(1);
+});
+
+// ---------- 6.2 (2) แจ้งโอนแล้ว (submitted) ถือว่าการจองยังใช้ได้ แม้เลยเวลากันที่นั่ง ----------
+
+it('แนบสลิปแล้วและเลยเวลากันที่นั่ง: กดชำระด้วยข้อมูลเดิมพาไปการจองเดิม ไม่จองซ้ำและไม่กันที่นั่งซ้ำ', function () {
+    Storage::fake('local');
+    $trip = smOutTrip();
+    smAtSummary()->call('pay');
+    $old = Booking::sole();
+    app(BookingService::class)->submitPayment($old, $old->total_amount, now(), UploadedFile::fake()->image('slip.jpg'));
+    $this->travel(config('ferry.hold_minutes') + 1)->minutes();
+
+    smAtSummary()->call('pay')->assertRedirect(route('booking.show', $old->access_token));
+
+    expect(Booking::count())->toBe(1)->and($old->fresh()->payment_status)->toBe('submitted')
+        ->and($trip->fresh()->seats_taken)->toBe($trip->seats_taken + 3);
 });
