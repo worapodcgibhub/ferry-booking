@@ -487,6 +487,24 @@ it('ไม่มีเด็ก: แถวเด็กแสดง "ไม่ม
         ->assertSet('step', 5)->assertSeeHtml('data-pax="children">ไม่มี<');
 });
 
+it('อีเมลในข้อมูลผู้จองตัดบรรทัดหลัง @ ก่อน (ไม่ตัดกลางคำ) ทั้งอีเมลสั้นและยาว', function (string $email, string $html) {
+    smAtSummary()->call('edit', 'booker')->call('next')->set('contactEmail', $email)->call('backToSummary')
+        ->assertSet('step', 5)->assertSeeHtml('<dd class="min-w-0 flex-1 break-words font-semibold" data-email>'.$html.'</dd>');
+})->with([
+    'อีเมลปกติ' => ['somchai@example.com', 'somchai@<wbr>example.com'],
+    'อีเมลยาว' => ['somchai.jaidee.family.trip2026@koh-kood-resort-and-spa.example.co.th',
+        'somchai.jaidee.family.trip2026@<wbr>koh-kood-resort-and-spa.example.co.th'],
+    'ตัวอักษรพิเศษถูก escape' => ["o'brien+ferry@example.com", 'o&#039;brien+ferry@<wbr>example.com'],
+]);
+
+it('ลิงก์ "แก้ไข" ทุกหมวดมีพื้นที่กดสูงอย่างน้อย 44px (min-h-11)', function () {
+    preg_match_all('/<button type="button" wire:click="edit\(\'(\w+)\'\)" class="([^"]*)"/', smAtSummary('round')->html(), $m, PREG_SET_ORDER);
+    expect(array_column($m, 1))->toBe(['trips', 'booker', 'passengers', 'stay']);
+    foreach ($m as [, $section, $class]) {
+        expect(explode(' ', $class))->toContain('min-h-11', 'min-w-11');
+    }
+});
+
 it('การ์ดราคาตัดขอบมน (overflow-hidden) และสียอดรวมคงเดิม', function () {
     $html = smAtSummary()->html();
     expect($html)->toMatch('/<div class="[^"]*overflow-hidden[^"]*" data-price-card>/')

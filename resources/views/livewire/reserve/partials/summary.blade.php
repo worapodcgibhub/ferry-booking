@@ -8,7 +8,8 @@
         'ผู้จอง' => [$contactName],
         'เบอร์โทรหลัก' => [\App\Support\ThaiPhone::format($contactPhone)],
         'เบอร์ฉุกเฉิน' => [\App\Support\ThaiPhone::format($emergencyPhone)],
-        'อีเมล' => [$contactEmail],
+        // จุดตัดบรรทัดหลัง @ (<wbr>) ให้เบราว์เซอร์ขึ้นบรรทัดใหม่ตรงนั้นก่อน แทนการตัดกลางคำ (break-words เหลือไว้กันกรณีส่วนเดียวยาวเกินกล่อง)
+        'อีเมล' => [new \Illuminate\Support\HtmlString(str_replace('@', '@<wbr>', e($contactEmail))), 'data-email'],
         'มาท่าเรือโดย' => [$arrivalLabels[$arrivalBy] ?? '-'],
     ];
     $ages = collect($childAges)->map(fn ($a) => (int) $a)->join(', ');
@@ -35,7 +36,7 @@
     <section aria-labelledby="sum-trips">
         <div class="mb-1 flex items-center justify-between gap-3">
             <h2 id="sum-trips" class="font-semibold">เที่ยวเรือ</h2>
-            <button type="button" wire:click="edit('trips')" class="-mr-2 min-h-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-trips">แก้ไข</button>
+            <button type="button" wire:click="edit('trips')" class="-mr-2 min-h-11 min-w-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-trips">แก้ไข</button>
         </div>
         <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">
             @foreach ($legs as $leg => [$route, $trip])
@@ -53,13 +54,13 @@
     <section aria-labelledby="sum-booker">
         <div class="mb-1 flex items-center justify-between gap-3">
             <h2 id="sum-booker" class="font-semibold">ข้อมูลผู้จอง</h2>
-            <button type="button" wire:click="edit('booker')" class="-mr-2 min-h-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-booker">แก้ไข</button>
+            <button type="button" wire:click="edit('booker')" class="-mr-2 min-h-11 min-w-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-booker">แก้ไข</button>
         </div>
         <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">
-            @foreach ($rows as $label => [$value])
+            @foreach ($rows as $label => $row)
                 <div class="flex gap-3 px-4 py-2.5">
                     <dt class="w-28 shrink-0 text-slate-500">{{ $label }}</dt>
-                    <dd class="min-w-0 flex-1 break-words font-semibold">{{ $value }}</dd>
+                    <dd class="min-w-0 flex-1 break-words font-semibold"{!! isset($row[1]) ? ' '.$row[1] : '' !!}>{{ $row[0] }}</dd>
                 </div>
             @endforeach
         </dl>
@@ -68,7 +69,7 @@
     <section aria-labelledby="sum-pax">
         <div class="mb-1 flex items-center justify-between gap-3">
             <h2 id="sum-pax" class="font-semibold">ผู้โดยสาร {{ $totalPax }} คน</h2>
-            <button type="button" wire:click="edit('passengers')" class="-mr-2 min-h-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-pax">แก้ไข</button>
+            <button type="button" wire:click="edit('passengers')" class="-mr-2 min-h-11 min-w-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-pax">แก้ไข</button>
         </div>
         <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">
             <div class="flex gap-3 px-4 py-2.5">
@@ -124,7 +125,7 @@
     <section aria-labelledby="sum-stay">
         <div class="mb-1 flex items-center justify-between gap-3">
             <h2 id="sum-stay" class="font-semibold">ที่พักให้รถรับ-ส่ง</h2>
-            <button type="button" wire:click="edit('stay')" class="-mr-2 min-h-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-stay">แก้ไข</button>
+            <button type="button" wire:click="edit('stay')" class="-mr-2 min-h-11 min-w-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-stay">แก้ไข</button>
         </div>
         <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">
             @foreach (['ไปส่งที่' => $dropoffPlace, 'รับกลับที่' => $pickupPlace] as $label => $place)

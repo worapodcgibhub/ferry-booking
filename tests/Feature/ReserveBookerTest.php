@@ -243,7 +243,7 @@ it('6/6 มีภาพประกอบ SVG และปุ่มตรวจ�
     $c->call('next')->assertHasNoErrors()->assertSet('step', 5)
         ->assertSee('ตรวจสอบข้อมูลการจอง')->assertSee('5/6')
         ->assertSee('สมชาย ใจดี')->assertSee('081-234-5678')->assertSee('089-765-4321')
-        ->assertSee('somchai@example.com')->assertSee('เครื่องบิน')
+        ->assertSeeHtml('somchai@<wbr>example.com')->assertSee('เครื่องบิน')
         ->assertSeeHtml('data-pax="adults">1 คน<')->assertSeeHtml('data-pax="children">2 คน (อายุ 4, 11 ปี)<')
         ->assertSee('มีสัตว์เลี้ยง')->assertSee('บ้านริมหาด รีสอร์ต')
         ->assertSee('ขาไป')->assertSee('ขากลับ');
