@@ -320,3 +320,41 @@ it('อายุเด็กสูงสุดของ wizard อ่านจ�
         ->call('next')->assertHasErrors('childAges.0')->assertSee('อายุ 10 ปีขึ้นไปนับเป็นผู้ใหญ่')->assertSet('sub', 3)
         ->set('childAges', [9])->call('next')->assertHasNoErrors()->assertSet('sub', 4);
 });
+
+// ---------- ราคาบนหน้าสรุป (ขั้นที่ 5) ----------
+
+it('หน้าสรุปแสดงราคาต่อขาและยอดรวมจากตัวคำนวณราคา: ไป-กลับ ผู้ใหญ่ 2 + เด็ก 8 ขวบ = 3,200', function () {
+    bkOutTrip()->update(['price' => 600]);
+    bkRetTrip()->update(['price' => 600]);
+    bkRoute('ท่าเรือตราด', 'ท่าเรือเกาะกูด')->update(['child_price' => 400]);
+    bkRoute('ท่าเรือเกาะกูด', 'ท่าเรือตราด')->update(['child_price' => 400]);
+
+    $c = bkFill(bkAtBooker('round'), 2)->set('adults', 2)->set('totalPax', 3)->set('childAges', [8])->call('next')->assertHasNoErrors();
+    foreach ([4, 5, 6] as $sub) {
+        $c->assertSet('sub', $sub)->call('next')->assertHasNoErrors();
+    }
+
+    $c->assertSet('step', 5)->assertSeeHtml('data-total="3200"')->assertSee('3,200');
+
+    // แต่ละขาแสดงรายการของตัวเองและยอดของขานั้น (ตรวจใน HTML ที่แสดงผล ไม่ใช่ JSON ของคำตอบ)
+    $html = $c->html();
+    foreach (['outbound' => 'รวมขาไป', 'return' => 'รวมขากลับ'] as $dir => $legTotal) {
+        expect(preg_match('/data-price-leg="'.$dir.'".*?<\/p>/s', $html, $m))->toBe(1);
+        $text = preg_replace('/\s+/u', ' ', preg_replace('/<[^>]*>/', ' ', $m[0]));
+        expect($text)->toContain('ผู้ใหญ่ 2 × 600 = 1,200 บาท')->toContain('เด็ก 1 × 400 = 400 บาท')
+            ->toContain($legTotal.' 1,600 บาท')->not->toContain('เด็กเล็ก');
+    }
+});
+
+it('หน้าสรุปเที่ยวเดียว เด็ก 4 ขวบแสดงเป็นเด็กเล็กฟรี', function () {
+    bkOutTrip()->update(['price' => 600]);
+    bkRoute('ท่าเรือตราด', 'ท่าเรือเกาะกูด')->update(['child_price' => 400]);
+
+    $c = bkFill(bkAtBooker(), 2)->set('adults', 2)->set('totalPax', 3)->set('childAges', [4])->call('next')->assertHasNoErrors();
+    foreach ([4, 5, 6] as $sub) {
+        $c->assertSet('sub', $sub)->call('next')->assertHasNoErrors();
+    }
+
+    $c->assertSet('step', 5)->assertSee('เด็กเล็ก (ฟรี) 1 × 0 = 0 บาท')->assertDontSee('ขากลับ')
+        ->assertSeeHtml('data-total="1200"');
+});

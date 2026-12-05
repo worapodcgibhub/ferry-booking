@@ -1,4 +1,4 @@
-{{-- หน้าพักของขั้นสรุป: แสดงข้อมูลที่เลือก/กรอกทั้งหมด ยังไม่สร้างการจองจริงและยังไม่คิดราคา --}}
+{{-- หน้าพักของขั้นสรุป: แสดงข้อมูลที่เลือก/กรอกทั้งหมดและราคาจาก PriceCalculator ยังไม่สร้างการจองจริง --}}
 @php
     $legs = array_filter([
         'ขาไป' => [$outRoute, $outTrip],
@@ -63,6 +63,38 @@
             </div>
         </dl>
     </section>
+
+    @if ($quote)
+        <section aria-labelledby="sum-price">
+            <h2 id="sum-price" class="mb-2 font-semibold">ราคา <span class="font-normal text-slate-500">(ต่อคนต่อเที่ยว)</span></h2>
+            <div class="divide-y divide-slate-100 rounded-card border border-slate-200">
+                @foreach ($quote->legs as $direction => $leg)
+                    @php
+                        $lines = array_filter([
+                            ['ผู้ใหญ่', $leg->adults, $leg->adultPrice],
+                            ['เด็ก', $leg->childrenPaid, $leg->childPrice],
+                            ['เด็กเล็ก (ฟรี)', $leg->childrenFree, 0],
+                        ], fn ($l) => $l[1] > 0);
+                    @endphp
+                    <div class="px-4 py-3" data-price-leg="{{ $direction }}">
+                        <h3 class="font-semibold">{{ $direction === 'return' ? 'ขากลับ' : 'ขาไป' }}</h3>
+                        <ul class="mt-1 space-y-0.5 text-slate-600">
+                            @foreach ($lines as [$label, $count, $unit])
+                                <li class="flex justify-between gap-3 tabular-nums">
+                                    <span>{{ $label }} {{ $count }} × {{ number_format($unit) }} = {{ number_format($count * $unit) }} บาท</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                        <p class="mt-1 flex justify-between font-semibold tabular-nums"><span>รวม{{ $direction === 'return' ? 'ขากลับ' : 'ขาไป' }}</span><span>{{ number_format($leg->amount) }} บาท</span></p>
+                    </div>
+                @endforeach
+                <p class="flex items-baseline justify-between bg-slate-50 px-4 py-3 font-bold tabular-nums" data-total="{{ $quote->total }}">
+                    <span>ยอดรวมทั้งหมด</span><span class="text-title text-danger">{{ number_format($quote->total) }} บาท</span>
+                </p>
+            </div>
+            @if ($pet === 'yes')<p class="mt-2 text-sm text-slate-500">ไม่รวมค่าบริการสัตว์เลี้ยง (ชำระที่เคาน์เตอร์)</p>@endif
+        </section>
+    @endif
 
     <section aria-labelledby="sum-stay">
         <h2 id="sum-stay" class="mb-2 font-semibold">ที่พักให้รถรับ-ส่ง</h2>

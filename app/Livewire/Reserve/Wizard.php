@@ -5,7 +5,9 @@ namespace App\Livewire\Reserve;
 use App\Models\Booking;
 use App\Models\Route;
 use App\Models\Trip;
+use App\Services\PriceCalculator;
 use App\Services\WizardOptions;
+use App\Support\PriceQuote;
 use App\Support\ThaiPhone;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -663,8 +665,23 @@ class Wizard extends Component
             'maxDate' => $this->maxDate()->toDateString(),
             'maxPax' => $this->maxPax(),
             'childMaxAge' => $this->childMaxAge(),
+            'quote' => $screen === 'summary' ? $this->quote($outTrip, $retTrip) : null,
             'arrivalLabels' => Booking::ARRIVAL_LABELS,
         ])->layout('components.layouts.mobile', ['title' => self::TITLES[$screen].' — เรือไปเกาะ']);
+    }
+
+    /**
+     * ราคาสำหรับหน้าสรุป จากตัวคำนวณเดียวกับที่ใช้ตอนสร้างการจอง (แสดงผลเท่านั้น ยอดจริงคำนวณใหม่ตอนจอง)
+     * อายุเด็กผ่านการตรวจในหน้าย่อย 3/6 แล้ว
+     */
+    private function quote(?Trip $outTrip, ?Trip $retTrip): PriceQuote
+    {
+        $trips = ['outbound' => $outTrip, 'return' => $this->isRound() ? $retTrip : null];
+        foreach (array_filter($trips) as $trip) {
+            $trip->loadMissing('route');
+        }
+
+        return app(PriceCalculator::class)->quote($trips, $this->adults, array_map('intval', $this->childAges));
     }
 
     /**
