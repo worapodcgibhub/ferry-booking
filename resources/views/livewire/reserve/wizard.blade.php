@@ -17,7 +17,7 @@
         <div class="px-4 pt-2"><x-ui.alert title="กรุณาเลือกรอบใหม่">{{ $notice }}</x-ui.alert></div>
     @endif
 
-    <form wire:submit="next" class="space-y-7 px-4 pt-2 pb-32" novalidate>
+    <form wire:submit="next" @class(['space-y-7 px-4 pt-2', $editing && $step < 5 ? 'pb-48' : 'pb-32']) novalidate>
         @if ($step === 1)
             {{-- ประเภทการเดินทาง --}}
             <fieldset>
@@ -108,6 +108,14 @@
 
         {{-- ปุ่มนำทาง ติดขอบล่างของกรอบมือถือ --}}
         <div class="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[480px] border-t border-slate-200 bg-white px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+            {{-- มาจากลิงก์ "แก้ไข" บนหน้าสรุป: กลับไปหน้าสรุปได้ทันที (เซิร์ฟเวอร์ตรวจทุกขั้นซ้ำ ไม่ผ่านจะพาไปหน้าที่ต้องแก้) --}}
+            @if ($editing && $step < 5)
+                <x-ui.button variant="outline" block class="mb-3" wire:key="nav-back-to-summary"
+                             wire:click="backToSummary" wire:loading.attr="disabled" wire:target="backToSummary" data-back-to-summary>
+                    <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                    กลับไปหน้าสรุป
+                </x-ui.button>
+            @endif
             <div class="flex gap-3">
                 @if ($step > 1)
                     <x-ui.button variant="outline" wire:click="back" class="flex-1">ย้อนกลับ</x-ui.button>

@@ -122,6 +122,10 @@ class Wizard extends Component
     #[Locked]
     public string $summaryNoticeVariant = 'danger';
 
+    /** true เมื่อมาจากลิงก์ "แก้ไข" บนหน้าสรุป (แสดงปุ่ม "กลับไปหน้าสรุป") ล้างเมื่อเข้าหน้าสรุปอีกครั้ง */
+    #[Locked]
+    public bool $editing = false;
+
     public function mount(): void
     {
         $this->outPortId = $this->opts()->originPorts()->first()?->id;
@@ -385,7 +389,25 @@ class Wizard extends Component
         }
         $this->resetErrorBag();
         $this->notice = $this->summaryNotice = null;
+        $this->editing = true;
         [$this->step, $this->sub] = $target;
+    }
+
+    /**
+     * ปุ่ม "กลับไปหน้าสรุป" (เฉพาะหลังกด "แก้ไข" บนหน้าสรุป): ตรวจทุกขั้นซ้ำฝั่งเซิร์ฟเวอร์
+     * ไม่ผ่าน → พาไปหน้าที่ต้องแก้พร้อม error (ยังอยู่ในโหมดแก้ไข ปุ่มยังอยู่)
+     * ผ่าน → เข้าหน้าสรุป เริ่มนับเวลาใหม่ คำนวณยอดและ hash ใหม่
+     */
+    public function backToSummary(): void
+    {
+        if (! $this->editing || $this->step === 5) {
+            return;
+        }
+        $this->resetErrorBag();
+        $this->notice = $this->summaryNotice = null;
+        if ($this->revalidate()) {
+            $this->enterSummary();
+        }
     }
 
     /** 1/6 ชื่อผู้จอง เบอร์โทรหลัก เบอร์ฉุกเฉิน */
@@ -691,6 +713,7 @@ class Wizard extends Component
     private function enterSummary(): void
     {
         $this->step = 5;
+        $this->editing = false;
         $this->summaryStartedAt = now()->getTimestamp();
         $this->shownTotal = $this->currentQuote()->total;
         $this->confirmedHash = $this->fingerprint();

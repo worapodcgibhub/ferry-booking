@@ -345,6 +345,72 @@ it('หมวดที่ไม่มีอยู่จริงหรือเ�
     Livewire::test(Wizard::class)->call('edit', 'booker')->assertSet('step', 1);
 });
 
+// ---------- 6.1 ปุ่ม "กลับไปหน้าสรุป" หลังกดแก้ไข ----------
+
+function smTrip(string $from, string $to, string $departs): Trip
+{
+    return Trip::where('route_id', smRoute($from, $to)->id)->where('departs_at', $departs)->firstOrFail();
+}
+
+it('เดินตามปกติไม่เห็นปุ่มกลับไปหน้าสรุปในทุกขั้น', function () {
+    $c = Livewire::test(Wizard::class)->assertDontSeeHtml('wire:click="backToSummary"')->call('next')
+        ->assertDontSeeHtml('wire:click="backToSummary"')
+        ->set('outDate', '2026-12-06')->call('pickOutbound', smOutTrip()->id)->call('next')
+        ->assertDontSeeHtml('wire:click="backToSummary"');
+    // ย้อนกลับจากหน้าสรุป (ไม่ใช่กดแก้ไข) ก็ไม่ถือว่ามาจากการแก้ไข
+    smAtSummary()->call('back')->assertSet('step', 4)->assertDontSeeHtml('wire:click="backToSummary"');
+});
+
+it('กดแก้ไขแล้วเห็นปุ่มกลับไปหน้าสรุปทุกหมวด และเรียก backToSummary ตรงๆ โดยไม่ได้มาจากการแก้ไขไม่มีผล', function (string $section) {
+    smAtSummary('round')->call('edit', $section)->assertSeeHtml('wire:click="backToSummary"')->assertSee('กลับไปหน้าสรุป');
+    smAtSummary()->call('back')->call('backToSummary')->assertSet('step', 4)->assertSet('sub', 6);
+})->with(['trips', 'booker', 'passengers', 'stay']);
+
+it('กลับไปหน้าสรุปเมื่อข้อมูลครบ: เข้าหน้าสรุป เริ่มนับใหม่ ปุ่มหายไป', function () {
+    $c = smAtSummary();
+    $this->travel(3)->minutes();
+
+    $c->call('edit', 'stay')->set('dropoffPlace', 'โรงแรมใหม่')->call('backToSummary')
+        ->assertSet('step', 5)->assertSet('summaryStartedAt', now()->getTimestamp())->assertSeeHtml('data-seconds="300"')
+        ->assertSee('โรงแรมใหม่')->assertDontSeeHtml('wire:click="backToSummary"');
+    $c->call('pay');
+    expect(Booking::sole()->dropoff_place)->toBe('โรงแรมใหม่');
+});
+
+it('แก้ข้อมูลให้ผิดแล้วกดกลับไปหน้าสรุป: ถูกส่งไปหน้านั้นพร้อม error ไม่เข้าหน้าสรุป', function (string $section, string $field, mixed $value, int $sub) {
+    smAtSummary()->call('edit', $section)->set($field, $value)->call('backToSummary')
+        ->assertSet('step', 4)->assertSet('sub', $sub)->assertHasErrors($field)
+        ->assertSeeHtml('wire:click="backToSummary"');
+    expect(Booking::count())->toBe(0);
+})->with([
+    'อีเมลผิด (แก้จากหมวดผู้จอง แต่อยู่หน้า 2/6)' => ['booker', 'contactEmail', 'not-an-email', 2],
+    'ชื่อว่าง' => ['booker', 'contactName', '', 1],
+    'อายุเด็กว่าง' => ['passengers', 'childAges.0', '', 3],
+    'ที่พักยาวเกิน' => ['stay', 'pickupPlace', str_repeat('ก', 191), 5],
+]);
+
+it('แก้จำนวนผู้โดยสารแล้วกลับไปหน้าสรุป: ยอดและ hash คำนวณใหม่ จองได้ตามข้อมูลใหม่', function () {
+    $c = smAtSummary();
+    $old = $c->get('shownTotal');
+    $oldHash = $c->get('confirmedHash');
+
+    $c->call('edit', 'passengers')->set('totalPax', 4)->set('childAges', [8, 9])->call('backToSummary')->assertSet('step', 5);
+    expect($c->get('shownTotal'))->toBeGreaterThan($old)->and($c->get('confirmedHash'))->not->toBe($oldHash);
+    $c->assertSeeHtml('data-total="'.$c->get('shownTotal').'"');
+
+    $c->call('pay');
+    expect(Booking::sole()->passengers)->toBe(4)->and(Booking::sole()->total_amount)->toBe($c->get('shownTotal'));
+});
+
+it('กลับไปหน้าสรุปไม่ข้ามการตรวจที่นั่ง: เพิ่มผู้โดยสารเกินที่เหลือ พาไปเลือกรอบใหม่', function () {
+    $c = smAtSummary();
+    smOutTrip()->update(['seats_taken' => smOutTrip()->capacity - 3]); // เหลือ 3 ที่ พอสำหรับ 3 คนเดิม
+
+    $c->call('edit', 'passengers')->set('totalPax', 4)->set('childAges', [8, 9])->call('backToSummary')
+        ->assertSet('step', 2)->assertSet('outTripId', null)->assertSee('ที่นั่งไม่พอ')->assertNotSet('step', 5);
+    expect(Booking::count())->toBe(0);
+});
+
 // ---------- B หน้าตาหน้าสรุป ----------
 
 it('ผู้โดยสารแสดงเป็น "ผู้ใหญ่ | 2 คน" และ "เด็ก | 1 คน (อายุ 8 ปี)"', function () {
