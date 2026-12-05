@@ -8,7 +8,8 @@
         'ผู้จอง' => [$contactName],
         'เบอร์โทรหลัก' => [\App\Support\ThaiPhone::format($contactPhone)],
         'เบอร์ฉุกเฉิน' => [\App\Support\ThaiPhone::format($emergencyPhone)],
-        // จุดตัดบรรทัดหลัง @ (<wbr>) ให้เบราว์เซอร์ขึ้นบรรทัดใหม่ตรงนั้นก่อน แทนการตัดกลางคำ (break-words เหลือไว้กันกรณีส่วนเดียวยาวเกินกล่อง)
+        // อีเมล (แถวแบบ wrap): พอดีข้างป้าย → อยู่บรรทัดเดียว, ไม่พอ → ขึ้นบรรทัดใหม่ทั้งค่าเต็มความกว้าง,
+        // ยังไม่พอ → ตัดหลัง @ (<wbr>) ก่อน break-words เหลือไว้กันกรณีส่วนเดียวยาวเกินกล่อง
         'อีเมล' => [new \Illuminate\Support\HtmlString(str_replace('@', '@<wbr>', e($contactEmail))), 'data-email'],
         'มาท่าเรือโดย' => [$arrivalLabels[$arrivalBy] ?? '-'],
     ];
@@ -58,9 +59,12 @@
         </div>
         <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">
             @foreach ($rows as $label => $row)
-                <div class="flex gap-3 px-4 py-2.5">
+                @php
+                    $wrap = isset($row[1]);
+                @endphp
+                <div @class(['flex gap-3 px-4 py-2.5', 'flex-wrap gap-y-0.5' => $wrap])>
                     <dt class="w-28 shrink-0 text-slate-500">{{ $label }}</dt>
-                    <dd class="min-w-0 flex-1 break-words font-semibold"{!! isset($row[1]) ? ' '.$row[1] : '' !!}>{{ $row[0] }}</dd>
+                    <dd @class(['min-w-0 break-words font-semibold', $wrap ? 'flex-auto' : 'flex-1']) {{ $wrap ? $row[1] : '' }}>{{ $row[0] }}</dd>
                 </div>
             @endforeach
         </dl>

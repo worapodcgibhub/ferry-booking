@@ -489,7 +489,10 @@ it('ไม่มีเด็ก: แถวเด็กแสดง "ไม่ม
 
 it('อีเมลในข้อมูลผู้จองตัดบรรทัดหลัง @ ก่อน (ไม่ตัดกลางคำ) ทั้งอีเมลสั้นและยาว', function (string $email, string $html) {
     smAtSummary()->call('edit', 'booker')->call('next')->set('contactEmail', $email)->call('backToSummary')
-        ->assertSet('step', 5)->assertSeeHtml('<dd class="min-w-0 flex-1 break-words font-semibold" data-email>'.$html.'</dd>');
+        ->assertSet('step', 5)
+        // แถวอีเมล wrap ได้ และค่ากว้างตามเนื้อหา (flex-auto): ไม่พอข้างป้ายก็ขึ้นบรรทัดใหม่ทั้งค่า (ตรวจในเบราว์เซอร์จริงแล้ว)
+        ->assertSeeHtml('<div class="flex gap-3 px-4 py-2.5 flex-wrap gap-y-0.5">')
+        ->assertSeeHtml('<dd class="min-w-0 break-words font-semibold flex-auto" data-email>'.$html.'</dd>');
 })->with([
     'อีเมลปกติ' => ['somchai@example.com', 'somchai@<wbr>example.com'],
     'อีเมลยาว' => ['somchai.jaidee.family.trip2026@koh-kood-resort-and-spa.example.co.th',
