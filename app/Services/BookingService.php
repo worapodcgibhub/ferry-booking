@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 
 class BookingService
 {
-    public function __construct(private PriceCalculator $prices) {}
+    public function __construct(private PriceCalculator $prices, private BookingReference $references) {}
 
     /**
      * สร้างการจอง และกันที่นั่งครบทุกขาในธุรกรรมเดียว
@@ -72,7 +72,8 @@ class BookingService
                 }
 
                 $booking = Booking::create([
-                    'reference' => $this->newReference(),
+                    // ลำดับเลขจองนับในธุรกรรมเดียวกัน (หลังล็อกรอบเรือ) การจองล้มเหลวจึงไม่กินเลข
+                    'reference' => $this->references->next(),
                     'access_token' => Str::random(48),
                     'idempotency_key' => $data['idempotency_key'],
                     'trip_type' => $return ? 'round' : 'oneway',
@@ -183,16 +184,6 @@ class BookingService
             $label = $direction === 'return' ? 'ขากลับ' : 'ขาไป';
             throw new BookingException("รอบเรือ{$label}ที่นั่งไม่เพียงพอหรือปิดจองแล้ว กรุณาเลือกรอบใหม่", $direction);
         }
-    }
-
-    private function newReference(): string
-    {
-        do {
-            $ref = 'FB'.now()->format('ymd').'-'.strtoupper(Str::random(5));
-            $ref = strtr($ref, ['O' => '7', 'I' => '8', 'L' => '9', '0' => '6', '1' => '5']);
-        } while (Booking::where('reference', $ref)->exists());
-
-        return $ref;
     }
 
     /** คืนที่นั่งครบทุกขา "ครั้งเดียว" ไม่ว่าจะถูกเรียกซ้ำกี่ครั้ง */
