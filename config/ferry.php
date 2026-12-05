@@ -16,11 +16,11 @@ return [
     'child_max_age' => ChildAgeRules::resolve(env('FERRY_CHILD_FREE_MAX_AGE'), env('FERRY_CHILD_MAX_AGE'))[1],
     // จองล่วงหน้าได้ไม่เกินกี่วันนับจากวันนี้ (ค่าเริ่มต้น 45 ตรงกับที่ seeder สร้างรอบเรือไว้ล่วงหน้า)
     'booking_max_advance_days' => (int) env('FERRY_BOOKING_MAX_ADVANCE_DAYS', 45),
-    // ข้อมูลสมมติ ใช้ทดสอบเท่านั้น
+    // บัญชีรับโอน ตั้งใน .env เท่านั้น (ห้ามใส่ค่าในไฟล์นี้) ขาดค่าใดค่าหนึ่ง = ไม่แสดงกล่องโอนเงินให้ลูกค้า
     'bank' => [
-        'name' => 'ธนาคารตัวอย่าง (ข้อมูลทดสอบ)',
-        'account_name' => 'บจก. เรือไปเกาะ (ทดสอบ)',
-        'account_no' => '000-0-00000-0',
+        'name' => trim((string) env('FERRY_BANK_NAME', '')),
+        'account_name' => trim((string) env('FERRY_BANK_ACCOUNT_NAME', '')),
+        'account_no' => trim((string) env('FERRY_BANK_ACCOUNT_NO', '')),
     ],
     'slip_max_kb' => 4096,
 

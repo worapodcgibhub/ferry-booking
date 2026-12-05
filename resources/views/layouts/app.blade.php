@@ -39,7 +39,7 @@
         <div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-slate-600 md:flex-row md:justify-between">
             <p>ช่วยเหลือ: จองแล้วโอนเงินเอง → แจ้งโอนพร้อมแนบสลิปภายในเวลาที่กำหนด → ทีมงานตรวจยอด → ยืนยันทางอีเมล
                 · โอนทีหลังหรือปิดหน้าไปแล้ว <a class="font-bold text-primary underline" href="{{ route('booking.lookup') }}">ตรวจสอบการจอง / แจ้งโอนเงิน</a> ด้วยเลขอ้างอิงและเบอร์โทรหรืออีเมลที่ใช้จอง</p>
-            <p>ระบบทดสอบในเครื่อง · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ · <a class="underline" href="{{ route('login') }}">เจ้าหน้าที่</a></p>
+            <p class="shrink-0"><a class="underline" href="{{ route('login') }}">สำหรับเจ้าหน้าที่</a></p>
         </div>
         <x-cover-credits />
     </footer>

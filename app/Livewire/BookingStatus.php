@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Exceptions\BookingException;
 use App\Models\Booking;
 use App\Services\BookingService;
+use App\Support\ContactInfo;
 use Carbon\Carbon;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -70,7 +71,7 @@ class BookingStatus extends Component
     {
         app(BookingService::class)->expireDue();
 
-        return view('livewire.booking-status', ['booking' => $this->booking(), 'bank' => config('ferry.bank')])
-            ->layout('layouts::app', ['title' => 'สถานะการจอง — เรือไปเกาะ']);
+        return view('livewire.booking-status', ['booking' => $this->booking(), 'bank' => ContactInfo::bank()])
+            ->layout('components.layouts.mobile', ['title' => 'สถานะการจอง — เรือไปเกาะ']);
     }
 }
