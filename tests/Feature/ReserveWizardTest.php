@@ -236,7 +236,7 @@ it('เที่ยวเดียวข้ามขั้น 3: เลขขั
     $c = atStep2(['tripType' => 'oneway'])->assertSee('2/5')
         ->set('outDate', '2026-12-06')->call('pickOutbound', $t->id)
         ->call('next')->assertHasNoErrors()
-        ->assertSet('step', 4)->assertSee('3/5')->assertSeeHtml('data-tone="green"')
+        ->assertSet('step', 4)->assertSee('ขั้นที่ 3 จาก 5')->assertSeeHtml('data-tone="green"')
         ->assertDontSee('รอบเรือขากลับ');
 
     $c->call('back')->assertSet('step', 2)->assertSet('outTripId', $t->id);
@@ -244,7 +244,12 @@ it('เที่ยวเดียวข้ามขั้น 3: เลขขั
 
 it('หน้าพักรอขั้นถัดไป ปุ่มถัดไปกดไม่ได้ และไม่ใช้ wire:loading.attr ที่จะลบ disabled ออกหลังโหลดเสร็จ', function () {
     $c = atStep2(['tripType' => 'oneway'])->set('outDate', '2026-12-06')
-        ->call('pickOutbound', tripAt(koodRoute(), '2026-12-06 11:00')->id)->call('next')->assertSet('step', 4);
+        ->call('pickOutbound', tripAt(koodRoute(), '2026-12-06 11:00')->id)->call('next')->assertSet('step', 4)
+        // ขั้นข้อมูลผู้จองครบ 6 หน้าย่อยแล้วจึงถึงหน้าพักของขั้นสรุป
+        ->set('contactName', 'ทดสอบ')->set('contactPhone', '0812345678')->set('emergencyPhone', '0898765432')->call('next')
+        ->set('contactEmail', 'a@example.test')->set('arrivalBy', 'car')->call('next')
+        ->call('next')->set('pet', 'no')->call('next')->call('next')->call('next')
+        ->assertHasNoErrors()->assertSet('step', 5);
 
     // wire:key ต่างจากปุ่มปกติ เพื่อให้ Livewire เปลี่ยน node (ไม่งั้น cleanup ของ wire:loading จะลบ disabled หลัง morph)
     expect($c->html())->toMatch('/<button type="submit"(?![^>]*wire:loading\.attr)[^>]*wire:key="nav-next-locked"[^>]*\sdisabled/');
@@ -285,7 +290,7 @@ it('วันเดียวกัน: รอบกลับที่ออก�
     atStep3()->assertSee('ไม่ทันเรือขาไป')
         ->call('pickReturn', $early->id)->assertHasErrors(['retTripId'])->assertSee('รอบกลับต้องออกหลังเรือขาไปถึงเกาะ')->assertSet('retTripId', null)
         ->call('pickReturn', $ok->id)->assertHasNoErrors()->assertSet('retTripId', $ok->id)
-        ->call('next')->assertHasNoErrors()->assertSet('step', 4)->assertSee('4/6');
+        ->call('next')->assertHasNoErrors()->assertSet('step', 4)->assertSee('ขั้นที่ 4 จาก 6');
 });
 
 it('วันกลับหลังวันไป เลือกรอบเช้าได้ตามปกติ', function () {

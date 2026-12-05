@@ -1,6 +1,21 @@
-{{-- Wizard จองเรือ ขั้น 1–3 (mobile-first) ใช้ token/คอมโพเนนต์ x-ui.* จากธีม CI เท่านั้น --}}
+{{-- Wizard จองเรือ (mobile-first) ใช้ token/คอมโพเนนต์ x-ui.* จากธีม CI เท่านั้น --}}
 <div>
-    <x-ui.step-header :step="$position" :total="$total" :tone="$tone" :tones="$tones" :title="$title" />
+    {{-- ขั้นข้อมูลผู้จอง: ป้ายแสดงหน้าย่อย n/6 และบอกตำแหน่งขั้นของทั้ง flow เป็นบรรทัดรอง --}}
+    <x-ui.step-header :step="$header['step']" :total="$header['total']" :tone="$tone" :tones="$header['tones']" :title="$title" />
+    @if ($step === 4)
+        <p class="-mt-1 flex items-center gap-1.5 px-4 pb-2 text-sm text-slate-500" data-flow-position>
+            <span>ขั้นที่ {{ $position }} จาก {{ $total }}</span>
+            <span aria-hidden="true">·</span>
+            <span class="inline-flex items-center gap-1 text-green">
+                <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                เส้นทางและรอบเรือ
+            </span>
+        </p>
+    @endif
+
+    @if ($notice)
+        <div class="px-4 pt-2"><x-ui.alert title="กรุณาเลือกรอบใหม่">{{ $notice }}</x-ui.alert></div>
+    @endif
 
     <form wire:submit="next" class="space-y-7 px-4 pt-2 pb-32" novalidate>
         @if ($step === 1)
@@ -84,21 +99,11 @@
         @endif
 
         @if ($step === 4)
-            {{-- ขั้นถัดไป (ข้อมูลผู้โดยสาร) ยังไม่ได้ทำ: แสดงสิ่งที่เลือกไว้ และให้ย้อนกลับไปแก้ได้ --}}
-            <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">
-                @foreach (array_filter(['ขาไป' => [$outRoute, $outTrip], 'ขากลับ' => $tripType === 'round' ? [$retRoute, $retTrip] : null]) as $leg => [$route, $trip])
-                    <div class="px-4 py-3">
-                        <dt class="font-semibold">{{ $leg }}</dt>
-                        <dd class="text-slate-600">
-                            {{ $route?->label }}
-                            @if ($trip)<span class="block tabular-nums">{{ thai_date($trip->departs_at) }} เวลา {{ $trip->departs_at->format('H:i') }}–{{ $trip->arrives_at->format('H:i') }}</span>@endif
-                        </dd>
-                    </div>
-                @endforeach
-            </dl>
-            <p class="rounded-control bg-green-50 p-3 text-warning text-navy">
-                เลือกเที่ยวเรือครบแล้ว ส่วนกรอกข้อมูลผู้โดยสารจะเปิดให้ใช้ในขั้นถัดไปของการพัฒนา
-            </p>
+            @include('livewire.reserve.partials.booker')
+        @endif
+
+        @if ($step === 5)
+            @include('livewire.reserve.partials.summary')
         @endif
 
         {{-- ปุ่มนำทาง ติดขอบล่างของกรอบมือถือ --}}
@@ -111,10 +116,12 @@
                     wire:loading.attr ล้าง disabled ออกหลังโหลดเสร็จ (ทำหลัง morph บน node เดิม)
                     ปุ่มที่กดไม่ได้จึงต้องเป็นคนละ node (wire:key ต่างกัน) และไม่มี wire:loading
                 --}}
-                @if ($step === 4)
+                @if ($step === 5)
                     <x-ui.button type="submit" class="flex-[2]" wire:key="nav-next-locked" disabled>ถัดไป</x-ui.button>
                 @else
-                    <x-ui.button type="submit" class="flex-[2]" wire:key="nav-next" wire:loading.attr="disabled">ถัดไป</x-ui.button>
+                    <x-ui.button type="submit" class="flex-[2]" wire:key="nav-next" wire:loading.attr="disabled">
+                        {{ $step === 4 && $sub === 6 ? 'ตรวจสอบข้อมูล' : 'ถัดไป' }}
+                    </x-ui.button>
                 @endif
             </div>
         </div>

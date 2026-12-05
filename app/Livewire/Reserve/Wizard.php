@@ -2,38 +2,47 @@
 
 namespace App\Livewire\Reserve;
 
+use App\Models\Booking;
 use App\Models\Route;
 use App\Models\Trip;
 use App\Services\WizardOptions;
+use App\Support\ThaiPhone;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Livewire\Component;
 
 /**
- * Wizard จองเรือแบบใหม่ (ขั้น 1–3): 1 เลือกข้อมูลเรือ, 2 วันและรอบขาไป, 3 วันและรอบขากลับ (เฉพาะไป-กลับ)
+ * Wizard จองเรือแบบใหม่: 1 เลือกข้อมูลเรือ, 2 วันและรอบขาไป, 3 วันและรอบขากลับ (เฉพาะไป-กลับ),
+ * 4 ข้อมูลผู้จอง (6 หน้าย่อย), 5 ตรวจสอบข้อมูล (ยังเป็นหน้าพัก ยังไม่สร้างการจองจริง)
  * ค่าทั้งหมดอยู่ใน state ของคอมโพเนนต์ ย้อนกลับแล้วค่าไม่หาย ทุกขั้นตรวจฝั่งเซิร์ฟเวอร์ก่อนไปต่อ
  */
 class Wizard extends Component
 {
     /** หน้าจอของ wizard ทั้ง flow ตามประเภทการเดินทาง (เลขขั้น = ตำแหน่งในรายการนี้) */
     private const SCREENS = [
-        'round' => ['boat', 'outbound', 'return', 'passengers', 'summary', 'sent'],
-        'oneway' => ['boat', 'outbound', 'passengers', 'summary', 'sent'],
+        'round' => ['boat', 'outbound', 'return', 'booker', 'summary', 'sent'],
+        'oneway' => ['boat', 'outbound', 'booker', 'summary', 'sent'],
     ];
 
     /** สีของป้ายขั้นผูกกับหน้าจอ ไม่ใช่ตำแหน่ง */
     private const TONES = [
         'boat' => 'blue', 'outbound' => 'green', 'return' => 'green',
-        'passengers' => 'green', 'summary' => 'orange', 'sent' => 'purple',
+        'booker' => 'green', 'summary' => 'orange', 'sent' => 'purple',
     ];
 
-    /** step 4 = หน้าข้อมูลผู้โดยสาร (ยังเป็นหน้าพักรอขั้นถัดไปของการพัฒนา) */
-    private const STEP_SCREEN = [1 => 'boat', 2 => 'outbound', 3 => 'return', 4 => 'passengers'];
+    /** step 4 = ข้อมูลผู้จอง (6 หน้าย่อย), step 5 = ตรวจสอบข้อมูล (หน้าพักรอขั้นถัดไปของการพัฒนา) */
+    private const STEP_SCREEN = [1 => 'boat', 2 => 'outbound', 3 => 'return', 4 => 'booker', 5 => 'summary'];
 
     private const TITLES = [
         'boat' => 'เลือกข้อมูลเรือ', 'outbound' => 'เลือกวันและรอบขาไป',
-        'return' => 'เลือกวันและรอบขากลับ', 'passengers' => 'ข้อมูลผู้โดยสาร',
+        'return' => 'เลือกวันและรอบขากลับ', 'booker' => 'ข้อมูลผู้จอง', 'summary' => 'ตรวจสอบข้อมูลการจอง',
     ];
+
+    /** จำนวนหน้าย่อยของขั้นข้อมูลผู้จอง */
+    public const BOOKER_PAGES = 6;
+
+    /** อายุเด็กสูงสุด (ปี) อายุมากกว่านี้นับเป็นผู้ใหญ่ */
+    public const CHILD_MAX_AGE = 11;
 
     public int $step = 1;
     public string $tripType = 'round';
@@ -53,6 +62,34 @@ class Wizard extends Component
 
     public ?int $outTripId = null;
     public ?int $retTripId = null;
+
+    /** ข้อความแจ้งเมื่อถูกพากลับมาเลือกรอบใหม่ (เช่น ที่นั่งไม่พอจำนวนผู้โดยสาร) */
+    public ?string $notice = null;
+
+    // ---------- ขั้น 4: ข้อมูลผู้จอง ----------
+
+    /** หน้าย่อยของขั้นข้อมูลผู้จอง (1–6) */
+    public int $sub = 1;
+
+    public string $contactName = '';
+    /** เบอร์โทรเก็บแบบ normalize (ตัวเลขล้วน) หลังผ่านการตรวจ */
+    public string $contactPhone = '';
+    public string $emergencyPhone = '';
+    public string $contactEmail = '';
+    /** car | plane | tour_bus */
+    public ?string $arrivalBy = null;
+
+    public int $totalPax = 1;
+    public int $adults = 1;
+    public int $children = 0;
+    /** อายุเด็กรายคน (ปี) ยาวเท่า $children */
+    public array $childAges = [];
+
+    /** no | yes (null = ยังไม่เลือก) */
+    public ?string $pet = null;
+
+    public string $dropoffPlace = '';
+    public string $pickupPlace = '';
 
     public function mount(): void
     {
@@ -173,6 +210,7 @@ class Wizard extends Component
             return;
         }
         $this->outTripId = $trip->id;
+        $this->notice = null;
         // รอบกลับที่เลือกไว้แล้วไม่ทันรอบขาไปใหม่ ต้องเลือกใหม่
         if ($this->retTripId && $this->returnTimingError(Trip::find($this->retTripId), $trip)) {
             $this->retTripId = null;
@@ -191,6 +229,7 @@ class Wizard extends Component
             return;
         }
         $this->retTripId = $trip->id;
+        $this->notice = null;
     }
 
     /** ตรวจรอบฝั่งเซิร์ฟเวอร์: ต้องเป็นของเส้นทางและวันที่เลือก ยังเปิดขาย ยังไม่ออก และมีที่ว่าง */
@@ -205,8 +244,18 @@ class Wizard extends Component
         if ($trip->status !== 'open' || $trip->seats_left <= 0) {
             return 'รอบนี้เต็มหรือปิดจองแล้ว กรุณาเลือกรอบอื่น';
         }
+        if ($trip->seats_left < $this->totalPax) {
+            return $this->seatsShortMessage($trip);
+        }
 
         return null;
+    }
+
+    private function seatsShortMessage(Trip $trip, string $leg = ''): string
+    {
+        $time = $trip->departs_at->format('H:i');
+
+        return "ที่นั่งไม่พอ: รอบ{$leg} {$time} น. เหลือ {$trip->seats_left} ที่ แต่มีผู้โดยสาร {$this->totalPax} คน กรุณาเลือกรอบอื่น";
     }
 
     /** ขากลับต้องออกหลังเรือขาไปถึงเกาะ (กฎเดียวกับ BookingService) */
@@ -224,6 +273,13 @@ class Wizard extends Component
     public function next(): void
     {
         $this->resetErrorBag();
+        $this->notice = null;
+
+        if ($this->step === 4) {
+            $this->nextBookerPage();
+
+            return;
+        }
 
         $this->step = match (true) {
             $this->step === 1 && $this->validateBoat() => 2,
@@ -236,8 +292,223 @@ class Wizard extends Component
     public function back(): void
     {
         $this->resetErrorBag();
-        // เที่ยวเดียวไม่มีขั้นขากลับ: จากขั้นถัดไปย้อนกลับมาขั้นรอบขาไป
+        $this->notice = null;
+
+        if ($this->step === 4 && $this->sub > 1) {
+            $this->sub--;
+
+            return;
+        }
+        // เที่ยวเดียวไม่มีขั้นขากลับ: จากขั้นข้อมูลผู้จองย้อนกลับมาขั้นรอบขาไป
         $this->step = $this->step === 4 && ! $this->isRound() ? 2 : max(1, $this->step - 1);
+    }
+
+    // ---------- ขั้น 4: หน้าย่อยข้อมูลผู้จอง ----------
+
+    private function nextBookerPage(): void
+    {
+        $this->sub = max(1, min(self::BOOKER_PAGES, $this->sub));
+        $valid = match ($this->sub) {
+            1 => $this->validateContact(),
+            2 => $this->validateEmailAndArrival(),
+            3 => $this->validatePassengers() && $this->checkSeats(),
+            4 => $this->validatePet(),
+            5 => $this->validatePlaces(),
+            default => true,
+        };
+        if (! $valid || $this->step !== 4) {
+            return;
+        }
+        if ($this->sub < self::BOOKER_PAGES) {
+            $this->sub++;
+        } else {
+            $this->step = 5;
+        }
+    }
+
+    /** 1/6 ชื่อผู้จอง เบอร์โทรหลัก เบอร์ฉุกเฉิน */
+    private function validateContact(): bool
+    {
+        $this->contactName = trim(preg_replace('/\s+/u', ' ', $this->contactName));
+        if ($this->contactName === '') {
+            $this->addError('contactName', 'กรุณากรอกชื่อผู้จอง');
+        } elseif (mb_strlen($this->contactName) > 120) {
+            $this->addError('contactName', 'ชื่อยาวเกินไป (ไม่เกิน 120 ตัวอักษร)');
+        }
+
+        $main = $this->checkPhone('contactPhone', 'กรุณากรอกเบอร์โทรหลัก');
+        $emergency = $this->checkPhone('emergencyPhone', 'กรุณากรอกเบอร์ฉุกเฉิน');
+        if ($main && $emergency && $main === $emergency) {
+            $this->addError('emergencyPhone', 'เบอร์ฉุกเฉินต้องเป็นคนละเบอร์กับเบอร์โทรหลัก (ใช้เบอร์ของคนที่ติดต่อได้ถ้าโทรหาท่านไม่ติด)');
+        }
+        if ($this->getErrorBag()->isEmpty()) {
+            $this->contactPhone = $main;
+            $this->emergencyPhone = $emergency;
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /** คืนเบอร์แบบ normalize ถ้าถูกต้อง ไม่งั้นบันทึกข้อผิดพลาดแล้วคืน null */
+    private function checkPhone(string $field, string $missing): ?string
+    {
+        $value = trim($this->{$field});
+        if ($value === '') {
+            $this->addError($field, $missing);
+
+            return null;
+        }
+        if (! ThaiPhone::isValid($value)) {
+            $this->addError($field, 'เบอร์โทรไม่ถูกต้อง กรอกเบอร์มือถือ 10 หลัก เช่น 081-234-5678 หรือเบอร์บ้าน เช่น 02-123-4567');
+
+            return null;
+        }
+
+        return ThaiPhone::normalize($value);
+    }
+
+    /** 2/6 อีเมล (ส่งการยืนยันไปที่นี่) และมาโดย */
+    private function validateEmailAndArrival(): bool
+    {
+        $this->contactEmail = mb_strtolower(trim($this->contactEmail));
+        if ($this->contactEmail === '') {
+            $this->addError('contactEmail', 'กรุณากรอกอีเมล');
+        } elseif (mb_strlen($this->contactEmail) > 190 || ! filter_var($this->contactEmail, FILTER_VALIDATE_EMAIL)) {
+            $this->addError('contactEmail', 'รูปแบบอีเมลไม่ถูกต้อง ตัวอย่างที่ถูกต้อง: name@example.com');
+        }
+        if (! array_key_exists((string) $this->arrivalBy, Booking::ARRIVAL_LABELS)) {
+            $this->addError('arrivalBy', 'กรุณาเลือกว่าเดินทางมาท่าเรือโดยอะไร');
+        }
+
+        return $this->getErrorBag()->isEmpty();
+    }
+
+    /** 3/6 จำนวนผู้โดยสาร และอายุเด็กรายคน */
+    private function validatePassengers(): bool
+    {
+        $this->syncPassengers();
+        foreach ($this->childAges as $i => $age) {
+            $field = "childAges.$i";
+            $n = $i + 1;
+            $age = is_string($age) ? trim($age) : $age;
+            if ($age === null || $age === '') {
+                $this->addError($field, "กรุณากรอกอายุของเด็กคนที่ {$n}");
+            } elseif (! (is_int($age) && $age >= 0) && ! (is_string($age) && ctype_digit($age))) {
+                $this->addError($field, "อายุของเด็กคนที่ {$n} ต้องเป็นตัวเลข (ปี) ระหว่าง 0–".self::CHILD_MAX_AGE);
+            } elseif ((int) $age > self::CHILD_MAX_AGE) {
+                $this->addError($field, 'อายุ 12 ปีขึ้นไปนับเป็นผู้ใหญ่ กรุณาลดจำนวนเด็กแล้วเพิ่มในจำนวนผู้ใหญ่แทน');
+            } else {
+                $this->childAges[$i] = (int) $age;
+            }
+        }
+
+        return $this->getErrorBag()->isEmpty();
+    }
+
+    /**
+     * ทุกขา (ไป และกลับถ้ามี) ต้องยังจองได้และมีที่นั่งเหลือ >= ผู้โดยสารรวม (ถือว่าเด็กทุกอายุใช้ที่นั่ง)
+     * ถ้าไม่พอ ล้างรอบของขานั้นแล้วพากลับไปเลือกรอบใหม่ (ขาไปก่อน ถ้าไม่พอทั้งสองขา)
+     */
+    private function checkSeats(): bool
+    {
+        $out = $this->outTripId ? Trip::find($this->outTripId) : null;
+        if ($error = $out ? $this->tripError($out, $this->outboundRoute(), $this->outDate) : 'กรุณาเลือกรอบเรือขาไป') {
+            $this->outTripId = null;
+            $this->notice = $this->legNotice($error, $out, 'ขาไป');
+            $this->step = 2;
+
+            return false;
+        }
+        if ($this->isRound()) {
+            $ret = $this->retTripId ? Trip::find($this->retTripId) : null;
+            $error = $ret ? ($this->tripError($ret, $this->returnRoute(), $this->retDate) ?? $this->returnTimingError($ret, $out)) : 'กรุณาเลือกรอบเรือขากลับ';
+            if ($error) {
+                $this->retTripId = null;
+                $this->notice = $this->legNotice($error, $ret, 'ขากลับ');
+                $this->step = 3;
+
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function legNotice(string $error, ?Trip $trip, string $leg): string
+    {
+        return $trip && $trip->seats_left < $this->totalPax && $trip->seats_left > 0
+            ? $this->seatsShortMessage($trip, $leg)
+            : "รอบเรือ{$leg}ที่เลือกไว้ใช้ไม่ได้แล้ว: {$error}";
+    }
+
+    /** 4/6 สัตว์เลี้ยง (มีหรือไม่มี) */
+    private function validatePet(): bool
+    {
+        if (! in_array($this->pet, ['no', 'yes'], true)) {
+            $this->addError('pet', 'กรุณาเลือกว่ามีสัตว์เลี้ยงหรือไม่');
+        }
+
+        return $this->getErrorBag()->isEmpty();
+    }
+
+    /** 5/6 ที่พักให้รถไปส่ง/ไปรับกลับ (ไม่บังคับ) */
+    private function validatePlaces(): bool
+    {
+        foreach (['dropoffPlace', 'pickupPlace'] as $field) {
+            $this->{$field} = trim(preg_replace('/\s+/u', ' ', $this->{$field}));
+            if (mb_strlen($this->{$field}) > 190) {
+                $this->addError($field, 'ชื่อที่พักยาวเกินไป (ไม่เกิน 190 ตัวอักษร)');
+            }
+        }
+
+        return $this->getErrorBag()->isEmpty();
+    }
+
+    // ---------- stepper ผู้โดยสาร: รวม / ผู้ใหญ่ / เด็ก ซิงก์กันฝั่งเซิร์ฟเวอร์ ----------
+
+    /** รวมเปลี่ยน: ผู้ใหญ่คงเดิม ส่วนต่างเป็นเด็ก (ถ้ารวมน้อยกว่าผู้ใหญ่ ลดผู้ใหญ่ลงและไม่มีเด็ก) */
+    public function updatedTotalPax(): void
+    {
+        $total = $this->clamp($this->totalPax, 1, $this->maxPax());
+        $this->adults = min($this->clamp($this->adults, 1, $this->maxPax()), $total);
+        $this->children = $total - $this->adults;
+        $this->syncPassengers();
+    }
+
+    /** ผู้ใหญ่เปลี่ยน: รวมเพิ่ม/ลดตาม ถ้าเกินจำนวนสูงสุดให้ลดเด็กแทน */
+    public function updatedAdults(): void
+    {
+        $this->adults = $this->clamp($this->adults, 1, $this->maxPax());
+        $this->children = min($this->children, $this->maxPax() - $this->adults);
+        $this->syncPassengers();
+    }
+
+    public function updatedChildren(): void
+    {
+        $this->syncPassengers();
+    }
+
+    /** ให้ค่าทั้งสามสอดคล้องกันเสมอ และปรับช่องอายุเด็กให้ยาวเท่าจำนวนเด็ก (คงค่าที่กรอกไว้) */
+    private function syncPassengers(): void
+    {
+        $this->adults = $this->clamp($this->adults, 1, $this->maxPax());
+        $this->children = $this->clamp($this->children, 0, $this->maxPax() - $this->adults);
+        $this->totalPax = $this->adults + $this->children;
+
+        $ages = array_values(array_slice($this->childAges, 0, $this->children));
+        $this->childAges = array_pad($ages, $this->children, null);
+    }
+
+    private function clamp(mixed $value, int $min, int $max): int
+    {
+        return max($min, min($max, (int) $value));
+    }
+
+    private function maxPax(): int
+    {
+        return max(1, (int) config('ferry.max_passengers'));
     }
 
     private function validateOutbound(): bool
@@ -357,11 +628,17 @@ class Wizard extends Component
         $outTrip = $this->outTripId ? Trip::find($this->outTripId) : null;
         $retTrip = $this->retTripId ? Trip::find($this->retTripId) : null;
 
+        $position = array_search($screen, $screens, true) + 1;
+        // ขั้นข้อมูลผู้จอง: ป้ายบนหัวแสดงหน้าย่อย n/6 ส่วนตำแหน่งขั้นของทั้ง flow แสดงเป็นบรรทัดรองใต้หัว
+        $header = $screen === 'booker'
+            ? ['step' => $this->sub, 'total' => self::BOOKER_PAGES, 'tones' => array_fill(0, self::BOOKER_PAGES, self::TONES['booker'])]
+            : ['step' => $position, 'total' => count($screens), 'tones' => array_map(fn ($s) => self::TONES[$s], $screens)];
+
         return view('livewire.reserve.wizard', [
-            'position' => array_search($screen, $screens, true) + 1,
+            'header' => $header,
+            'position' => $position,
             'total' => count($screens),
             'tone' => self::TONES[$screen],
-            'tones' => array_map(fn ($s) => self::TONES[$s], $screens),
             'title' => self::TITLES[$screen],
             'originPorts' => $this->opts()->originPorts(),
             'outIslands' => $this->opts()->islandsFrom($this->outPortId),
@@ -375,13 +652,15 @@ class Wizard extends Component
             'retSlots' => $this->step === 3 ? $this->slots($retRoute, $this->retDate, $this->retTripId, $outTrip) : collect(),
             'today' => today()->toDateString(),
             'maxDate' => $this->maxDate()->toDateString(),
+            'maxPax' => $this->maxPax(),
+            'arrivalLabels' => Booking::ARRIVAL_LABELS,
         ])->layout('components.layouts.mobile', ['title' => self::TITLES[$screen].' — เรือไปเกาะ']);
     }
 
     /**
      * ปุ่มรอบของวันนั้นจากฐานข้อมูลจริง: [trip, state, note]
      * state: full (ออกแล้ว/เต็ม/ไม่ทันเรือขาไป กดไม่ได้), selected, default
-     * ยังไม่เช็กความจุตามจำนวนผู้โดยสาร (ยังไม่รู้จำนวนคนในขั้นนี้) เช็กแค่ที่นั่งเหลือ 0
+     * ที่นั่งเหลือน้อยกว่าจำนวนผู้โดยสาร (รู้หลังหน้าย่อย 3/6 ก่อนหน้านั้นนับเป็น 1 คน) กดไม่ได้
      */
     private function slots(?Route $route, ?string $date, ?int $selectedId, ?Trip $after = null): Collection
     {
@@ -393,6 +672,7 @@ class Wizard extends Component
             [$state, $note] = match (true) {
                 $t->departs_at->lte(now()) => ['full', 'ออกแล้ว'],
                 $t->seats_left <= 0 => ['full', 'เต็ม'],
+                $t->seats_left < $this->totalPax => ['full', 'ที่นั่งไม่พอ (เหลือ '.$t->seats_left.')'],
                 $after && $t->departs_at->lt($after->arrives_at) => ['full', 'ไม่ทันเรือขาไป'],
                 $t->id === $selectedId => ['selected', 'ว่าง '.$t->seats_left.' ที่'],
                 default => ['default', 'ว่าง '.$t->seats_left.' ที่'],
