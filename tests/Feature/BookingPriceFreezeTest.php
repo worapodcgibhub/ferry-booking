@@ -205,3 +205,25 @@ it('อายุเด็กที่เป็นจำนวนเต็มห�
     // 120 ปีนับเป็นผู้ใหญ่: ผู้ใหญ่ 2 × 600 + เด็ก 1 × 400 + เด็กเล็กฟรี 1
     expect($b->child_ages)->toBe([0, 8, 120])->and($b->total_amount)->toBe(1600);
 });
+
+it('ต้องมีผู้ใหญ่ (ตามกติกาอายุ) อย่างน้อย 1 คน', function () {
+    [$out] = freezeTrips();
+
+    expect(fn () => app(BookingService::class)->create(freezeData(['outbound_trip_id' => $out->id, 'passengers' => 2, 'child_ages' => [1, 2]])))
+        ->toThrow(BookingException::class, 'ต้องมีผู้ใหญ่ (อายุ 12 ปีขึ้นไป) อย่างน้อย 1 คน');
+    expect(fn () => app(BookingService::class)->create(freezeData(['outbound_trip_id' => $out->id, 'passengers' => 1, 'child_ages' => [11]])))
+        ->toThrow(BookingException::class, 'ต้องมีผู้ใหญ่');
+    expect(Booking::count())->toBe(0)->and($out->fresh()->seats_taken)->toBe(0);
+
+    // ทุกคนแจ้งเป็นเด็ก แต่คนหนึ่งอายุ 12 ปี นับเป็นผู้ใหญ่ จึงจองได้
+    $b = app(BookingService::class)->create(freezeData(['outbound_trip_id' => $out->id, 'passengers' => 2, 'child_ages' => [12, 3]]));
+    expect($b->total_amount)->toBe(600)->and($b->legs->first()->adults)->toBe(1);
+});
+
+it('ข้อความผู้ใหญ่ขั้นต่ำใช้อายุจาก config', function () {
+    config(['ferry.child_max_age' => 9]);
+    [$out] = freezeTrips();
+
+    expect(fn () => app(BookingService::class)->create(freezeData(['outbound_trip_id' => $out->id, 'passengers' => 1, 'child_ages' => [9]])))
+        ->toThrow(BookingException::class, 'ต้องมีผู้ใหญ่ (อายุ 10 ปีขึ้นไป) อย่างน้อย 1 คน');
+});

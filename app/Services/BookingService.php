@@ -46,6 +46,10 @@ class BookingService
         if (count($childAges) > $passengers) {
             throw new BookingException('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร');
         }
+        [, , $older] = $this->prices->classify($childAges);
+        if ($passengers - count($childAges) + $older < 1) {
+            throw new BookingException('ต้องมีผู้ใหญ่ (อายุ '.((int) config('ferry.child_max_age') + 1).' ปีขึ้นไป) อย่างน้อย 1 คนต่อการจอง');
+        }
 
         try {
             $created = DB::transaction(function () use ($data, $passengers, $details, $childAges) {

@@ -18,17 +18,8 @@ class PriceCalculator
      */
     public function quote(array $trips, int $adults, array $childAges): PriceQuote
     {
-        $freeMax = (int) config('ferry.child_free_max_age');
-        $childMax = (int) config('ferry.child_max_age');
-
-        $free = $paid = 0;
-        foreach ($childAges as $age) {
-            match (true) {
-                (int) $age <= $freeMax => $free++,
-                (int) $age <= $childMax => $paid++,
-                default => $adults++,
-            };
-        }
+        [$free, $paid, $older] = $this->classify($childAges);
+        $adults += $older;
 
         $legs = [];
         foreach (array_filter($trips) as $direction => $trip) {
@@ -39,5 +30,28 @@ class PriceCalculator
         }
 
         return new PriceQuote($legs, array_sum(array_map(fn (LegPrice $l) => $l->amount, $legs)));
+    }
+
+    /**
+     * จัดกลุ่มอายุเด็กตามกติกาเดียวกับการคิดราคา
+     *
+     * @param  list<int>  $childAges
+     * @return array{0: int, 1: int, 2: int} [เด็กฟรี, เด็กจ่ายราคาเด็ก, อายุเกินเด็ก (นับเป็นผู้ใหญ่)]
+     */
+    public function classify(array $childAges): array
+    {
+        $freeMax = (int) config('ferry.child_free_max_age');
+        $childMax = (int) config('ferry.child_max_age');
+
+        $free = $paid = $older = 0;
+        foreach ($childAges as $age) {
+            match (true) {
+                (int) $age <= $freeMax => $free++,
+                (int) $age <= $childMax => $paid++,
+                default => $older++,
+            };
+        }
+
+        return [$free, $paid, $older];
     }
 }
