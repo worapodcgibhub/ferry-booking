@@ -802,3 +802,52 @@ it('เหตุผลเรื่องวันกลับเลื่อน�
         ->call('pickOutbound', smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-08 11:00:00')->id)
         ->assertNotSet('retResetReason', null);
 });
+
+// ---------- 6.2 (6) ถูกส่งกลับจากการกดชำระเงิน/ต่อเวลา มีปุ่มกลับไปหน้าสรุป ----------
+
+function smOtherOutTrip(): Trip
+{
+    return smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-06 14:00:00');
+}
+
+it('ที่นั่งไม่พอตอนกดชำระเงินหรือต่อเวลา: เลือกรอบใหม่แล้วกดกลับไปหน้าสรุปได้เลย', function (string $action) {
+    $c = smAtSummary();
+    if ($action === 'extend') {
+        $this->travel(6)->minutes();
+    }
+    smOutTrip()->update(['seats_taken' => smOutTrip()->capacity - 1]);
+
+    $c->call($action)->assertSet('step', 2)->assertSeeHtml('wire:click="backToSummary"')
+        ->call('pickOutbound', smOtherOutTrip()->id)->call('backToSummary')
+        ->assertHasNoErrors()->assertSet('step', 5)->assertSet('editing', false)->assertSet('summaryStartedAt', now()->getTimestamp());
+    $c->call('pay');
+    expect(Booking::sole()->legs->first()->trip_id)->toBe(smOtherOutTrip()->id);
+})->with(['pay', 'extend']);
+
+it('ข้อมูลไม่ผ่านตอนกดชำระเงิน: มีปุ่มกลับไปหน้าสรุป', function () {
+    smAtSummary()->set('contactEmail', 'not-an-email')->call('pay')
+        ->assertSet('step', 4)->assertSet('sub', 2)->assertSeeHtml('wire:click="backToSummary"')
+        ->set('contactEmail', 'new@example.com')->call('backToSummary')->assertSet('step', 5);
+});
+
+it('BookingService ปฏิเสธเรื่องที่นั่งในธุรกรรม: ถูกส่งไปเลือกรอบพร้อมปุ่มกลับไปหน้าสรุป', function () {
+    $c = smAtSummary();
+    $done = false;
+    DB::connection()->beforeStartingTransaction(function () use (&$done) {
+        if (! $done) {
+            $done = true;
+            smSeatsLeft(1);
+        }
+    });
+
+    $c->call('pay')->assertSet('step', 2)->assertSet('outTripId', null)->assertSeeHtml('wire:click="backToSummary"');
+    expect(Booking::count())->toBe(0);
+});
+
+it('ถูกส่งกลับแล้วกดกลับไปหน้าสรุปโดยยังไม่แก้: ตรวจครบเหมือนเดิม ไม่ข้ามเข้าหน้าสรุป', function () {
+    $c = smAtSummary();
+    smOutTrip()->update(['seats_taken' => smOutTrip()->capacity - 1]);
+
+    $c->call('pay')->call('backToSummary')->assertSet('step', 2)->assertHasErrors('outTripId')->assertSet('editing', true);
+    expect(Booking::count())->toBe(0);
+});

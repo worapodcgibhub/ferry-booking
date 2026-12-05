@@ -108,7 +108,7 @@
 
         {{-- ปุ่มนำทาง ติดขอบล่างของกรอบมือถือ --}}
         <div class="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[480px] border-t border-slate-200 bg-white px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
-            {{-- มาจากลิงก์ "แก้ไข" บนหน้าสรุป: กลับไปหน้าสรุปได้ทันที (เซิร์ฟเวอร์ตรวจทุกขั้นซ้ำ ไม่ผ่านจะพาไปหน้าที่ต้องแก้) --}}
+            {{-- มาจากลิงก์ "แก้ไข" บนหน้าสรุป หรือถูกส่งกลับตอนกดชำระเงิน/ต่อเวลา: กลับไปหน้าสรุปได้ทันที (เซิร์ฟเวอร์ตรวจทุกขั้นซ้ำ ไม่ผ่านจะพาไปหน้าที่ต้องแก้) --}}
             @if ($editing && $step < 5)
                 <x-ui.button variant="outline" block class="mb-3" wire:key="nav-back-to-summary"
                              wire:click="backToSummary" wire:loading.attr="disabled" wire:target="backToSummary" data-back-to-summary>

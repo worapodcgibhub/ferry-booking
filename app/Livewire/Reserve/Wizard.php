@@ -123,7 +123,7 @@ class Wizard extends Component
     #[Locked]
     public string $summaryNoticeVariant = 'danger';
 
-    /** true เมื่อมาจากลิงก์ "แก้ไข" บนหน้าสรุป (แสดงปุ่ม "กลับไปหน้าสรุป") ล้างเมื่อเข้าหน้าสรุปอีกครั้ง */
+    /** true เมื่อมาจากลิงก์ "แก้ไข" บนหน้าสรุป หรือถูกส่งกลับไปแก้ตอนกดชำระเงิน/ต่อเวลา (แสดงปุ่ม "กลับไปหน้าสรุป") ล้างเมื่อเข้าหน้าสรุปอีกครั้ง */
     #[Locked]
     public bool $editing = false;
 
@@ -425,7 +425,7 @@ class Wizard extends Component
     }
 
     /**
-     * ปุ่ม "กลับไปหน้าสรุป" (เฉพาะหลังกด "แก้ไข" บนหน้าสรุป): ตรวจทุกขั้นซ้ำฝั่งเซิร์ฟเวอร์
+     * ปุ่ม "กลับไปหน้าสรุป" (หลังกด "แก้ไข" บนหน้าสรุป หรือถูกส่งกลับตอนกดชำระเงิน/ต่อเวลา): ตรวจทุกขั้นซ้ำฝั่งเซิร์ฟเวอร์
      * ไม่ผ่าน → พาไปหน้าที่ต้องแก้พร้อม error (ยังอยู่ในโหมดแก้ไข ปุ่มยังอยู่)
      * ผ่าน → เข้าหน้าสรุป เริ่มนับเวลาใหม่ คำนวณยอดและ hash ใหม่
      */
@@ -777,7 +777,12 @@ class Wizard extends Component
         }
         if (! $this->revalidate()) {
             // คำขอคู่ขนานอาจสร้างการจองเสร็จระหว่างที่คำขอนี้กำลังตรวจที่นั่ง
-            return ($existing = $this->activeBooking($confirmed)) ? $this->showBooking($existing) : null;
+            if ($existing = $this->activeBooking($confirmed)) {
+                return $this->showBooking($existing);
+            }
+            $this->offerWayBackToSummary();
+
+            return null;
         }
         if (! hash_equals((string) $this->confirmedHash, $this->fingerprint())) {
             $this->enterSummary();
@@ -823,6 +828,7 @@ class Wizard extends Component
             $this->{$out ? 'outTripId' : 'retTripId'} = null;
             $this->step = $out ? 2 : 3;
             $this->notice = $e->getMessage();
+            $this->offerWayBackToSummary();
 
             return;
         }
@@ -838,10 +844,24 @@ class Wizard extends Component
     {
         $this->resetErrorBag();
         $this->notice = $this->summaryNotice = null;
-        if ($this->step !== 5 || ! $this->revalidate() || $this->priceChanged()) {
+        if ($this->step !== 5) {
+            return;
+        }
+        if (! $this->revalidate()) {
+            $this->offerWayBackToSummary();
+
+            return;
+        }
+        if ($this->priceChanged()) {
             return;
         }
         $this->enterSummary();
+    }
+
+    /** ถูกส่งออกจากหน้าสรุปให้ไปแก้: แสดงปุ่ม "กลับไปหน้าสรุป" เหมือนมาจากลิงก์แก้ไข (กดแล้วตรวจทุกขั้นซ้ำ) */
+    private function offerWayBackToSummary(): void
+    {
+        $this->editing = true;
     }
 
     /** ราคาที่คำนวณใหม่ไม่ตรงกับที่แสดง: แสดงราคาใหม่ เริ่มนับใหม่ และให้ผู้ใช้กดยืนยันอีกครั้ง */
