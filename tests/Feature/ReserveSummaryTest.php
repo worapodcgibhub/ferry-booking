@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\BookingException;
+use App\Exceptions\PriceChangedException;
 use App\Livewire\Reserve\Wizard;
 use App\Models\Booking;
 use App\Models\Port;
@@ -679,4 +680,53 @@ it('แนบสลิปแล้วและเลยเวลากันท�
 
     expect(Booking::count())->toBe(1)->and($old->fresh()->payment_status)->toBe('submitted')
         ->and($trip->fresh()->seats_taken)->toBe($trip->seats_taken + 3);
+});
+
+// ---------- 6.2 (3) ราคาเปลี่ยนระหว่างการตรวจของ wizard กับธุรกรรมจอง ----------
+
+/** แก้ราคาขาไปครั้งเดียว ในจังหวะก่อนเริ่มธุรกรรมจอง (หลัง wizard เทียบราคาผ่านแล้ว) เหมือนแอดมินแก้ราคาพอดี */
+function smRaisePriceBeforeTransaction(int $by): void
+{
+    $done = false;
+    DB::connection()->beforeStartingTransaction(function () use (&$done, $by) {
+        if (! $done) {
+            $done = true;
+            smOutTrip()->update(['price' => smOutTrip()->price + $by]);
+        }
+    });
+}
+
+it('service: ยอดในธุรกรรมไม่ตรงกับยอดที่ลูกค้ายืนยัน โยน PriceChangedException ไม่จอง ไม่กันที่นั่ง ไม่กินเลขจอง', function () {
+    $c = smAtSummary();
+    $shown = $c->get('shownTotal');
+    $data = [
+        'outbound_trip_id' => smOutTrip()->id, 'passengers' => 3, 'child_ages' => [8], 'expected_total' => $shown,
+        'contact_name' => 'สมชาย ใจดี', 'contact_phone' => '0812345678', 'contact_email' => 'somchai@example.com',
+        'idempotency_key' => 'price-test',
+    ];
+    $seats = smOutTrip()->seats_taken;
+    smOutTrip()->update(['price' => smOutTrip()->price + 100]);
+
+    expect(fn () => app(BookingService::class)->create($data))->toThrow(PriceChangedException::class);
+    expect(Booking::count())->toBe(0)->and(smOutTrip()->seats_taken)->toBe($seats);
+
+    $b = app(BookingService::class)->create(['expected_total' => $shown + 300] + $data);
+    expect($b->total_amount)->toBe($shown + 300)->and($b->reference)->toEndWith('0001');
+});
+
+it('ราคาเปลี่ยนหลัง wizard เทียบแล้วแต่ก่อนธุรกรรม: ไม่สร้างการจอง แจ้งราคาใหม่แบบ warning กดอีกครั้งจึงจอง', function () {
+    $c = smAtSummary();
+    $old = $c->get('shownTotal');
+    $seats = smOutTrip()->seats_taken;
+    $this->travel(2)->minutes();
+    smRaisePriceBeforeTransaction(100);
+
+    $c->call('pay')->assertNoRedirect()->assertSet('step', 5)->assertSet('shownTotal', $old + 300)
+        ->assertSet('summaryStartedAt', now()->getTimestamp())
+        ->assertSee('ราคาเปลี่ยนจาก '.number_format($old).' บาท เป็น '.number_format($old + 300).' บาท');
+    expect(smAlertVariant($c->html(), 'ราคาเปลี่ยนจาก'))->toBe('warning')
+        ->and(Booking::count())->toBe(0)->and(smOutTrip()->seats_taken)->toBe($seats);
+
+    $c->call('pay');
+    expect(Booking::sole()->total_amount)->toBe($old + 300);
 });

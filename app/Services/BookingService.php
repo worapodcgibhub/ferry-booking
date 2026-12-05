@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\BookingException;
+use App\Exceptions\PriceChangedException;
 use App\Mail\BookingConfirmedMail;
 use App\Mail\BookingReceivedMail;
 use App\Models\Booking;
@@ -25,6 +26,7 @@ class BookingService
      * สร้างการจอง และกันที่นั่งครบทุกขาในธุรกรรมเดียว
      * $data: outbound_trip_id, return_trip_id?, passengers, contact_name, contact_phone, contact_email, idempotency_key
      *        + ข้อมูลผู้จองเพิ่มเติม (ไม่บังคับ) ดู bookerDetails()
+     *        + expected_total? ยอดที่ลูกค้ายืนยัน ถ้ายอดในธุรกรรมไม่ตรง โยน PriceChangedException และไม่สร้างการจอง
      */
     public function create(array $data): Booking
     {
@@ -81,6 +83,12 @@ class BookingService
                     $this->takeSeats($trip, $passengers, $direction);
                 }
 
+                // คำนวณฝั่งเซิร์ฟเวอร์เสมอจากแถวที่ล็อกไว้ ยอดต้องตรงกับที่ลูกค้ายืนยัน (ไม่ตรง = ย้อนธุรกรรมทั้งหมด)
+                $quote = $this->prices->quote(['outbound' => $outbound, 'return' => $return], $passengers - count($childAges), $childAges);
+                if (isset($data['expected_total']) && (int) $data['expected_total'] !== $quote->total) {
+                    throw new PriceChangedException((int) $data['expected_total'], $quote->total);
+                }
+
                 $booking = Booking::create([
                     'reference' => $reference,
                     'access_token' => Str::random(48),
@@ -94,8 +102,7 @@ class BookingService
                     'expires_at' => now()->addMinutes(config('ferry.hold_minutes')),
                 ] + $details);
 
-                // คำนวณฝั่งเซิร์ฟเวอร์เสมอ แล้วแช่แข็งราคาต่อหัวและจำนวนที่คิดเงินไว้กับแต่ละขา
-                $quote = $this->prices->quote(['outbound' => $outbound, 'return' => $return], $passengers - count($childAges), $childAges);
+                // แช่แข็งราคาต่อหัวและจำนวนที่คิดเงินไว้กับแต่ละขา
                 foreach ($quote->legs as $direction => $price) {
                     BookingLeg::create([
                         'booking_id' => $booking->id, 'direction' => $direction,

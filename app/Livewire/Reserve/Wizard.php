@@ -3,6 +3,7 @@
 namespace App\Livewire\Reserve;
 
 use App\Exceptions\BookingException;
+use App\Exceptions\PriceChangedException;
 use App\Models\Booking;
 use App\Models\Route;
 use App\Models\Trip;
@@ -775,7 +776,12 @@ class Wizard extends Component
 
         try {
             // ที่นั่งตัดสินจริงในธุรกรรมของ BookingService (ล็อกแถวรอบเรือ) การตรวจข้างบนเป็นแค่ด่านแรก
-            $booking = app(BookingService::class)->create($this->bookingData());
+            $booking = app(BookingService::class)->create($this->bookingData() + ['expected_total' => $this->shownTotal]);
+        } catch (PriceChangedException) {
+            // ราคาถูกแก้ระหว่างการเทียบข้างบนกับธุรกรรมจอง
+            $this->askToConfirmNewPrice();
+
+            return null;
         } catch (BookingException $e) {
             $this->bookingRejected($e);
 
@@ -825,16 +831,20 @@ class Wizard extends Component
     /** ราคาที่คำนวณใหม่ไม่ตรงกับที่แสดง: แสดงราคาใหม่ เริ่มนับใหม่ และให้ผู้ใช้กดยืนยันอีกครั้ง */
     private function priceChanged(): bool
     {
-        $old = $this->shownTotal;
-        $new = $this->currentQuote()->total;
-        if ($old === $new) {
+        if ($this->shownTotal === $this->currentQuote()->total) {
             return false;
         }
-        $this->enterSummary();
-        $this->summaryNoticeVariant = 'warning';
-        $this->summaryNotice = 'ราคาเปลี่ยนจาก '.number_format((int) $old).' บาท เป็น '.number_format($new).' บาท กรุณาตรวจสอบยอดใหม่ก่อนกดชำระเงิน';
+        $this->askToConfirmNewPrice();
 
         return true;
+    }
+
+    private function askToConfirmNewPrice(): void
+    {
+        $old = (int) $this->shownTotal;
+        $this->enterSummary();
+        $this->summaryNoticeVariant = 'warning';
+        $this->summaryNotice = 'ราคาเปลี่ยนจาก '.number_format($old).' บาท เป็น '.number_format((int) $this->shownTotal).' บาท กรุณาตรวจสอบยอดใหม่ก่อนกดชำระเงิน';
     }
 
     /**
