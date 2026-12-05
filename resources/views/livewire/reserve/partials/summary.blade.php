@@ -15,6 +15,11 @@
 @endphp
 
 <div class="space-y-5">
+    @if ($secondsLeft > 0)
+        <x-ui.countdown :seconds="$secondsLeft" label="กดชำระเงินภายใน" wire:key="countdown-{{ $summaryStartedAt }}"
+                        note="ที่นั่งจะถูกกันไว้ให้เมื่อกดชำระเงิน" />
+    @endif
+
     <section aria-labelledby="sum-trips">
         <h2 id="sum-trips" class="mb-2 font-semibold">เที่ยวเรือ</h2>
         <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">

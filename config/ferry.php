@@ -5,6 +5,8 @@ use App\Support\ChildAgeRules;
 return [
     // เวลาที่ลูกค้าต้องแจ้งโอนหลังส่งคำขอจอง (นาที)
     'hold_minutes' => (int) env('FERRY_HOLD_MINUTES', 60),
+    // เวลาที่ให้กด "ชำระเงิน" บนหน้าสรุปของ /reserve (นาที) ยังไม่กันที่นั่งจนกว่าจะกด ค่าว่าง/ไม่ใช่จำนวนเต็มบวก → 5
+    'payment_window_minutes' => ctype_digit($w = trim((string) env('FERRY_PAYMENT_WINDOW_MINUTES', ''))) && (int) $w > 0 ? (int) $w : 5,
     // เวลาให้ส่งหลักฐานใหม่เมื่อทีมงานแจ้งว่ายอดไม่ตรง (นาที)
     'evidence_minutes' => (int) env('FERRY_EVIDENCE_MINUTES', 1440),
     'max_passengers' => 10,

@@ -11,6 +11,7 @@ use App\Support\PriceQuote;
 use App\Support\ThaiPhone;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -89,6 +90,12 @@ class Wizard extends Component
 
     public string $dropoffPlace = '';
     public string $pickupPlace = '';
+
+    // ---------- ขั้น 5: หน้าสรุป ----------
+
+    /** เวลาที่เข้าหน้าสรุป (unix timestamp) ตั้งฝั่งเซิร์ฟเวอร์เท่านั้น ใช้ตัดสินว่าหมดเวลากดชำระเงินหรือยัง */
+    #[Locked]
+    public ?int $summaryStartedAt = null;
 
     public function mount(): void
     {
@@ -327,7 +334,7 @@ class Wizard extends Component
         if ($this->sub < self::BOOKER_PAGES) {
             $this->sub++;
         } else {
-            $this->step = 5;
+            $this->enterSummary();
         }
     }
 
@@ -627,6 +634,25 @@ class Wizard extends Component
         return $this->tripType === 'round';
     }
 
+    // ---------- ขั้น 5: ตัวนับเวลาให้กดชำระเงิน (ที่นั่งยังไม่ถูกกันจนกว่าจะกดชำระเงิน) ----------
+
+    /** เข้าหน้าสรุปและเริ่มนับเวลาใหม่ทุกครั้ง */
+    private function enterSummary(): void
+    {
+        $this->step = 5;
+        $this->summaryStartedAt = now()->getTimestamp();
+    }
+
+    /** วินาทีที่เหลือ ตัดสินจากเวลาเริ่มที่เก็บฝั่งเซิร์ฟเวอร์ (ตัวนับในเบราว์เซอร์แสดงผลอย่างเดียว) */
+    private function secondsLeft(): int
+    {
+        if ($this->summaryStartedAt === null) {
+            return 0;
+        }
+
+        return max(0, $this->summaryStartedAt + (int) config('ferry.payment_window_minutes') * 60 - now()->getTimestamp());
+    }
+
     // ---------- แสดงผล ----------
 
     public function render()
@@ -666,6 +692,7 @@ class Wizard extends Component
             'maxPax' => $this->maxPax(),
             'childMaxAge' => $this->childMaxAge(),
             'quote' => $screen === 'summary' ? $this->quote($outTrip, $retTrip) : null,
+            'secondsLeft' => $screen === 'summary' ? $this->secondsLeft() : null,
             'arrivalLabels' => Booking::ARRIVAL_LABELS,
         ])->layout('components.layouts.mobile', ['title' => self::TITLES[$screen].' — เรือไปเกาะ']);
     }
