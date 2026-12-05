@@ -89,7 +89,7 @@ it('ส่งซ้ำด้วยคีย์เดิมได้เลขจ�
     expect($b->id)->toBe($a->id)->and(Booking::count())->toBe(1)->and($out->fresh()->seats_taken)->toBe(2);
 });
 
-it('ปฏิเสธขากลับที่ไม่ตรงเส้นทางหรือออกก่อนเรือขาไปถึง', function () {
+it('ปฏิเสธขากลับที่ออกก่อนเรือขาไปถึง (รวมถึงใช้รอบเดียวกับขาไป)', function () {
     [$out, $ret] = ferryFixture();
     $ret->update(['departs_at' => $out->arrives_at->copy()->subMinutes(10)]);
 
