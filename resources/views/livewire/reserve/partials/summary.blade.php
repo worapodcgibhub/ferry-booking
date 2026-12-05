@@ -1,4 +1,4 @@
-{{-- หน้าพักของขั้นสรุป: แสดงข้อมูลที่เลือก/กรอกทั้งหมดและราคาจาก PriceCalculator ยังไม่สร้างการจองจริง --}}
+{{-- หน้าสรุป: ข้อมูลที่เลือก/กรอกทั้งหมด ราคาจาก PriceCalculator ตัวนับเวลา และลิงก์แก้ไขต่อหมวด (ปุ่มชำระเงินอยู่แถบล่าง) --}}
 @php
     $legs = array_filter([
         'ขาไป' => [$outRoute, $outTrip],
@@ -11,7 +11,7 @@
         'อีเมล' => [$contactEmail],
         'มาท่าเรือโดย' => [$arrivalLabels[$arrivalBy] ?? '-'],
     ];
-    $ages = collect($childAges)->map(fn ($a) => $a.' ปี')->join(', ');
+    $ages = collect($childAges)->map(fn ($a) => (int) $a)->join(', ');
 @endphp
 
 <div class="space-y-5">
@@ -29,8 +29,7 @@
             </x-ui.button>
         </div>
     @else
-        <x-ui.countdown :seconds="$secondsLeft" label="กดชำระเงินภายใน" wire:key="countdown-{{ $summaryStartedAt }}"
-                        note="ที่นั่งจะถูกกันไว้ให้เมื่อกดชำระเงิน" />
+        <x-ui.countdown :seconds="$secondsLeft" label="กดชำระเงินภายใน" wire:key="countdown-{{ $summaryStartedAt }}" />
     @endif
 
     <section aria-labelledby="sum-trips">
@@ -74,13 +73,11 @@
         <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">
             <div class="flex gap-3 px-4 py-2.5">
                 <dt class="w-28 shrink-0 text-slate-500">ผู้ใหญ่</dt>
-                <dd class="flex-1 font-semibold">ผู้ใหญ่ {{ $adults }} คน</dd>
+                <dd class="flex-1 font-semibold" data-pax="adults">{{ $adults }} คน</dd>
             </div>
             <div class="flex gap-3 px-4 py-2.5">
                 <dt class="w-28 shrink-0 text-slate-500">เด็ก</dt>
-                <dd class="flex-1 font-semibold">
-                    @if ($children > 0)เด็ก {{ $children }} คน <span class="block font-normal text-slate-600">อายุ {{ $ages }}</span>@else ไม่มี @endif
-                </dd>
+                <dd class="min-w-0 flex-1 font-semibold" data-pax="children">{{ $children > 0 ? "{$children} คน (อายุ {$ages} ปี)" : 'ไม่มี' }}</dd>
             </div>
             <div class="flex gap-3 px-4 py-2.5">
                 <dt class="w-28 shrink-0 text-slate-500">สัตว์เลี้ยง</dt>
@@ -94,7 +91,8 @@
     @if ($quote)
         <section aria-labelledby="sum-price">
             <h2 id="sum-price" class="mb-2 font-semibold">ราคา <span class="font-normal text-slate-500">(ต่อคนต่อเที่ยว)</span></h2>
-            <div class="divide-y divide-slate-100 rounded-card border border-slate-200">
+            {{-- overflow-hidden: แถวยอดรวมพื้นเทาไม่ล้นขอบมนของการ์ด --}}
+            <div class="divide-y divide-slate-100 overflow-hidden rounded-card border border-slate-200" data-price-card>
                 @foreach ($quote->legs as $direction => $leg)
                     @php
                         $lines = array_filter([
@@ -138,7 +136,7 @@
         </dl>
     </section>
 
-    <p class="rounded-control bg-orange-50 p-3 text-warning text-navy">
-        ข้อมูลครบแล้ว ส่วนยืนยันการจองและชำระเงินจะเปิดให้ใช้ในขั้นถัดไปของการพัฒนา กดย้อนกลับเพื่อแก้ไขข้อมูลได้
-    </p>
+    <x-ui.alert data-hold-notice>
+        ที่นั่งจะถูกกันไว้เมื่อกดชำระเงิน และต้องชำระภายใน {{ (int) config('ferry.hold_minutes') }} นาที
+    </x-ui.alert>
 </div>

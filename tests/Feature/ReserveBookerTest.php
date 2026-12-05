@@ -244,7 +244,7 @@ it('6/6 มีภาพประกอบ SVG และปุ่มตรวจ�
         ->assertSee('ตรวจสอบข้อมูลการจอง')->assertSee('5/6')
         ->assertSee('สมชาย ใจดี')->assertSee('081-234-5678')->assertSee('089-765-4321')
         ->assertSee('somchai@example.com')->assertSee('เครื่องบิน')
-        ->assertSee('ผู้ใหญ่ 1 คน')->assertSee('เด็ก 2 คน')->assertSee('4 ปี')->assertSee('11 ปี')
+        ->assertSeeHtml('data-pax="adults">1 คน<')->assertSeeHtml('data-pax="children">2 คน (อายุ 4, 11 ปี)<')
         ->assertSee('มีสัตว์เลี้ยง')->assertSee('บ้านริมหาด รีสอร์ต')
         ->assertSee('ขาไป')->assertSee('ขากลับ');
 });

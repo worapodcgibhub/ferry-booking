@@ -345,6 +345,30 @@ it('หมวดที่ไม่มีอยู่จริงหรือเ�
     Livewire::test(Wizard::class)->call('edit', 'booker')->assertSet('step', 1);
 });
 
+// ---------- B หน้าตาหน้าสรุป ----------
+
+it('ผู้โดยสารแสดงเป็น "ผู้ใหญ่ | 2 คน" และ "เด็ก | 1 คน (อายุ 8 ปี)"', function () {
+    smAtSummary()->assertSeeHtml('data-pax="adults">2 คน<')->assertSeeHtml('data-pax="children">1 คน (อายุ 8 ปี)<');
+});
+
+it('ไม่มีเด็ก: แถวเด็กแสดง "ไม่มี"', function () {
+    $c = smAtSummary()->call('edit', 'passengers')->set('totalPax', 2)->call('next')->call('next')->call('next')->call('next')
+        ->assertSet('step', 5)->assertSeeHtml('data-pax="children">ไม่มี<');
+});
+
+it('การ์ดราคาตัดขอบมน (overflow-hidden) และสียอดรวมคงเดิม', function () {
+    $html = smAtSummary()->html();
+    expect($html)->toMatch('/<div class="[^"]*overflow-hidden[^"]*" data-price-card>/')
+        ->toMatch('/data-total="\d+">\s*<span>ยอดรวมทั้งหมด<\/span><span class="text-title text-danger">/');
+});
+
+it('เอากล่องส้มชั่วคราวออก แจ้งเรื่องกันที่นั่งด้วยกล่องแจ้งเตือน พร้อมเวลาชำระตาม ferry.hold_minutes', function () {
+    config(['ferry.hold_minutes' => 45]);
+    smAtSummary()->assertDontSee('ขั้นถัดไปของการพัฒนา')
+        ->assertSee('ที่นั่งจะถูกกันไว้เมื่อกดชำระเงิน และต้องชำระภายใน 45 นาที')
+        ->assertSeeHtml('data-hold-notice');
+});
+
 // ---------- A7 BookingService ปฏิเสธการจอง: ข้อความไทยในหน้า ไม่ใช่ 500 ----------
 
 it('BookingService ปฏิเสธเรื่องที่นั่งของขาใด: แจ้งข้อความไทยแล้วพาไปเลือกรอบของขานั้นใหม่ ข้อมูลไม่หาย', function (string $direction, int $step, string $cleared) {
