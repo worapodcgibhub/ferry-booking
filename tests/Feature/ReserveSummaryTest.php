@@ -7,6 +7,7 @@ use App\Models\Trip;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 /*
@@ -80,3 +81,20 @@ it('ค่า FERRY_PAYMENT_WINDOW_MINUTES ที่ว่างหรือไ�
         unset($_ENV['FERRY_PAYMENT_WINDOW_MINUTES'], $_SERVER['FERRY_PAYMENT_WINDOW_MINUTES']);
     }
 })->with([['', 5], ['abc', 5], ['0', 5], ['-3', 5], ['2.5', 5], ['10', 10]]);
+
+// ---------- A6 state ที่ผู้ใช้แก้ผ่าน Livewire ไม่ได้ ----------
+
+it('state ที่ตั้งฝั่งเซิร์ฟเวอร์เท่านั้นแก้จากเบราว์เซอร์ไม่ได้', function (string $property, mixed $value) {
+    $c = smAtSummary();
+
+    expect(fn () => $c->set($property, $value))->toThrow(CannotUpdateLockedPropertyException::class);
+})->with([
+    'ขั้น' => ['step', 4],
+    'หน้าย่อย' => ['sub', 2],
+    'รอบขาไป' => ['outTripId', 1],
+    'รอบขากลับ' => ['retTripId', 1],
+    'เวลาเริ่มนับ' => ['summaryStartedAt', 9999999999],
+    'ข้อความแจ้ง' => ['notice', 'ปลอม'],
+    'เลือกเกาะกลับเอง' => ['retIslandTouched', true],
+    'เลือกวันกลับเอง' => ['retDateTouched', true],
+]);

@@ -44,6 +44,7 @@ class Wizard extends Component
     /** จำนวนหน้าย่อยของขั้นข้อมูลผู้จอง */
     public const BOOKER_PAGES = 6;
 
+    #[Locked]
     public int $step = 1;
     public string $tripType = 'round';
 
@@ -52,23 +53,29 @@ class Wizard extends Component
     public ?int $retIslandId = null;
     public ?int $retPortId = null;
     /** true เมื่อผู้ใช้เลือกเกาะขากลับเอง (จากนั้นไม่ตามเกาะปลายทางขาไปแล้ว) */
+    #[Locked]
     public bool $retIslandTouched = false;
 
     /** วันที่เก็บเป็น ISO (Y-m-d ค.ศ.) ตามเวลาไทย ส่วนหน้าจอแสดง พ.ศ. */
     public ?string $outDate = null;
     public ?string $retDate = null;
     /** true เมื่อผู้ใช้เลือกวันกลับเอง (จากนั้นวันกลับไม่ตามวันไปแล้ว ยกเว้นเมื่อก่อนวันไป) */
+    #[Locked]
     public bool $retDateTouched = false;
 
+    #[Locked]
     public ?int $outTripId = null;
+    #[Locked]
     public ?int $retTripId = null;
 
     /** ข้อความแจ้งเมื่อถูกพากลับมาเลือกรอบใหม่ (เช่น ที่นั่งไม่พอจำนวนผู้โดยสาร) */
+    #[Locked]
     public ?string $notice = null;
 
     // ---------- ขั้น 4: ข้อมูลผู้จอง ----------
 
     /** หน้าย่อยของขั้นข้อมูลผู้จอง (1–6) */
+    #[Locked]
     public int $sub = 1;
 
     public string $contactName = '';
