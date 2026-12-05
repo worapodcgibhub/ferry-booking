@@ -3,7 +3,7 @@
 /**
  * ทดสอบการแย่งที่นั่งแบบหลายโปรเซสพร้อมกัน (ต้องใช้ MariaDB/MySQL จริง — SQLite ในหน่วยความจำใช้ข้ามโปรเซสไม่ได้)
  *
- * สถานการณ์ (--scenario=single|roundtrip|mixed|refnew|refsame|all, ค่าเริ่มต้น all):
+ * สถานการณ์ (--scenario=single|roundtrip|mixed|refnew|refsame|dupkey|duppay|all, ค่าเริ่มต้น all):
  *   single     เที่ยวเดียวแย่งที่นั่งสุดท้าย 1 ที่ → สำเร็จ 1 รายการ ที่เหลือถูกปฏิเสธ
  *   roundtrip  (ก) ไป–กลับหลายรายการพร้อมกันบนรอบเรือชุดเดียวกัน ที่นั่งสุดท้ายของ "ขากลับ" (รอบคี่) หรือ "ขาไป" (รอบคู่)
  *              เหลือ 1 ที่ → สำเร็จ 1 รายการ และต้องไม่มีที่นั่งของอีกขาค้าง (ขาที่ไม่เต็มต้องมี seats_taken = 1 พอดี)
@@ -14,6 +14,10 @@
  *              เลข BK ไม่ซ้ำ และเรียงต่อกัน M+1..M+N (M = ลำดับสูงสุดของวันก่อนยิง)
  *   refsame    เลขจอง (ข) ทุกโปรเซสจองรอบเดียวกัน ที่นั่งพอแค่ 60% → สำเร็จเท่าที่นั่ง ที่เหลือถูกปฏิเสธ ไม่ขายเกิน
  *              เลขไม่ซ้ำและต่อกันไม่มีช่องว่าง (คำขอที่ถูกปฏิเสธย้อนเลขคืนพร้อมธุรกรรม)
+ *   dupkey     คำขอซ้ำพร้อมกันด้วย idempotency key เดียวกัน (BookingService) รอบคี่ที่นั่งพอแค่การจองเดียว รอบคู่ที่นั่งเหลือเยอะ
+ *              → ทุกโปรเซสได้การจองเลขเดียวกัน ไม่มีปฏิเสธ/error, การจองเดียว, กันที่นั่งครั้งเดียว
+ *   duppay     กดชำระเงินซ้ำพร้อมกันจากหน้าสรุปของ Wizard (session เดียวกัน ข้อมูลเดียวกัน) เงื่อนไขที่นั่งเหมือน dupkey
+ *              → ทุกโปรเซสถูกพาไปหน้าการจองเดียวกัน ไม่ถูกส่งไปเลือกรอบใหม่, การจองเดียว, กันที่นั่งครั้งเดียว
  *
  * วิธีรัน (ตัวอย่าง PowerShell — ดู README):
  *   $env:DB_CONNECTION='mariadb'; $env:DB_DATABASE='ferry_booking_test'; $env:DB_USERNAME='...'; $env:DB_PASSWORD='...'
@@ -31,6 +35,7 @@ $app = require __DIR__.'/../bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 use App\Exceptions\BookingException;
+use App\Livewire\Reserve\Wizard;
 use App\Models\Booking;
 use App\Models\BookingLeg;
 use App\Models\Island;
@@ -48,11 +53,33 @@ use Illuminate\Support\Facades\Event;
 
 $opts = getopt('', ['child::', 'job:', 'processes::', 'rounds::', 'scenario::']);
 
+/** Wizard ที่อยู่หน้าสรุปแล้ว ใช้ session id ร่วมกันทุกโปรเซส (เหมือนหลายแท็บ/กดซ้ำของลูกค้าคนเดียว) */
+function summaryWizard(array $op): Wizard
+{
+    session()->setId($op['session']);
+    $w = app('livewire')->new(Wizard::class);
+    foreach ($op['state'] as $name => $value) {
+        $w->{$name} = $value;
+    }
+    // เข้าหน้าสรุปด้วยเมธอดจริงของ Wizard (ตั้งเวลาเริ่ม ยอดที่แสดง และ hash ที่ยืนยัน)
+    (fn () => $this->enterSummary())->call($w);
+
+    return $w;
+}
+
 // =====================================================================================
 // โหมดลูก: ทำรายการตามลำดับใน job หลังถึงเวลาเริ่มร่วม แล้วพิมพ์ผล JSON บรรทัดสุดท้าย
 // =====================================================================================
 if (isset($opts['child'])) {
     $job = json_decode(base64_decode($opts['job']), true);
+    config(['mail.default' => 'array']); // สคริปต์นี้ไม่ส่งอีเมลจริงไม่ว่า .env ตั้งอะไรไว้
+    // กดจ่ายซ้ำ: เปิดหน้าสรุปให้เสร็จก่อนเวลาเริ่มร่วม (ตอนเริ่มจึงเหลือแค่ pay() ที่แข่งกัน)
+    $wizards = [];
+    foreach ($job['ops'] as $i => $op) {
+        if ($op['type'] === 'pay') {
+            $wizards[$i] = summaryWizard($op);
+        }
+    }
     $late = microtime(true) > $job['start'];
     while (microtime(true) < $job['start']) {
         usleep(200);
@@ -66,7 +93,7 @@ if (isset($opts['child'])) {
     $staff = User::find($job['staff']);
     $out = [];
 
-    foreach ($job['ops'] as $op) {
+    foreach ($job['ops'] as $i => $op) {
         $before = $rollbacks;
         $res = ['type' => $op['type']];
         try {
@@ -80,6 +107,14 @@ if (isset($opts['child'])) {
                     $res['r'] = 'OK';
                     $res['ref'] = $b->reference;
                     $res['late'] = $late;
+                    break;
+                case 'pay':
+                    $w = $wizards[$i];
+                    $w->pay();
+                    $url = Livewire\store($w)->get('redirect');
+                    $res['r'] = $url ? 'OK' : 'REJECT';
+                    $res['url'] = $url;
+                    $res['m'] = $url ? null : "step={$w->step} {$w->notice} {$w->summaryNotice} ".implode(' ', $w->getErrorBag()->all());
                     break;
                 case 'cancel':
                     $svc->cancel(Booking::findOrFail($op['id']), $staff, 'race');
@@ -114,8 +149,8 @@ $scenario = (string) ($opts['scenario'] ?? 'all');
 $driver = DB::connection()->getDriverName();
 $database = (string) DB::connection()->getDatabaseName();
 
-if (! in_array($scenario, ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'all'], true)) {
-    fwrite(STDERR, "scenario ต้องเป็น single | roundtrip | mixed | refnew | refsame | all\n");
+if (! in_array($scenario, ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay', 'all'], true)) {
+    fwrite(STDERR, "scenario ต้องเป็น single | roundtrip | mixed | refnew | refsame | dupkey | duppay | all\n");
     exit(2);
 }
 if (app()->environment('production') || ! in_array($driver, ['mariadb', 'mysql'], true) || ! str_ends_with($database, '_test')) {
@@ -400,10 +435,54 @@ function runRefSame(int $round, int $processes, Route $r1, int $staffId): array
 
     return [$pass, $t, $note];
 }
+// ------------------------------- คำขอซ้ำพร้อมกัน -------------------------------
+/** dupkey (ยิง BookingService) และ duppay (ยิง Wizard::pay): ทุกโปรเซสคือคำขอเดียวกันของลูกค้าคนเดียว */
+function runDuplicate(string $kind, int $round, int $processes, Route $r1, int $staffId): array
+{
+    $pax = 2;
+    $scarce = $round % 2 === 1; // รอบคี่: ที่นั่งพอแค่การจองเดียว / รอบคู่: ที่นั่งเหลือเยอะ (จับการจองซ้ำ)
+    $departs = now()->addDays($kind === 'dupkey' ? 7 : 8)->startOfDay()->addHours(6)->addMinutes($round);
+    $trip = makeTrip($r1, $departs, $scarce ? $pax : $pax * ($processes + 1));
+    $before = Booking::count();
+    $op = $kind === 'dupkey'
+        ? ['type' => 'create', 'out' => $trip->id, 'ret' => null, 'pax' => $pax, 'key' => "dupkey-{$trip->id}"]
+        : ['type' => 'pay', 'session' => substr(hash('sha256', "duppay-{$trip->id}"), 0, 40), 'state' => [
+            'tripType' => 'oneway', 'outPortId' => $r1->origin_port_id, 'outIslandId' => $r1->island_id,
+            'outDate' => $departs->toDateString(), 'outTripId' => $trip->id,
+            'contactName' => 'race', 'contactPhone' => '0811111111', 'emergencyPhone' => '0822222222',
+            'contactEmail' => 'race@example.test', 'arrivalBy' => 'car',
+            'totalPax' => $pax, 'adults' => $pax, 'children' => 0, 'childAges' => [], 'pet' => 'no',
+        ]];
+    $results = spawnAll(array_fill(0, $processes, ['ops' => [$op]]), $staffId);
+    $t = tally($results);
+
+    $targets = [];
+    $why = [];
+    foreach ($results as $res) {
+        foreach (is_array($res) ? $res : [] as $r) {
+            if ($r['r'] === 'OK') {
+                $targets[] = $r['ref'] ?? $r['url'];
+            } elseif (! empty($r['m'])) {
+                $why[$r['m']] = true;
+            }
+        }
+    }
+    $seats = (int) Trip::find($trip->id)->seats_taken;
+    $newBookings = Booking::count() - $before;
+    $pass = $t['ok'] === $processes && $t['reject'] === 0 && $t['error'] === 0 && ! $t['crashed']
+        && count(array_unique($targets)) === 1 && $newBookings === 1 && $seats === $pax;
+    $note = $pass ? '' : sprintf('(%s) สำเร็จ=%d ปฏิเสธ=%d error=%d ปลายทางต่างกัน=%d จองใหม่=%d seats_taken=%d/%d %s',
+        $scarce ? 'ที่นั่งพอดี' : 'ที่นั่งเหลือเยอะ', $t['ok'], $t['reject'], $t['error'], count(array_unique($targets)), $newBookings, $seats, $trip->capacity,
+        implode(' | ', array_slice(array_merge(array_keys($why), $t['errors'], $t['crashed']), 0, 3)));
+
+    return [$pass, $t, $note];
+}
+
 // ---------------------------------- วนรอบ -----------------------------------
-$scenarios = $scenario === 'all' ? ['single', 'roundtrip', 'mixed', 'refnew', 'refsame'] : [$scenario];
+$scenarios = $scenario === 'all' ? ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay'] : [$scenario];
 $titles = ['single' => 'เที่ยวเดียวแย่งที่นั่งสุดท้าย', 'roundtrip' => '(ก) ไป–กลับพร้อมกัน ที่นั่งสุดท้ายของอีกขา', 'mixed' => '(ข) งานผสม ล็อกสลับลำดับ จอง/ยกเลิก/คืนที่นั่ง',
-    'refnew' => 'เลขจอง (ก) คนละรอบ แถวตัวนับของวันยังไม่มี', 'refsame' => 'เลขจอง (ข) รอบเดียวกัน ที่นั่งไม่พอบางส่วน'];
+    'refnew' => 'เลขจอง (ก) คนละรอบ แถวตัวนับของวันยังไม่มี', 'refsame' => 'เลขจอง (ข) รอบเดียวกัน ที่นั่งไม่พอบางส่วน',
+    'dupkey' => 'คำขอซ้ำพร้อมกัน key เดียวกัน (service)', 'duppay' => 'กดจ่ายซ้ำพร้อมกัน (Wizard::pay)'];
 $started = microtime(true);
 
 foreach ($scenarios as $name) {
@@ -416,6 +495,7 @@ foreach ($scenarios as $name) {
             'mixed' => runMixed($round, $processes, $r1, $r2, $staff->id),
             'refnew' => runRefNew($round, $processes, $r1, $staff->id),
             'refsame' => runRefSame($round, $processes, $r1, $staff->id),
+            'dupkey', 'duppay' => runDuplicate($name, $round, $processes, $r1, $staff->id),
         };
         $agg[$pass ? 'pass' : 'fail']++;
         foreach (['ok', 'reject', 'error', 'retries', 'deadlock'] as $k) {
