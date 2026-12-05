@@ -917,3 +917,79 @@ it('ต่อเวลาหลังแก้ข้อมูล: ไม่พ�
     $tab2->set('contactName', 'คนอื่น')->call('extend')->assertNoRedirect()->assertSet('step', 2);
     expect(Booking::count())->toBe(1);
 });
+
+/** สองแท็บที่หน้าสรุปบนที่นั่งสุดท้าย แท็บแรกจองไปแล้ว คืนแท็บที่สอง */
+function smStaleSecondTab(string $type = 'oneway')
+{
+    smSeatsLeft(3);
+    $tab1 = smAtSummary($type);
+    $tab2 = smAtSummary($type);
+    $tab1->call('pay');
+
+    return $tab2;
+}
+
+function smAssertSentToOnlyBooking($c): void
+{
+    $c->assertRedirect(route('booking.show', Booking::sole()->access_token))->assertSet('notice', null)->assertHasNoErrors();
+    expect(Booking::count())->toBe(1);
+}
+
+it('แก้ไขแล้วกลับไปหน้าสรุปโดยไม่เปลี่ยนข้อมูล: พาไปการจองเดิม', function (string $section) {
+    smAssertSentToOnlyBooking(smStaleSecondTab()->call('edit', $section)->call('backToSummary'));
+})->with(['trips', 'booker', 'passengers', 'stay']);
+
+it('ย้อนกลับจากหน้าสรุปแล้วกดตรวจสอบข้อมูลอีกครั้ง (6/6): พาไปการจองเดิม', function () {
+    smAssertSentToOnlyBooking(smStaleSecondTab()->call('back')->call('next'));
+});
+
+it('แก้ไขหมวดผู้โดยสารแล้วกดถัดไป (3/6) โดยไม่เปลี่ยนข้อมูล: พาไปการจองเดิม', function () {
+    smAssertSentToOnlyBooking(smStaleSecondTab()->call('edit', 'passengers')->call('next'));
+});
+
+it('แก้ไขเที่ยวเรือแล้วกดถัดไปที่ขาไปโดยไม่เปลี่ยนรอบ: พาไปการจองเดิม', function () {
+    smAssertSentToOnlyBooking(smStaleSecondTab()->call('edit', 'trips')->call('next'));
+});
+
+it('ไป-กลับ ที่นั่งขากลับถูกการจองตัวเองกินหมด กดถัดไปที่ขากลับ: พาไปการจองเดิม', function () {
+    smRetTrip()->update(['seats_taken' => smRetTrip()->capacity - 3]);
+    $tab1 = smAtSummary('round');
+    $tab2 = smAtSummary('round');
+    $tab1->call('pay');
+
+    smAssertSentToOnlyBooking($tab2->call('edit', 'trips')->call('next')->assertSet('step', 3)->assertNoRedirect()->call('next'));
+});
+
+it('หน้าเลือกรอบที่ค้างอยู่ กดรอบเดิมซ้ำหลังจองจากอีกแท็บ: พาไปการจองเดิม', function () {
+    smAssertSentToOnlyBooking(smStaleSecondTab()->call('edit', 'trips')->call('pickOutbound', smOutTrip()->id));
+});
+
+it('ไป-กลับ กดรอบขากลับเดิมซ้ำหลังจองจากอีกแท็บ: พาไปการจองเดิม', function () {
+    smRetTrip()->update(['seats_taken' => smRetTrip()->capacity - 3]);
+    $tab1 = smAtSummary('round');
+    $tab2 = smAtSummary('round');
+    $tab1->call('pay');
+
+    smAssertSentToOnlyBooking($tab2->call('edit', 'trips')->call('next')->call('pickReturn', smRetTrip()->id));
+});
+
+it('เปลี่ยนข้อมูลระหว่างแก้แล้วที่นั่งไม่พอ: ไม่พาไปการจองเดิม แจ้งที่นั่งไม่พอตามเดิม', function () {
+    smStaleSecondTab()->call('edit', 'passengers')->set('totalPax', 4)->set('childAges', [8, 9])->call('backToSummary')
+        ->assertNoRedirect()->assertSet('step', 2)->assertSet('outTripId', null);
+    expect(Booking::count())->toBe(1);
+});
+
+it('กดรอบอื่นที่เต็มหลังจองจากอีกแท็บ: ไม่พาไปการจองเดิม', function () {
+    $tab2 = smStaleSecondTab();
+    smOtherOutTrip()->update(['seats_taken' => smOtherOutTrip()->capacity]);
+
+    $tab2->call('edit', 'trips')->call('pickOutbound', smOtherOutTrip()->id)->assertNoRedirect()->assertHasErrors('outTripId');
+});
+
+it('ที่นั่งยังเหลือเยอะ: กลับไปหน้าสรุปหลังจองจากอีกแท็บยังเข้าหน้าสรุปตามเดิม', function () {
+    $tab1 = smAtSummary();
+    $tab2 = smAtSummary();
+    $tab1->call('pay');
+
+    $tab2->call('edit', 'stay')->call('backToSummary')->assertNoRedirect()->assertSet('step', 5);
+});

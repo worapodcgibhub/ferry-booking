@@ -269,7 +269,9 @@ class Wizard extends Component
         $this->resetErrorBag('outTripId');
         $trip = Trip::find($tripId);
         if ($error = $this->tripError($trip, $this->outboundRoute(), $this->outDate)) {
-            $this->addError('outTripId', $error);
+            if (! $this->repickedOwnTrip($tripId, $this->outTripId)) {
+                $this->addError('outTripId', $error);
+            }
 
             return;
         }
@@ -294,13 +296,21 @@ class Wizard extends Component
         $error = $this->tripError($trip, $this->returnRoute(), $this->retDate)
             ?? $this->returnTimingError($trip, $this->outTripId ? Trip::find($this->outTripId) : null);
         if ($error) {
-            $this->addError('retTripId', $error);
+            if (! $this->repickedOwnTrip($tripId, $this->retTripId)) {
+                $this->addError('retTripId', $error);
+            }
 
             return;
         }
         $this->retTripId = $trip->id;
         $this->clearRetResetReason();
         $this->notice = null;
+    }
+
+    /** กดรอบเดิมที่ยืนยันไว้ซ้ำแล้วใช้ไม่ได้ (เช่น หน้าค้างอยู่ หลังจองจากอีกแท็บ): พาไปการจองของตัวเองถ้ามี */
+    private function repickedOwnTrip(int $tripId, ?int $selectedId): bool
+    {
+        return $tripId === $selectedId && $this->goToOwnBooking($this->unchangedConfirmation());
     }
 
     /** ตรวจรอบฝั่งเซิร์ฟเวอร์: ต้องเป็นของเส้นทางและวันที่เลือก ยังเปิดขาย ยังไม่ออก และมีที่ว่าง ($leg ใช้ในข้อความที่นั่งไม่พอ) */
@@ -346,18 +356,23 @@ class Wizard extends Component
         $this->resetErrorBag();
         $this->notice = null;
 
+        $confirmed = $this->unchangedConfirmation();
         if ($this->step === 4) {
-            $this->nextBookerPage();
+            $this->nextBookerPage($confirmed);
 
             return;
         }
 
+        $from = $this->step;
         $this->step = match (true) {
             $this->step === 1 && $this->validateBoat() => 2,
             $this->step === 2 && $this->validateOutbound() => $this->isRound() ? 3 : 4,
             $this->step === 3 && $this->validateReturn() => 4,
             default => $this->step,
         };
+        if ($this->step === $from) {
+            $this->goToOwnBooking($confirmed);
+        }
     }
 
     public function back(): void
@@ -383,7 +398,7 @@ class Wizard extends Component
 
     // ---------- ขั้น 4: หน้าย่อยข้อมูลผู้จอง ----------
 
-    private function nextBookerPage(): void
+    private function nextBookerPage(?string $confirmed): void
     {
         $this->sub = max(1, min(self::BOOKER_PAGES, $this->sub));
         $valid = match ($this->sub) {
@@ -395,6 +410,8 @@ class Wizard extends Component
             default => true,
         };
         if (! $valid || $this->step !== 4) {
+            $this->goToOwnBooking($confirmed);
+
             return;
         }
         if ($this->sub < self::BOOKER_PAGES) {
@@ -402,6 +419,8 @@ class Wizard extends Component
         } elseif ($this->revalidate()) {
             // ข้อมูลอาจถูกแก้ระหว่างกลับไปแก้ไข: ตรวจทุกขั้นก่อนเข้าหน้าสรุป ไม่ผ่านจะถูกพาไปหน้าที่ต้องแก้
             $this->enterSummary();
+        } else {
+            $this->goToOwnBooking($confirmed);
         }
     }
 
@@ -436,8 +455,11 @@ class Wizard extends Component
         }
         $this->resetErrorBag();
         $this->notice = $this->summaryNotice = null;
+        $confirmed = $this->unchangedConfirmation();
         if ($this->revalidate()) {
             $this->enterSummary();
+        } else {
+            $this->goToOwnBooking($confirmed);
         }
     }
 
