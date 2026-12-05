@@ -15,8 +15,8 @@
             @foreach ($steps as $k => $label)
                 @php($i = array_search($k, $keys))
                 <li class="flex items-center gap-2 whitespace-nowrap {{ $i <= $currentIdx ? 'text-navy' : 'text-slate-400' }}">
-                    <span class="h-0.5 w-3 shrink-0 sm:w-6 {{ $i <= $currentIdx ? 'bg-pink' : 'bg-slate-300' }}"></span>
-                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full {{ $i < $currentIdx ? 'bg-sea text-white' : ($i === $currentIdx ? 'bg-pink text-white' : 'bg-slate-200') }}">{{ $i < $currentIdx ? '✓' : $i + 2 }}</span>
+                    <span class="h-0.5 w-3 shrink-0 sm:w-6 {{ $i <= $currentIdx ? 'bg-primary' : 'bg-slate-300' }}"></span>
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full {{ $i < $currentIdx ? 'bg-sea text-white' : ($i === $currentIdx ? 'bg-primary text-white' : 'bg-slate-200') }}">{{ $i < $currentIdx ? '✓' : $i + 2 }}</span>
                     {{-- มือถือแสดงชื่อเฉพาะขั้นปัจจุบัน เพื่อไม่ให้แถบขั้นตอนล้นจอ --}}
                     <span class="{{ $i === $currentIdx ? '' : 'hidden sm:inline' }}">{{ $label }}</span>
                 </li>
@@ -33,7 +33,7 @@
         </div>
 
         @if ($notice)
-            <div class="mb-4 rounded-control border border-pink bg-pink-50 p-3 font-semibold text-pink" role="alert">{{ $notice }}</div>
+            <div class="mb-4 rounded-control border border-danger bg-danger-50 p-3 font-semibold text-danger" role="alert">{{ $notice }}</div>
         @endif
 
         @if ($step === 'outbound')
@@ -42,7 +42,7 @@
             @forelse ($outTrips as $t)
                 @include('livewire.partials.trip-card', ['t' => $t, 'action' => 'chooseOutbound', 'route' => $route])
             @empty
-                <p class="card p-6 text-slate-500">ไม่มีรอบเรือที่เปิดจองในวันนี้ <a class="font-bold text-pink underline" href="{{ route('home') }}">เปลี่ยนวันที่</a></p>
+                <p class="card p-6 text-slate-500">ไม่มีรอบเรือที่เปิดจองในวันนี้ <a class="font-bold text-primary underline" href="{{ route('home') }}">เปลี่ยนวันที่</a></p>
             @endforelse
         @elseif ($step === 'return')
             <h1 class="text-2xl font-extrabold">เลือกรอบเรือขากลับ</h1>
@@ -57,17 +57,17 @@
             <h1 class="mb-3 text-2xl font-extrabold">ข้อมูลผู้จอง</h1>
             <form wire:submit="submit" class="space-y-4">
                 <div>
-                    <label class="label" for="n">ชื่อผู้จอง <span class="text-pink">*</span></label>
+                    <label class="label" for="n">ชื่อผู้จอง <span class="text-danger">*</span></label>
                     <input id="n" wire:model="contactName" class="field" placeholder="เช่น สมชาย ใจดี" autocomplete="name">
                     @error('contactName')<p class="err">{{ $message }}</p>@enderror
                 </div>
                 <div>
-                    <label class="label" for="p">เบอร์โทรศัพท์ <span class="text-pink">*</span></label>
+                    <label class="label" for="p">เบอร์โทรศัพท์ <span class="text-danger">*</span></label>
                     <input id="p" wire:model="contactPhone" class="field" placeholder="เช่น 081-234-5678" inputmode="tel" autocomplete="tel">
                     @error('contactPhone')<p class="err">{{ $message }}</p>@enderror
                 </div>
                 <div>
-                    <label class="label" for="e">อีเมล <span class="text-pink">*</span></label>
+                    <label class="label" for="e">อีเมล <span class="text-danger">*</span></label>
                     <input id="e" wire:model="contactEmail" type="email" class="field" placeholder="เช่น somchai@example.com" autocomplete="email">
                     @error('contactEmail')<p class="err">{{ $message }}</p>@enderror
                 </div>
@@ -85,13 +85,13 @@
                         @endif
                     @endforeach
                     <div class="mt-2 flex items-center justify-between text-lg font-extrabold">
-                        <span>ยอดรวม</span><span class="text-pink">{{ number_format($total) }} บาท</span>
+                        <span>ยอดรวม</span><span class="text-danger">{{ number_format($total) }} บาท</span>
                     </div>
                 </div>
 
                 <div class="flex gap-3">
                     <button type="button" wire:click="goBack" class="btn-line">‹ ย้อนกลับ</button>
-                    <button class="btn-pink flex-1 py-3.5 text-lg" wire:loading.attr="disabled" wire:target="submit">
+                    <button class="btn-primary flex-1 py-3.5 text-lg" wire:loading.attr="disabled" wire:target="submit">
                         <span wire:loading.remove wire:target="submit">ส่งคำขอจอง ›</span>
                         <span wire:loading wire:target="submit">กำลังส่ง…</span>
                     </button>

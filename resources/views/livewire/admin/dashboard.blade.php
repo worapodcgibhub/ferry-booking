@@ -1,8 +1,8 @@
 <div>
     <h1 class="mb-4 text-2xl font-extrabold">ภาพรวมวันนี้ · {{ thai_date(now(), false) }}</h1>
     <div class="mb-6 grid gap-3 sm:grid-cols-3">
-        <a href="{{ route('admin.bookings', ['filter' => 'review']) }}" class="card p-4 hover:border-pink">
-            <div class="text-sm text-slate-500">รอตรวจยอด</div><div class="text-4xl font-extrabold text-pink">{{ $waiting }}</div></a>
+        <a href="{{ route('admin.bookings', ['filter' => 'review']) }}" class="card p-4 hover:border-primary">
+            <div class="text-sm text-slate-500">รอตรวจยอด</div><div class="text-4xl font-extrabold text-danger">{{ $waiting }}</div></a>
         <div class="card p-4"><div class="text-sm text-slate-500">รอลูกค้าแจ้งโอน</div><div class="text-4xl font-extrabold">{{ $unpaid }}</div></div>
         <div class="card p-4"><div class="text-sm text-slate-500">ผู้โดยสารยืนยันแล้ววันนี้</div><div class="text-4xl font-extrabold text-sea">{{ $confirmedToday }}</div></div>
     </div>

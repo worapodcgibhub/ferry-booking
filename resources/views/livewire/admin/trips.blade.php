@@ -1,7 +1,7 @@
 <div>
     <h1 class="mb-4 text-2xl font-extrabold">รอบเรือ</h1>
     @if ($flash)<div class="mb-3 rounded-control bg-green-50 p-3 font-semibold text-green-800">{{ $flash }}</div>@endif
-    @if ($error)<div class="mb-3 rounded-control bg-pink-50 p-3 font-semibold text-pink">{{ $error }}</div>@endif
+    @if ($error)<div class="mb-3 rounded-control bg-danger-50 p-3 font-semibold text-danger">{{ $error }}</div>@endif
 
     <form wire:submit="generate" class="card mb-5 grid gap-3 p-4 md:grid-cols-6">
         <h2 class="font-extrabold md:col-span-6">สร้างรอบเรือเป็นชุด</h2>
@@ -22,7 +22,7 @@
                 @endforeach
             </div>
         </div>
-        <div class="md:col-span-6"><button class="btn-pink" wire:loading.attr="disabled" wire:target="generate">สร้างและเผยแพร่รอบเรือ</button></div>
+        <div class="md:col-span-6"><button class="btn-primary" wire:loading.attr="disabled" wire:target="generate">สร้างและเผยแพร่รอบเรือ</button></div>
     </form>
 
     <div class="mb-3 flex flex-wrap gap-2">
@@ -41,7 +41,7 @@
                         <td><input type="number" wire:model="editPrice" class="field w-24"></td>
                         <td><input type="number" wire:model="editCapacity" class="field w-24"> <span class="text-xs">จองแล้ว {{ $t->seats_taken }}</span></td>
                         <td><select wire:model="editStatus" class="field"><option value="open">เปิดจอง</option><option value="closed">ปิดจอง</option></select></td>
-                        <td class="whitespace-nowrap"><button wire:click="saveEdit" class="btn-pink !px-3 !py-1.5 text-xs">บันทึก</button> <button wire:click="$set('editingId', null)" class="btn-line !px-3 !py-1.5 text-xs">ยกเลิก</button></td>
+                        <td class="whitespace-nowrap"><button wire:click="saveEdit" class="btn-primary !px-3 !py-1.5 text-xs">บันทึก</button> <button wire:click="$set('editingId', null)" class="btn-line !px-3 !py-1.5 text-xs">ยกเลิก</button></td>
                     </tr>
                 @else
                     <tr wire:key="t-{{ $t->id }}">
@@ -49,7 +49,7 @@
                         <td>{{ number_format($t->price) }}</td><td>{{ $t->seats_taken }}/{{ $t->capacity }}</td>
                         <td>{{ $t->status === 'open' ? 'เปิดจอง' : 'ปิดจอง' }}</td>
                         <td class="whitespace-nowrap"><button wire:click="edit({{ $t->id }})" class="btn-line !px-3 !py-1 text-xs">แก้ไข</button>
-                            <button wire:click="deleteTrip({{ $t->id }})" wire:confirm="ลบรอบเรือนี้?" class="btn-line !px-3 !py-1 text-xs !text-pink">ลบ</button></td>
+                            <button wire:click="deleteTrip({{ $t->id }})" wire:confirm="ลบรอบเรือนี้?" class="btn-line !px-3 !py-1 text-xs !text-danger">ลบ</button></td>
                     </tr>
                 @endif
             @endforeach

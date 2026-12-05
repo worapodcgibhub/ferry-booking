@@ -1,7 +1,7 @@
 <div>
     <div class="mb-4 flex items-center justify-between">
         <h1 class="text-2xl font-extrabold">เกาะและพื้นที่</h1>
-        <button wire:click="create" class="btn-pink">+ เพิ่มเกาะ</button>
+        <button wire:click="create" class="btn-primary">+ เพิ่มเกาะ</button>
     </div>
     @if ($flash)<div class="mb-3 rounded-control bg-green-50 p-3 font-semibold text-green-800">{{ $flash }}</div>@endif
 
@@ -31,7 +31,7 @@
                     @elseif ($currentCover)<img src="{{ $currentCover }}" class="h-24 rounded-control object-cover" alt="รูปปกปัจจุบัน">@endif
                 </div>
             </div>
-            <div class="flex gap-2 md:col-span-2"><button class="btn-pink" wire:loading.attr="disabled" wire:target="save,cover">บันทึก</button><button type="button" wire:click="resetForm" class="btn-line">ยกเลิก</button></div>
+            <div class="flex gap-2 md:col-span-2"><button class="btn-primary" wire:loading.attr="disabled" wire:target="save,cover">บันทึก</button><button type="button" wire:click="resetForm" class="btn-line">ยกเลิก</button></div>
         </form>
     @endif
 

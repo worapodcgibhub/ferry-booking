@@ -17,7 +17,7 @@
                 <thead class="bg-sea-50 text-left"><tr><th class="p-3">เลขจอง</th><th>ผู้จอง</th><th>เบอร์</th><th>คน</th><th>ขา</th><th>สถานะ</th></tr></thead>
                 <tbody class="divide-y">
                 @forelse ($legs as $l)
-                    <tr wire:key="l-{{ $l->id }}"><td class="p-3"><a class="font-bold text-pink underline" href="{{ route('admin.bookings.show', $l->booking_id) }}">{{ $l->booking->reference }}</a></td>
+                    <tr wire:key="l-{{ $l->id }}"><td class="p-3"><a class="font-bold text-primary underline" href="{{ route('admin.bookings.show', $l->booking_id) }}">{{ $l->booking->reference }}</a></td>
                         <td>{{ $l->booking->contact_name }}</td><td>{{ $l->booking->contact_phone }}</td><td>{{ $l->passengers }}</td>
                         <td>{{ $l->direction === 'return' ? 'กลับ' : 'ไป' }}</td><td>{{ $l->booking->booking_status_label }} / {{ $l->booking->payment_status_label }}</td></tr>
                 @empty

@@ -16,13 +16,13 @@
             <tbody class="divide-y">
             @forelse ($bookings as $b)
                 <tr wire:key="b-{{ $b->id }}" class="hover:bg-slate-50">
-                    <td class="p-3"><a class="font-bold text-pink underline" href="{{ route('admin.bookings.show', $b) }}">{{ $b->reference }}</a></td>
+                    <td class="p-3"><a class="font-bold text-primary underline" href="{{ route('admin.bookings.show', $b) }}">{{ $b->reference }}</a></td>
                     <td>{{ $b->contact_name }}<div class="text-xs text-slate-500">{{ $b->contact_phone }}</div></td>
                     <td>{{ $b->trip_type === 'round' ? 'ไป–กลับ' : 'เที่ยวเดียว' }}</td>
                     <td>{{ $b->passengers }}</td>
                     <td>{{ number_format($b->total_amount) }}</td>
                     <td><span class="badge {{ ['pending' => 'bg-amber-100 text-amber-800', 'confirmed' => 'bg-green-100 text-green-800', 'cancelled' => 'bg-slate-200', 'expired' => 'bg-slate-200'][$b->booking_status] }}">{{ $b->booking_status_label }}</span></td>
-                    <td><span class="badge {{ ['unpaid' => 'bg-slate-200', 'submitted' => 'bg-sky-100 text-sky-800', 'verified' => 'bg-green-100 text-green-800', 'rejected' => 'bg-pink-50 text-pink'][$b->payment_status] }}">{{ $b->payment_status_label }}</span></td>
+                    <td><span class="badge {{ ['unpaid' => 'bg-slate-200', 'submitted' => 'bg-sky-100 text-sky-800', 'verified' => 'bg-green-100 text-green-800', 'rejected' => 'bg-danger-50 text-danger'][$b->payment_status] }}">{{ $b->payment_status_label }}</span></td>
                     <td class="text-xs">{{ thai_datetime($b->created_at) }}</td>
                 </tr>
             @empty

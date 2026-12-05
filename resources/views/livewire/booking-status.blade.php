@@ -12,7 +12,7 @@
             <p class="mt-2 text-slate-600">เลขจอง <span class="text-2xl font-extrabold text-navy">{{ $booking->reference }}</span></p>
             <div class="mt-3 flex flex-wrap justify-center gap-2 text-sm">
                 <span class="badge {{ ['pending' => 'bg-amber-100 text-amber-800', 'confirmed' => 'bg-green-100 text-green-800', 'cancelled' => 'bg-slate-200 text-slate-700', 'expired' => 'bg-slate-200 text-slate-700'][$booking->booking_status] }}">สถานะการจอง: {{ $booking->booking_status_label }}</span>
-                <span class="badge {{ ['unpaid' => 'bg-slate-200 text-slate-700', 'submitted' => 'bg-sky-100 text-sky-800', 'verified' => 'bg-green-100 text-green-800', 'rejected' => 'bg-pink-50 text-pink'][$booking->payment_status] }}">การชำระเงิน: {{ $booking->payment_status_label }}</span>
+                <span class="badge {{ ['unpaid' => 'bg-slate-200 text-slate-700', 'submitted' => 'bg-sky-100 text-sky-800', 'verified' => 'bg-green-100 text-green-800', 'rejected' => 'bg-danger-50 text-danger'][$booking->payment_status] }}">การชำระเงิน: {{ $booking->payment_status_label }}</span>
             </div>
         </div>
 
@@ -25,7 +25,7 @@
                     ท่าขึ้นเรือ: {{ $leg->trip->route->origin->name }} · {{ number_format($leg->unit_price) }} × {{ $leg->passengers }} = {{ number_format($leg->amount) }} บาท
                 </div>
             @endforeach
-            <div class="mt-2 flex justify-between font-extrabold"><span>{{ $booking->passengers }} คน · ยอดรวม</span><span class="text-pink">{{ number_format($booking->total_amount) }} บาท</span></div>
+            <div class="mt-2 flex justify-between font-extrabold"><span>{{ $booking->passengers }} คน · ยอดรวม</span><span class="text-danger">{{ number_format($booking->total_amount) }} บาท</span></div>
         </div>
 
         @if ($booking->booking_status === 'confirmed')
@@ -37,15 +37,15 @@
                 @else
                     <p class="font-semibold">การจองนี้ถูกยกเลิกและคืนที่นั่งแล้ว</p>
                 @endif
-                <a href="{{ route('home') }}" class="btn-pink mt-3 w-full py-3 text-lg">จองใหม่ ›</a>
+                <a href="{{ route('home') }}" class="btn-primary mt-3 w-full py-3 text-lg">จองใหม่ ›</a>
             </div>
         @elseif ($booking->payment_status === 'submitted')
             <p class="mt-4 rounded-control bg-sky-50 p-4 font-semibold text-sky-900">เรารับสลิปแล้ว ขณะนี้รอทีมงานตรวจยอดเงินเข้าบัญชี เมื่อยืนยันแล้วจะส่งเลขจองทางอีเมล {{ $booking->contact_email }}</p>
         @else
             {{-- ข้อมูลโอน + แจ้งโอน --}}
-            <div class="mt-4 rounded-control border-2 border-pink p-4">
+            <div class="mt-4 rounded-control border-2 border-primary p-4">
                 <h2 class="font-extrabold">โอนเงินตามยอดนี้</h2>
-                <div class="mt-1 text-3xl font-extrabold text-pink">{{ number_format($booking->total_amount) }} บาท</div>
+                <div class="mt-1 text-3xl font-extrabold text-danger">{{ number_format($booking->total_amount) }} บาท</div>
                 <dl class="mt-2 text-sm">
                     <div><dt class="inline text-slate-500">ธนาคาร:</dt> <dd class="inline font-bold">{{ $bank['name'] }}</dd></div>
                     <div><dt class="inline text-slate-500">ชื่อบัญชี:</dt> <dd class="inline font-bold">{{ $bank['account_name'] }}</dd></div>
@@ -61,14 +61,14 @@
 
             <div class="mt-4 rounded-control bg-sea-50 p-4 text-sm">
                 <p class="font-semibold">ถ้าโอนทีหลัง ให้กลับมาที่หน้านี้ภายใน {{ thai_datetime($booking->expires_at) }} น.</p>
-                <p class="mt-1 text-slate-600">เก็บลิงก์นี้ไว้ หรือกลับมาได้ทุกเมื่อที่ <a href="{{ route('booking.lookup') }}" class="font-bold text-pink underline">ตรวจสอบการจอง / แจ้งโอนเงิน</a> ด้วยเลขอ้างอิง {{ $booking->reference }} และเบอร์โทรหรืออีเมลที่ใช้จอง</p>
+                <p class="mt-1 text-slate-600">เก็บลิงก์นี้ไว้ หรือกลับมาได้ทุกเมื่อที่ <a href="{{ route('booking.lookup') }}" class="font-bold text-primary underline">ตรวจสอบการจอง / แจ้งโอนเงิน</a> ด้วยเลขอ้างอิง {{ $booking->reference }} และเบอร์โทรหรืออีเมลที่ใช้จอง</p>
                 <x-copy-box class="mt-2" :text="route('booking.show', $booking->access_token)" label="คัดลอกลิงก์หน้านี้" btn-class="btn-line" />
             </div>
 
             @if ($booking->payment_status === 'rejected')
                 @php($last = $booking->payments->first())
-                <div class="mt-4 rounded-control border border-pink bg-pink-50 p-4 text-sm">
-                    <b class="text-pink">ทีมงานแจ้งว่ายอดไม่ตรง / ขอหลักฐานใหม่</b>
+                <div class="mt-4 rounded-control border border-danger bg-danger-50 p-4 text-sm">
+                    <b class="text-danger">ทีมงานแจ้งว่ายอดไม่ตรง / ขอหลักฐานใหม่</b>
                     @if ($last?->review_note)<p class="mt-1">เหตุผล: {{ $last->review_note }}</p>@endif
                     <p class="mt-1">กรุณาแจ้งโอนพร้อมแนบสลิปใหม่</p>
                 </div>
@@ -77,7 +77,7 @@
             @if ($booking->isOpenForPayment())
                 <form wire:submit="submitPayment" class="mt-4 space-y-3">
                     <h2 class="font-extrabold">แจ้งโอนและแนบสลิป</h2>
-                    @if ($message)<div class="rounded-control bg-pink-50 p-3 font-semibold text-pink">{{ $message }}</div>@endif
+                    @if ($message)<div class="rounded-control bg-danger-50 p-3 font-semibold text-danger">{{ $message }}</div>@endif
                     <div>
                         <label class="label" for="amt">ยอดที่โอน (บาท)</label>
                         <input id="amt" type="number" wire:model="amount" class="field" min="1">
@@ -94,7 +94,7 @@
                         <div wire:loading wire:target="slip" class="text-sm text-slate-500">กำลังอัปโหลด…</div>
                         @error('slip')<p class="err">{{ $message }}</p>@enderror
                     </div>
-                    <button class="btn-pink w-full py-3.5 text-lg" wire:loading.attr="disabled" wire:target="submitPayment,slip">แจ้งโอน ›</button>
+                    <button class="btn-primary w-full py-3.5 text-lg" wire:loading.attr="disabled" wire:target="submitPayment,slip">แจ้งโอน ›</button>
                 </form>
             @endif
         @endif

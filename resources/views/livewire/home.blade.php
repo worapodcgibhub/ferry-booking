@@ -17,7 +17,7 @@
             <div class="mb-3 flex flex-wrap gap-2">
                 @foreach ($islands as $i)
                     <button type="button" wire:click="selectIsland('{{ $i->slug }}')" wire:key="tab-{{ $i->id }}"
-                        class="flex items-center gap-2 rounded-card px-5 py-3 text-lg font-extrabold shadow transition {{ $i->id === $island?->id ? 'bg-pink text-white' : 'bg-white text-navy hover:bg-pink-50' }}">
+                        class="flex items-center gap-2 rounded-card px-5 py-3 text-lg font-extrabold shadow transition {{ $i->id === $island?->id ? 'bg-primary text-white' : 'bg-white text-navy hover:bg-primary-50' }}">
                         <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22V10M12 10C9 9 6 10 4 12M12 10c3-1 6 0 8 2M12 10c0-3-2-5-5-5M12 10c0-3 2-5 5-5"/></svg>
                         {{ $i->name }}
                     </button>
@@ -72,7 +72,7 @@
                     </select>
                 </div>
                 <div class="col-span-2 flex items-end md:col-span-4">
-                    <button class="btn-pink w-full py-3.5 text-lg" wire:loading.attr="disabled" wire:target="search">
+                    <button class="btn-primary w-full py-3.5 text-lg" wire:loading.attr="disabled" wire:target="search">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                         ค้นหาเที่ยวเรือ
                     </button>
@@ -98,8 +98,8 @@
                             <div class="w-24 text-lg font-bold">{{ $t->departs_at->format('H:i') }} น.</div>
                             <div class="hidden w-24 text-slate-600 sm:block">ถึง {{ $t->arrives_at->format('H:i') }} น.</div>
                             <div class="hidden flex-1 text-sm text-slate-600 md:block">ประมาณ {{ intdiv($route->duration_minutes, 60) }} ชม. {{ $route->duration_minutes % 60 }} นาที · {{ $t->provider }}</div>
-                            <div class="flex-1 text-right text-sm md:flex-none"><b class="text-pink">{{ number_format($t->price) }}</b> บาท/คน
-                                <span class="ml-1 text-xs {{ $t->seats_left < 5 ? 'text-pink' : 'text-slate-500' }}">{{ $t->seats_left > 0 ? 'เหลือ '.$t->seats_left.' ที่' : 'เต็ม' }}</span></div>
+                            <div class="flex-1 text-right text-sm md:flex-none"><b class="text-danger">{{ number_format($t->price) }}</b> บาท/คน
+                                <span class="ml-1 text-xs {{ $t->seats_left < 5 ? 'text-danger' : 'text-slate-500' }}">{{ $t->seats_left > 0 ? 'เหลือ '.$t->seats_left.' ที่' : 'เต็ม' }}</span></div>
                         </div>
                     @endforeach
                 </div>
@@ -120,7 +120,7 @@
                         <h3 class="text-lg font-extrabold">{{ $p->name }}</h3>
                         <p class="text-sm text-slate-600">{{ $p->location }}</p>
                         @if ($p->boarding_point)<p class="mt-1 text-sm"><b>{{ $p->boarding_point }}</b>@if($p->note) · {{ $p->note }}@endif</p>@endif
-                        @if ($p->map_url)<a href="{{ $p->map_url }}" target="_blank" rel="noopener" class="mt-1 inline-block text-sm font-semibold text-pink underline">ดูแผนที่</a>@endif
+                        @if ($p->map_url)<a href="{{ $p->map_url }}" target="_blank" rel="noopener" class="mt-1 inline-block text-sm font-semibold text-primary underline">ดูแผนที่</a>@endif
                     </div>
                 </div>
             @endforeach

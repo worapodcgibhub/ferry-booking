@@ -11,11 +11,11 @@
     </div>
     <div class="ml-auto text-right">
         @if ($ok)
-            <div><span class="text-3xl font-extrabold text-pink">{{ number_format($t->price) }}</span> <span class="font-bold">บาท/คน</span></div>
-            <div class="text-xs {{ $t->seats_left < 6 ? 'font-bold text-pink' : 'text-slate-500' }}">เหลือ {{ $t->seats_left }} ที่นั่ง</div>
+            <div><span class="text-3xl font-extrabold text-danger">{{ number_format($t->price) }}</span> <span class="font-bold">บาท/คน</span></div>
+            <div class="text-xs {{ $t->seats_left < 6 ? 'font-bold text-danger' : 'text-slate-500' }}">เหลือ {{ $t->seats_left }} ที่นั่ง</div>
         @else
             <span class="badge bg-slate-400 px-4 py-1.5 text-sm text-white">{{ $t->seats_left < $pax && $t->seats_left > 0 ? 'ที่นั่งไม่พอ' : 'เต็มแล้ว' }}</span>
         @endif
     </div>
-    <button wire:click="{{ $action }}({{ $t->id }})" class="btn-pink w-full" @disabled(! $ok)>เลือกเที่ยวนี้ ›</button>
+    <button wire:click="{{ $action }}({{ $t->id }})" class="btn-primary w-full" @disabled(! $ok)>เลือกเที่ยวนี้ ›</button>
 </div>
