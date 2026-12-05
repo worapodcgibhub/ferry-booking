@@ -19,6 +19,8 @@ use Illuminate\Support\Str;
 
 class BookingService
 {
+    public function __construct(private PriceCalculator $prices) {}
+
     /**
      * สร้างการจอง และกันที่นั่งครบทุกขาในธุรกรรมเดียว
      * $data: outbound_trip_id, return_trip_id?, passengers, contact_name, contact_phone, contact_email, idempotency_key
@@ -36,9 +38,15 @@ class BookingService
         if ($passengers < 1 || $passengers > config('ferry.max_passengers')) {
             throw new BookingException('จำนวนผู้โดยสารต้องอยู่ระหว่าง 1 ถึง '.config('ferry.max_passengers').' คน');
         }
+        // อายุเด็กรายคน (ไม่ส่ง = ผู้ใหญ่ทุกคน เช่นหน้า /book เดิม) ที่เหลือจากจำนวนผู้โดยสารคือผู้ใหญ่
+        $details = $this->bookerDetails($data);
+        $childAges = $details['child_ages'] ?? [];
+        if (count($childAges) > $passengers) {
+            throw new BookingException('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร');
+        }
 
         try {
-            $created = DB::transaction(function () use ($data, $passengers) {
+            $created = DB::transaction(function () use ($data, $passengers, $details, $childAges) {
                 // ล็อกแถวรอบเรือเป็นคำสั่งแรกของธุรกรรม (เรียงตาม id กัน deadlock) ก่อนอ่านหรือแก้อย่างอื่น
                 // ถ้าอ่านแบบธรรมดาก่อน MariaDB (snapshot isolation) จะตอบ 1020 "Record has changed since last read"
                 // เมื่อมีคำขออื่นแก้แถวเดียวกันพร้อมกัน แทนที่จะรอคิวแล้วเห็นว่าที่นั่งเต็ม
@@ -74,21 +82,21 @@ class BookingService
                     'passengers' => $passengers,
                     'total_amount' => 0,
                     'expires_at' => now()->addMinutes(config('ferry.hold_minutes')),
-                ] + $this->bookerDetails($data));
+                ] + $details);
 
-                $total = 0;
-                foreach (['outbound' => $outbound, 'return' => $return] as $direction => $trip) {
-                    if (! $trip) {
-                        continue;
-                    }
-                    $amount = $trip->price * $passengers; // คำนวณฝั่งเซิร์ฟเวอร์เสมอ
+                // คำนวณฝั่งเซิร์ฟเวอร์เสมอ แล้วแช่แข็งราคาต่อหัวและจำนวนที่คิดเงินไว้กับแต่ละขา
+                $quote = $this->prices->quote(['outbound' => $outbound, 'return' => $return], $passengers - count($childAges), $childAges);
+                foreach ($quote->legs as $direction => $price) {
                     BookingLeg::create([
-                        'booking_id' => $booking->id, 'direction' => $direction, 'trip_id' => $trip->id,
-                        'unit_price' => $trip->price, 'passengers' => $passengers, 'amount' => $amount,
+                        'booking_id' => $booking->id, 'direction' => $direction,
+                        'trip_id' => ($direction === 'return' ? $return : $outbound)->id,
+                        'unit_price' => $price->adultPrice, 'adults' => $price->adults,
+                        'children_paid' => $price->childrenPaid, 'child_unit_price' => $price->childPrice,
+                        'children_free' => $price->childrenFree,
+                        'passengers' => $passengers, 'amount' => $price->amount,
                     ]);
-                    $total += $amount;
                 }
-                $booking->update(['total_amount' => $total]);
+                $booking->update(['total_amount' => $quote->total]);
 
                 return $booking->fresh('legs');
             }, 3); // ชนกันกับคำขออื่น (deadlock) ให้ลองใหม่ได้สูงสุด 3 ครั้ง
