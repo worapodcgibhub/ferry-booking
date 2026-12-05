@@ -97,7 +97,20 @@ it('ลำดับเกิน 9999 ในวันเดียว ขยาย
         ->and(refBook($trip)->reference)->toBe('BK26120510001');
 });
 
-it('การจองที่ล้มเหลว (ที่นั่งไม่พอ) ไม่กินเลขลำดับ เพราะนับอยู่ในธุรกรรมเดียวกัน', function () {
+it('การจองที่ล้มเหลวหลังออกเลขแล้ว ไม่กินเลขลำดับ เพราะนับอยู่ในธุรกรรมเดียวกัน', function () {
+    $trip = refTrip();
+    // ล้มตอนสร้างขาการจอง ซึ่งเกิดหลังออกเลขจองและกันที่นั่งแล้ว
+    BookingLeg::creating(function () {
+        throw new RuntimeException('ล้มหลังออกเลข');
+    });
+    expect(fn () => refBook($trip))->toThrow(RuntimeException::class, 'ล้มหลังออกเลข');
+    BookingLeg::flushEventListeners();
+
+    expect(Booking::count())->toBe(0)
+        ->and(refBook($trip)->reference)->toBe('BK2612050001');
+});
+
+it('การจองที่ถูกปฏิเสธ (ที่นั่งไม่พอ) ไม่กินเลขลำดับ', function () {
     $trip = refTrip(capacity: 2);
     expect(fn () => refBook($trip, 3))->toThrow(BookingException::class);
 
