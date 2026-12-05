@@ -141,3 +141,42 @@ it('การออกเลขเป็นคำสั่งแรกในธ�
         ->and($log[$counter - 1])->toBe('BEGIN')
         ->and($counter)->toBeLessThan($trips);
 });
+
+it('แถวตัวนับหายกลางวัน: จองต่อได้เลขถัดจากเลข BK สูงสุดของวันนั้น ไม่ซ้ำ', function () {
+    $trip = refTrip();
+    refBook($trip);
+    refBook($trip);
+    DB::table('booking_reference_counters')->delete();
+
+    expect(refBook($trip)->reference)->toBe('BK2612050003')
+        ->and(refBook($trip)->reference)->toBe('BK2612050004')
+        ->and(Booking::pluck('reference')->unique())->toHaveCount(4);
+});
+
+it('แถวตัวนับหายหลังเลขเกิน 9999: เทียบลำดับเป็นตัวเลข ไม่ใช่สตริง', function () {
+    DB::table('booking_reference_counters')->insert(['day' => '2026-12-05', 'last_number' => 9998]);
+    $trip = refTrip();
+    refBook($trip); // 9999
+    refBook($trip); // 10000
+    DB::table('booking_reference_counters')->delete();
+
+    expect(refBook($trip)->reference)->toBe('BK26120510001');
+});
+
+it('แถวตัวนับหาย แต่วันนั้นยังไม่มีการจอง BK (มีแต่ของวันอื่น) เริ่ม 0001', function () {
+    $trip = refTrip();
+    $b = refBook($trip);
+    DB::table('bookings')->where('id', $b->id)->update(['reference' => 'BK2612049999']);
+    DB::table('booking_reference_counters')->delete();
+
+    expect(refBook($trip)->reference)->toBe('BK2612050001');
+});
+
+it('เลขรูปแบบเก่า FB… ที่มีอยู่ไม่ถูกแก้ และเลขใหม่ไม่ชนกับเลขเก่า', function () {
+    $trip = refTrip();
+    $old = refBook($trip);
+    DB::table('bookings')->where('id', $old->id)->update(['reference' => 'FB261205-ABCDE']);
+
+    $new = refBook($trip);
+    expect(Booking::find($old->id)->reference)->toBe('FB261205-ABCDE')->and($new->reference)->toBe('BK2612050002');
+});

@@ -37,6 +37,23 @@ class BookingReference
         // อ่านแบบ locking read (ไม่เปิด snapshot) แถวนี้ล็อกอยู่โดยธุรกรรมนี้แล้ว จึงเป็นค่าที่เพิ่งเขียน
         $number = (int) DB::table(self::TABLE)->where('day', $day)->lockForUpdate()->value('last_number');
 
+        // ได้ 1 = แถวของวันเพิ่งถูกสร้าง ถ้าแถวเคยหายกลางวัน (rollback migration, ลบมือ) ให้ต่อจากเลข BK สูงสุดของวันนั้น
+        // ปลอดภัยจากการแข่งกัน เพราะธุรกรรมอื่นที่จะออกเลขของวันนี้ต้องรอล็อกแถวตัวนับที่เราถืออยู่
+        if ($number === 1 && ($highest = $this->highestIssued($prefix)) > 0) {
+            $number = $highest + 1;
+            DB::table(self::TABLE)->where('day', $day)->update(['last_number' => $number]);
+        }
+
         return $prefix.str_pad((string) $number, 4, '0', STR_PAD_LEFT);
+    }
+
+    /** ลำดับสูงสุดของเลข BK ที่มีอยู่แล้วของวันนั้น เทียบเป็นตัวเลข (สตริง "10000" เรียงก่อน "9999") */
+    private function highestIssued(string $prefix): int
+    {
+        return DB::table('bookings')->where('reference', 'like', $prefix.'%')->lockForUpdate()->pluck('reference')
+            ->map(fn (string $ref) => substr($ref, strlen($prefix)))
+            ->filter(fn (string $seq) => ctype_digit($seq))
+            ->map(fn (string $seq) => (int) $seq)
+            ->max() ?? 0;
     }
 }
