@@ -208,9 +208,9 @@ it('ที่นั่งเหลือเท่ากับจำนวนผ�
 
 // ---------- 4/6 สัตว์เลี้ยง ----------
 
-it('4/6 ต้องเลือกมี/ไม่มีสัตว์เลี้ยง และ "มี" แจ้งชำระเพิ่มหน้าเคาน์เตอร์', function () {
+it('4/6 ค่าที่ไม่ใช่มี/ไม่มีถูกปฏิเสธ และ "มี" แจ้งชำระเพิ่มหน้าเคาน์เตอร์', function () {
     bkFill(bkAtBooker(), 3)->assertSet('sub', 4)
-        ->call('next')->assertHasErrors('pet')->assertSee('กรุณาเลือกว่ามีสัตว์เลี้ยงหรือไม่')->assertSet('sub', 4)
+        ->set('pet', '')->call('next')->assertHasErrors('pet')->assertSee('กรุณาเลือกว่ามีสัตว์เลี้ยงหรือไม่')->assertSet('sub', 4)
         ->set('pet', 'cat')->call('next')->assertHasErrors('pet')
         ->set('pet', 'yes')->assertSee('(ชำระเงินเพิ่มหน้าเคาน์เตอร์)')
         ->call('next')->assertHasNoErrors()->assertSet('sub', 5);
@@ -264,4 +264,50 @@ it('ย้อนกลับทุกหน้าย่อยแล้วค่�
 
 it('ไป-กลับ: ย้อนจากหน้าย่อยแรกไปขั้นรอบขากลับ', function () {
     bkAtBooker('round')->call('back')->assertSet('step', 3)->assertSet('retTripId', bkRetTrip()->id);
+});
+
+// ---------- ข้อความ error หายทันทีเมื่อแก้ค่า (ขั้นที่ 5 งานที่ 1) ----------
+
+it('แก้ช่องข้อความ/เบอร์โทรแล้ว error ของช่องนั้นหาย ส่วนช่องอื่นยังอยู่', function () {
+    $c = bkAtBooker()->call('next')->assertHasErrors(['contactName', 'contactPhone', 'emergencyPhone']);
+
+    $c->set('contactName', 'ส')->assertHasNoErrors('contactName')->assertHasErrors(['contactPhone', 'emergencyPhone']);
+    $c->set('contactPhone', '08')->assertHasNoErrors('contactPhone')->assertHasErrors('emergencyPhone');
+    $c->set('emergencyPhone', '09')->assertHasNoErrors('emergencyPhone');
+});
+
+it('แก้อีเมลหรือเลือกมาโดยแล้ว error ของช่องนั้นหาย', function () {
+    $c = bkFill(bkAtBooker(), 1)->call('next')->assertHasErrors(['contactEmail', 'arrivalBy']);
+
+    $c->set('contactEmail', 'a')->assertHasNoErrors('contactEmail')->assertHasErrors('arrivalBy');
+    $c->set('arrivalBy', 'car')->assertHasNoErrors('arrivalBy');
+});
+
+it('แก้อายุเด็กรายคนแล้ว error ของคนนั้นหาย คนอื่นยังอยู่', function () {
+    $c = bkFill(bkAtBooker(), 2)->set('totalPax', 3)->call('next')->assertHasErrors(['childAges.0', 'childAges.1']);
+
+    $c->set('childAges.1', '7')->assertHasNoErrors('childAges.1')->assertHasErrors('childAges.0');
+});
+
+it('error ในหน้าจอหายฝั่งเบราว์เซอร์ทันทีที่พิมพ์ (wire:dirty) ทั้งช่องกรอกและตัวเลือกมาโดย', function () {
+    bkAtBooker()->call('next')
+        ->assertSeeHtml('wire:dirty.remove wire:target="contactName"')
+        ->assertSeeHtml('wire:dirty.remove wire:target="contactPhone"');
+
+    bkFill(bkAtBooker(), 1)->call('next')
+        ->assertSeeHtml('wire:dirty.remove wire:target="contactEmail"')
+        ->assertSeeHtml('wire:dirty.remove="" wire:target="arrivalBy"');
+});
+
+it('สัตว์เลี้ยงตั้งต้นเป็น "ไม่มี" กดถัดไปได้เลยโดยไม่ต้องเลือก', function () {
+    bkFill(bkAtBooker(), 3)->assertSet('sub', 4)->assertSet('pet', 'no')
+        ->call('next')->assertHasNoErrors()->assertSet('sub', 5);
+});
+
+it('ช่องอายุเด็กเป็นช่องข้อความแบบตัวเลข ไม่มีลูกศรขึ้น-ลง', function () {
+    $html = bkFill(bkAtBooker(), 2)->set('totalPax', 2)->html();
+
+    preg_match('/<input[^>]*name="childAges\.0"[^>]*>/', $html, $m);
+    expect($m[0] ?? '')->toContain('type="text"')->toContain('inputmode="numeric"')
+        ->toContain('pattern="[0-9]*"')->not->toContain('type="number"');
 });

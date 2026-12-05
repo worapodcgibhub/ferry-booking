@@ -85,8 +85,8 @@ class Wizard extends Component
     /** อายุเด็กรายคน (ปี) ยาวเท่า $children */
     public array $childAges = [];
 
-    /** no | yes (null = ยังไม่เลือก) */
-    public ?string $pet = null;
+    /** no | yes (ตั้งต้นเป็น "ไม่มี") */
+    public ?string $pet = 'no';
 
     public string $dropoffPlace = '';
     public string $pickupPlace = '';
@@ -109,6 +109,12 @@ class Wizard extends Component
         if (in_array($name, ['outPortId', 'outIslandId', 'retIslandId', 'retPortId'], true)) {
             $this->routesBefore = [$this->outboundRoute()?->id, $this->returnRoute()?->id];
         }
+    }
+
+    /** ผู้ใช้แก้ค่าช่องใดแล้ว ข้อความ error ของช่องนั้น (เช่น childAges.1) หายทันที ช่องอื่นคงไว้ */
+    public function updated(string $name): void
+    {
+        $this->resetErrorBag($name);
     }
 
     public function updatedOutPortId(): void

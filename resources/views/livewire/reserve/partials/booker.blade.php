@@ -39,7 +39,7 @@
                     </x-ui.radio-card>
                 @endforeach
             </div>
-            @error('arrivalBy')<x-ui.alert class="mt-2">{{ $message }}</x-ui.alert>@enderror
+            @error('arrivalBy')<x-ui.alert class="mt-2" wire:dirty.remove wire:target="arrivalBy">{{ $message }}</x-ui.alert>@enderror
         </fieldset>
     @endif
 
@@ -61,8 +61,8 @@
                 <p class="text-sm text-slate-500">กรอกอายุ 0–11 ปี ถ้าอายุ 12 ปีขึ้นไปให้นับเป็นผู้ใหญ่</p>
                 <div class="grid grid-cols-2 gap-3">
                     @foreach ($childAges as $i => $age)
-                        <x-ui.input wire:key="child-age-{{ $i }}" label="เด็กคนที่ {{ $i + 1 }}" name="childAges.{{ $i }}" type="number"
-                                    inputmode="numeric" min="0" max="11" step="1" placeholder="อายุ" wire:model="childAges.{{ $i }}" />
+                        <x-ui.input wire:key="child-age-{{ $i }}" label="เด็กคนที่ {{ $i + 1 }}" name="childAges.{{ $i }}" type="text"
+                                    inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" placeholder="อายุ" wire:model="childAges.{{ $i }}" />
                     @endforeach
                 </div>
             </fieldset>
