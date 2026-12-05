@@ -173,3 +173,35 @@ it('การจองเก่าที่ไม่มีรายละเอ�
         ->get(route('admin.bookings.show', $b))->assertOk()->assertSee('ผู้โดยสาร 2 × 600 = 1,200 บาท');
     $this->get(route('booking.show', $b->access_token))->assertOk()->assertSee('ผู้โดยสาร 2 × 600 = 1,200 บาท');
 });
+
+// ---------- ตรวจข้อมูลฝั่งเซิร์ฟเวอร์ (แก้หลังรีวิวขั้นที่ 5) ----------
+
+it('อายุเด็กที่ไม่ใช่จำนวนเต็ม 0–120 ถูกปฏิเสธก่อนกันที่นั่งหรือออกเลข', function (mixed $ages) {
+    [$out] = freezeTrips();
+
+    expect(fn () => app(BookingService::class)->create(freezeData(['outbound_trip_id' => $out->id, 'passengers' => 3, 'child_ages' => $ages])))
+        ->toThrow(BookingException::class, 'อายุเด็ก');
+    expect(Booking::count())->toBe(0)->and($out->fresh()->seats_taken)->toBe(0)
+        ->and(DB::table('booking_reference_counters')->count())->toBe(0);
+})->with([
+    'null' => [[null]],
+    'ข้อความ' => [['abc']],
+    'สตริงว่าง' => [['']],
+    'ติดลบ' => [[-1]],
+    'สตริงติดลบ' => [['-1']],
+    'ทศนิยม' => [[4.5]],
+    'สตริงทศนิยม' => [['4.5']],
+    'float จำนวนเต็ม' => [[4.0]],
+    'bool' => [[true]],
+    'เกิน 120' => [[121]],
+    'array ซ้อน' => [[[5]]],
+    'ไม่ใช่ array' => ['8'],
+]);
+
+it('อายุเด็กที่เป็นจำนวนเต็มหรือสตริงตัวเลขล้วนในช่วง 0–120 รับได้', function () {
+    [$out] = freezeTrips();
+    $b = app(BookingService::class)->create(freezeData(['outbound_trip_id' => $out->id, 'passengers' => 4, 'child_ages' => [0, '8', 120]]));
+
+    // 120 ปีนับเป็นผู้ใหญ่: ผู้ใหญ่ 2 × 600 + เด็ก 1 × 400 + เด็กเล็กฟรี 1
+    expect($b->child_ages)->toBe([0, 8, 120])->and($b->total_amount)->toBe(1600);
+});

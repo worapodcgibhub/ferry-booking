@@ -39,6 +39,8 @@ class BookingService
             throw new BookingException('จำนวนผู้โดยสารต้องอยู่ระหว่าง 1 ถึง '.config('ferry.max_passengers').' คน');
         }
         // อายุเด็กรายคน (ไม่ส่ง = ผู้ใหญ่ทุกคน เช่นหน้า /book เดิม) ที่เหลือจากจำนวนผู้โดยสารคือผู้ใหญ่
+        // ตรวจทั้งหมดก่อนเริ่มธุรกรรม: ข้อมูลผิดไม่กันที่นั่งและไม่ออกเลขจอง
+        $this->assertChildAges($data['child_ages'] ?? null);
         $details = $this->bookerDetails($data);
         $childAges = $details['child_ages'] ?? [];
         if (count($childAges) > $passengers) {
@@ -111,6 +113,29 @@ class BookingService
                 return $existing;
             }
             throw $e;
+        }
+    }
+
+    /** อายุเด็กต้องเป็นรายการของจำนวนเต็ม 0–120 (int หรือสตริงตัวเลขล้วน) ไม่ส่ง/null = ไม่มีเด็ก */
+    private function assertChildAges(mixed $ages): void
+    {
+        if ($ages === null) {
+            return;
+        }
+        $valid = is_array($ages) && array_is_list($ages);
+        foreach ($valid ? $ages : [] as $age) {
+            $int = match (true) {
+                is_int($age) => $age,
+                is_string($age) && ctype_digit($age) => (int) $age,
+                default => null,
+            };
+            if ($int === null || $int < 0 || $int > 120) {
+                $valid = false;
+                break;
+            }
+        }
+        if (! $valid) {
+            throw new BookingException('อายุเด็กไม่ถูกต้อง ต้องเป็นตัวเลขจำนวนเต็ม 0–120 ปี');
         }
     }
 
