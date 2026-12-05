@@ -1,0 +1,136 @@
+<?php
+
+use Illuminate\Support\Facades\Blade;
+
+/*
+ * คอมโพเนนต์กลางของธีมใหม่ (resources/views/components/ui) ต้อง render ได้และมี state/aria ตามที่ออกแบบ
+ * ไม่แตะฐานข้อมูล (รันบน SQLite :memory: ตาม phpunit.xml)
+ */
+
+function ui(string $blade, array $data = []): string
+{
+    return Blade::render($blade, $data);
+}
+
+it('renders the step header with n/6 and the colour of each step', function (int $step, string $class) {
+    $html = ui('<x-ui.step-header :step="$s" title="เลือกรอบเรือ" back-href="/back" />', ['s' => $step]);
+
+    expect($html)
+        ->toContain('เลือกรอบเรือ')
+        ->toContain("{$step}/6")
+        ->toContain("data-step=\"{$step}\"")
+        ->toContain($class)
+        ->toContain('href="/back"')
+        ->toContain('aria-label="ย้อนกลับ"');
+})->with([
+    'step 1 blue' => [1, 'bg-step-1'],
+    'step 3 green' => [3, 'bg-step-3'],
+    'step 5 orange' => [5, 'bg-step-5'],
+    'step 6 purple' => [6, 'bg-step-6'],
+]);
+
+it('maps step colours to the CI palette in the theme', function () {
+    $css = file_get_contents(resource_path('css/app.css'));
+
+    expect($css)
+        ->toContain('--color-step-1: var(--color-primary)')
+        ->toContain('--color-step-2: var(--color-green)')
+        ->toContain('--color-step-4: var(--color-green)')
+        ->toContain('--color-step-5: var(--color-orange)')
+        ->toContain('--color-step-6: var(--color-purple)')
+        ->toContain('--color-primary: #0558c8')
+        ->toContain('--color-slot: #0474cc')
+        ->toContain('--color-orange: #f4720c')
+        ->toContain('--color-green: #0c9474')
+        ->toContain('--color-navy: #14193a');
+});
+
+it('renders button variants as button or link', function () {
+    expect(ui('<x-ui.button>ค้นหา</x-ui.button>'))
+        ->toContain('<button type="button"')->toContain('bg-primary')->toContain('ค้นหา');
+    expect(ui('<x-ui.button variant="orange" type="submit" block>ชำระเงิน</x-ui.button>'))
+        ->toContain('type="submit"')->toContain('bg-orange')->toContain('w-full');
+    expect(ui('<x-ui.button variant="outline" href="/x">ย้อนกลับ</x-ui.button>'))
+        ->toContain('<a href="/x"')->toContain('border-primary')->not->toContain('<button');
+});
+
+it('renders time slots in default, selected and full states', function () {
+    $default = ui('<x-ui.time-slot time="09:00" note="เหลือ 12 ที่" />');
+    $selected = ui('<x-ui.time-slot time="10:30" state="selected" />');
+    $full = ui('<x-ui.time-slot time="14:00" state="full" />');
+
+    expect($default)->toContain('09:00')->toContain('เหลือ 12 ที่')->toContain('aria-pressed="false"')->not->toMatch('/\sdisabled(?=[\s>])/');
+    expect($selected)->toContain('bg-slot')->toContain('aria-pressed="true"')->toContain('rounded-slot');
+    expect($full)->toMatch('/\sdisabled(?=[\s>])/')->toContain('aria-disabled="true"')->toContain('เต็ม');
+});
+
+it('renders the stepper with accessible +/- buttons and bound value', function () {
+    $html = ui('<x-ui.stepper label="ผู้ใหญ่" :value="1" :min="1" :max="9" name="adults" wire:model="adults" />');
+
+    expect($html)
+        ->toContain('aria-label="ลดจำนวนผู้ใหญ่"')
+        ->toContain('aria-label="เพิ่มจำนวนผู้ใหญ่"')
+        ->toContain('x-modelable="value"')
+        ->toContain('wire:model="adults"')
+        ->toContain('name="adults"')
+        ->toContain('value: 1, min: 1, max: 9');
+    // ค่าต่ำสุดแล้ว ปุ่มลดต้องกดไม่ได้ตั้งแต่ render ครั้งแรก
+    expect(preg_match_all('/\sdisabled(?=[\s>])/', $html))->toBe(1);
+    expect($html)->toMatch('/\sdisabled(?=[\s>])[^>]*aria-label="ลดจำนวนผู้ใหญ่"/');
+});
+
+it('renders a radio card with a real radio input', function () {
+    $html = ui('<x-ui.radio-card name="trip" value="oneway" title="เที่ยวเดียว" description="ไปอย่างเดียว" checked class="mt-2" wire:model="tripType">450 บาท</x-ui.radio-card>');
+
+    expect($html)
+        ->toContain('type="radio"')->toContain('name="trip"')->toContain('value="oneway"')->toContain('checked')
+        ->toContain('wire:model="tripType"')->toContain('เที่ยวเดียว')->toContain('ไปอย่างเดียว')->toContain('450 บาท')
+        ->toContain('has-checked:border-primary');
+    // class ไปอยู่ที่การ์ด ไม่ใช่ input
+    expect($html)->toMatch('/<label[^>]*mt-2/');
+});
+
+it('renders an input with label, hint and error wired for screen readers', function () {
+    $ok = ui('<x-ui.input label="ชื่อผู้จอง" name="name" hint="ตามบัตรประชาชน" required wire:model="name" />');
+    $bad = ui('<x-ui.input label="อีเมล" name="email" type="email" error="รูปแบบอีเมลไม่ถูกต้อง" />');
+
+    expect($ok)
+        ->toContain('for="f-name"')->toContain('id="f-name"')->toContain('aria-describedby="f-name-hint"')
+        ->toContain('required')->toContain('wire:model="name"')->not->toContain('aria-invalid');
+    expect($bad)
+        ->toContain('type="email"')->toContain('aria-invalid="true"')->toContain('aria-describedby="f-email-error"')
+        ->toContain('รูปแบบอีเมลไม่ถูกต้อง')->toContain('border-danger');
+});
+
+it('renders the red alert and the orange countdown box', function () {
+    expect(ui('<x-ui.alert title="โปรดอ่าน">ชื่อต้องตรงกับบัตร</x-ui.alert>'))
+        ->toContain('role="alert"')->toContain('bg-danger-50')->toContain('text-warning')->toContain('โปรดอ่าน')->toContain('ชื่อต้องตรงกับบัตร');
+    expect(ui('<x-ui.countdown time="14:59" note="หากเกินเวลา ระบบจะคืนที่นั่ง" />'))
+        ->toContain('role="timer"')->toContain('14:59')->toContain('bg-orange-50')->toContain('ชำระเงินภายใน')->toContain('ระบบจะคืนที่นั่ง');
+});
+
+it('renders the bottom nav with search and bookings only', function () {
+    $html = ui('<x-ui.bottom-nav active="bookings" />');
+
+    expect($html)
+        ->toContain('ค้นหา')->toContain('การจอง')->not->toContain('โปรไฟล์')
+        ->toContain('href="'.route('home').'"')
+        ->toContain('href="'.route('booking.lookup').'"');
+    expect(substr_count($html, 'aria-current="page"'))->toBe(1);
+    expect($html)->toMatch('/aria-current="page"[^>]*text-primary/');
+});
+
+it('renders the mobile layout with a 480px frame and room for the bottom nav', function () {
+    $html = ui('<x-layouts.mobile title="ทดสอบ"><p>เนื้อหา</p><x-slot:bottomNav><x-ui.bottom-nav /></x-slot:bottomNav></x-layouts.mobile>');
+
+    expect($html)
+        ->toContain('<title>ทดสอบ</title>')->toContain('max-w-[480px]')->toContain('pb-20')
+        ->toContain('เนื้อหา')->toContain('aria-label="เมนูหลัก"');
+});
+
+it('loads no font from an external CDN in any layout', function () {
+    foreach (glob(resource_path('views/{layouts,components/layouts}/*.blade.php'), GLOB_BRACE) as $file) {
+        expect(file_get_contents($file))->not->toContain('fonts.googleapis.com')->not->toContain('fonts.gstatic.com');
+    }
+    expect(file_get_contents(resource_path('css/fonts.css')))->toContain("font-family: 'Prompt'")->not->toContain('http');
+});
