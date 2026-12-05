@@ -775,10 +775,25 @@ class Wizard extends Component
         ];
     }
 
-    /** การจองเดียวกัน (ข้อมูลเดียวกัน ใน session เดียวกัน) ได้ key เดียวกัน BookingService จึงไม่สร้างซ้ำ */
+    /**
+     * การจองเดียวกัน (ข้อมูลเดียวกัน ใน session เดียวกัน) ได้ key เดียวกัน: กดซ้ำหรือเปิดสองแท็บ
+     * BookingService จะคืนการจองเดิมแทนการสร้างใหม่ (ทั้งแบบต่อเนื่องและพร้อมกัน)
+     * ถ้าการจองของ key นั้นใช้ไม่ได้แล้ว (หมดอายุ/ยกเลิก/เลยเวลากันที่นั่ง) ต่อ key ด้วย id ของการจองนั้น เพื่อจองใหม่ได้
+     */
     private function idempotencyKey(): string
     {
-        return hash('sha256', session()->getId().'|'.$this->fingerprint());
+        $key = hash('sha256', session()->getId().'|'.$this->fingerprint());
+        while (($existing = Booking::where('idempotency_key', $key)->first()) && ! $this->stillActive($existing)) {
+            $key = hash('sha256', $key.'|'.$existing->id);
+        }
+
+        return $key;
+    }
+
+    private function stillActive(Booking $booking): bool
+    {
+        return $booking->booking_status === 'confirmed'
+            || ($booking->booking_status === 'pending' && $booking->seats_released_at === null && $booking->expires_at?->isFuture());
     }
 
     private function currentQuote(): PriceQuote

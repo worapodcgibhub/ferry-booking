@@ -187,3 +187,47 @@ it('กดชำระเงินหลังหมดเวลา: เซิ�
 it('หน้าสรุปมีปุ่มชำระเงินที่กดได้ แทนปุ่มถัดไปที่ล็อกอยู่', function () {
     smAtSummary()->assertSeeHtml('wire:click="pay"')->assertSee('ชำระเงิน')->assertDontSeeHtml('nav-next-locked');
 });
+
+// ---------- A5 กดซ้ำ / เปิดสองแท็บ ไม่สร้างการจองซ้ำ ----------
+
+it('กดชำระเงินซ้ำสองครั้ง ได้การจองเดียว และที่นั่งถูกกันครั้งเดียว', function () {
+    $out = smOutTrip();
+    $c = smAtSummary();
+    $c->call('pay');
+    $first = Booking::sole();
+
+    $c->call('pay')->assertRedirect(route('booking.show', $first->access_token));
+    expect(Booking::count())->toBe(1)->and($out->fresh()->seats_taken)->toBe($out->seats_taken + 3);
+});
+
+it('สองแท็บใน session เดียวกัน ข้อมูลการจองเดียวกัน: แท็บที่สองพาไปการจองเดิม ไม่สร้างใหม่', function () {
+    $tab1 = smAtSummary();
+    $tab2 = smAtSummary();
+    $tab1->call('pay');
+    $tab2->call('pay')->assertRedirect(route('booking.show', Booking::sole()->access_token));
+
+    expect(Booking::count())->toBe(1);
+});
+
+it('การจองเดิมหมดอายุหรือถูกยกเลิกแล้ว: กดชำระเงินด้วยข้อมูลเดิมได้การจองใหม่ ไม่ใช่การจองที่ใช้ไม่ได้', function (string $status) {
+    smAtSummary()->call('pay');
+    $old = Booking::sole();
+    $old->update(['booking_status' => $status, 'seats_released_at' => now()]);
+
+    $c = smAtSummary();
+    $c->call('pay');
+    $new = Booking::latest('id')->first();
+
+    expect(Booking::count())->toBe(2)->and($new->id)->not->toBe($old->id)->and($new->booking_status)->toBe('pending');
+    $c->assertRedirect(route('booking.show', $new->access_token));
+})->with(['expired', 'cancelled']);
+
+it('การจองเดิมยังรอชำระแต่เลยเวลากันที่นั่งแล้ว: ได้การจองใหม่', function () {
+    smAtSummary()->call('pay');
+    $old = Booking::sole();
+    $this->travel(config('ferry.hold_minutes') + 1)->minutes();
+
+    $c = smAtSummary();
+    $c->call('pay');
+    expect(Booking::count())->toBe(2)->and(Booking::latest('id')->first()->id)->not->toBe($old->id);
+});
