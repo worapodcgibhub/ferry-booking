@@ -100,6 +100,67 @@ it('ปฏิเสธขากลับที่ไม่ตรงเส้น�
     expect($out->fresh()->seats_taken)->toBe(0);
 });
 
+/** เส้นทางที่สอง: ท่า C → เกาะที่สอง แล้วกลับเข้าท่า D (คนละเส้นทางกับขาไปของ ferryFixture) */
+function otherReturnTrip(Trip $out, array $routeAttrs = []): Trip
+{
+    $island = Island::create(['name' => 'เกาะทดสอบสอง', 'slug' => 'test-2']);
+    $c = Port::create(['name' => 'ท่า C', 'island_id' => $island->id]);
+    $d = Port::create(['name' => 'ท่า D']);
+    $route = Route::create(array_merge(['origin_port_id' => $c->id, 'destination_port_id' => $d->id, 'island_id' => $island->id, 'duration_minutes' => 60], $routeAttrs));
+    $day = $out->departs_at->copy()->startOfDay();
+
+    return Trip::create(['route_id' => $route->id, 'departs_at' => $day->copy()->setTime(15, 0), 'arrives_at' => $day->copy()->setTime(16, 0), 'price' => 380, 'capacity' => 10]);
+}
+
+it('ขากลับเป็นเส้นทางจริงอื่นที่ไม่ใช่กลับด้านของขาไปก็จองได้ ยอดคิดตามราคาแต่ละขา', function () {
+    [$out] = ferryFixture();
+    $ret = otherReturnTrip($out);
+
+    $b = svc()->create(bookingData(['outbound_trip_id' => $out->id, 'return_trip_id' => $ret->id, 'passengers' => 2]));
+
+    expect($b->trip_type)->toBe('round')
+        ->and($b->total_amount)->toBe(2 * 450 + 2 * 380)
+        ->and($b->legs->pluck('trip_id')->all())->toBe([$out->id, $ret->id])
+        ->and($ret->fresh()->seats_taken)->toBe(2);
+});
+
+it('ปฏิเสธขากลับที่เส้นทางปิดใช้งาน และไม่กันที่นั่งขาไป', function () {
+    [$out] = ferryFixture();
+    $ret = otherReturnTrip($out, ['is_active' => false]);
+
+    expect(fn () => svc()->create(bookingData(['outbound_trip_id' => $out->id, 'return_trip_id' => $ret->id])))
+        ->toThrow(BookingException::class, 'เส้นทางนี้ปิดให้บริการแล้ว');
+    expect($out->fresh()->seats_taken)->toBe(0)->and(Booking::count())->toBe(0);
+});
+
+it('ปฏิเสธขาไปที่เส้นทางปิดใช้งาน', function () {
+    [$out, $ret] = ferryFixture();
+    $out->route->update(['is_active' => false]);
+
+    expect(fn () => svc()->create(bookingData(['outbound_trip_id' => $out->id])))
+        ->toThrow(BookingException::class, 'เส้นทางนี้ปิดให้บริการแล้ว');
+    expect(fn () => svc()->create(bookingData(['outbound_trip_id' => $out->id, 'return_trip_id' => $ret->id])))
+        ->toThrow(BookingException::class, 'เส้นทางนี้ปิดให้บริการแล้ว');
+    expect(Booking::count())->toBe(0);
+});
+
+it('ขากลับคนละเส้นทางแต่ออกก่อนเรือขาไปถึงยังถูกปฏิเสธ', function () {
+    [$out] = ferryFixture();
+    $ret = otherReturnTrip($out);
+    $ret->update(['departs_at' => $out->arrives_at->copy()->subMinute()]);
+
+    expect(fn () => svc()->create(bookingData(['outbound_trip_id' => $out->id, 'return_trip_id' => $ret->id])))
+        ->toThrow(BookingException::class, 'รอบขากลับต้องออกเดินทางหลังเรือขาไปถึงปลายทาง');
+});
+
+it('ขากลับวันก่อนวันขาไปถูกปฏิเสธ', function () {
+    [$out, $ret] = ferryFixture();
+    $ret->update(['departs_at' => $out->departs_at->copy()->subDay(), 'arrives_at' => $out->departs_at->copy()->subDay()->addHour()]);
+
+    expect(fn () => svc()->create(bookingData(['outbound_trip_id' => $out->id, 'return_trip_id' => $ret->id])))
+        ->toThrow(BookingException::class, 'รอบขากลับต้องออกเดินทางหลังเรือขาไปถึงปลายทาง');
+});
+
 it('ยกเลิกคืนที่นั่งครบทุกขาเพียงครั้งเดียว', function () {
     [$out, $ret] = ferryFixture();
     $b = svc()->create(bookingData(['outbound_trip_id' => $out->id, 'return_trip_id' => $ret->id, 'passengers' => 2]));

@@ -46,6 +46,7 @@ class BookingService
 
                 $outbound = $trips->get((int) $data['outbound_trip_id'])
                     ?? throw new BookingException('ไม่พบรอบเรือขาไป', 'outbound');
+                $this->assertRouteActive($outbound, 'outbound');
                 $return = null;
                 if (! empty($data['return_trip_id'])) {
                     $return = $trips->get((int) $data['return_trip_id'])
@@ -115,13 +116,21 @@ class BookingService
         }
     }
 
+    /** ทุกขาต้องเป็นเส้นทางจริงที่ยังเปิดใช้งาน */
+    private function assertRouteActive(Trip $trip, string $direction): void
+    {
+        if (! $trip->route?->is_active) {
+            throw new BookingException('เส้นทางนี้ปิดให้บริการแล้ว', $direction);
+        }
+    }
+
+    /**
+     * ขากลับเป็นเส้นทางจริงใดก็ได้ที่เปิดใช้งาน (ไม่บังคับต้องกลับด้านของขาไป เช่น ไปเกาะหนึ่งกลับจากอีกเกาะ)
+     * แต่ต้องออกหลังเรือขาไปถึงปลายทาง ซึ่งครอบคลุมทั้งวันกลับก่อนวันไป และวันเดียวกันที่ออกเร็วเกินไป
+     */
     private function assertReturnValid(Trip $outbound, Trip $return): void
     {
-        $o = $outbound->route;
-        $r = $return->route;
-        if ($r->origin_port_id !== $o->destination_port_id || $r->destination_port_id !== $o->origin_port_id) {
-            throw new BookingException('เส้นทางขากลับไม่ตรงกับขาไป', 'return');
-        }
+        $this->assertRouteActive($return, 'return');
         if ($return->departs_at->lt($outbound->arrives_at)) {
             throw new BookingException('รอบขากลับต้องออกเดินทางหลังเรือขาไปถึงปลายทาง', 'return');
         }
