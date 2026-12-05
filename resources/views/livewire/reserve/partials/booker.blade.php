@@ -61,7 +61,10 @@
                 <p class="text-sm text-slate-500">กรอกอายุ 0–{{ $childMaxAge }} ปี ถ้าอายุ {{ $childMaxAge + 1 }} ปีขึ้นไปให้นับเป็นผู้ใหญ่</p>
                 <div class="grid grid-cols-2 gap-3">
                     @foreach ($childAges as $i => $age)
+                        {{-- อายุเกิน: ข้อความบอกสิ่งที่ต้องทำยาวกว่าครึ่งจอ ช่องนั้นจึงขยายเต็มแถว --}}
+                        @php($overAge = $errors->has("childAges.$i") && is_numeric($age) && (int) $age > $childMaxAge)
                         <x-ui.input wire:key="child-age-{{ $i }}" label="เด็กคนที่ {{ $i + 1 }}" name="childAges.{{ $i }}" type="text"
+                                    :class="$overAge ? 'col-span-2' : null" :phrases="$overAge"
                                     inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" placeholder="อายุ" wire:model="childAges.{{ $i }}" />
                     @endforeach
                 </div>

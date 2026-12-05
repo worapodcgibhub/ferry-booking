@@ -488,6 +488,7 @@ class Wizard extends Component
     {
         $this->syncPassengers();
         // ช่องอายุกว้างครึ่งจอและป้ายบอก "เด็กคนที่ n" อยู่แล้ว ข้อความจึงสั้น และเว้นวรรคไม่ตัดบรรทัดระหว่างเลขกับหน่วย
+        // ยกเว้นอายุเกิน: บอกสิ่งที่ต้องทำ เป็นสองวลีคั่นด้วยช่องว่างปกติ (ช่องนั้นขยายเต็มแถว ตัดบรรทัดได้ระหว่างวลีเท่านั้น)
         $max = $this->childMaxAge();
         foreach ($this->childAges as $i => $age) {
             $field = "childAges.$i";
@@ -497,7 +498,7 @@ class Wizard extends Component
             } elseif (! (is_int($age) && $age >= 0) && ! (is_string($age) && ctype_digit($age))) {
                 $this->addError($field, "ใส่ตัวเลข 0–{$max}\u{00A0}ปี");
             } elseif ((int) $age > $max) {
-                $this->addError($field, 'อายุ '.($max + 1)."\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่");
+                $this->addError($field, "อายุ\u{00A0}".($max + 1)."\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่ กรุณาลดจำนวนเด็กและเพิ่มผู้ใหญ่");
             } else {
                 $this->childAges[$i] = (int) $age;
             }

@@ -159,17 +159,34 @@ it('3/6 ช่องอายุเด็กเพิ่ม/ลดตามจ�
     $c->set('children', 3)->assertSet('childAges', [2, 5, null]);
 });
 
+const BK_OVER_AGE_12 = "อายุ\u{00A0}12\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่ กรุณาลดจำนวนเด็กและเพิ่มผู้ใหญ่";
+
+it('3/6 อายุเกิน: บอกสิ่งที่ต้องทำ ช่องนั้นขยายเต็มแถว และตัดบรรทัดได้เฉพาะระหว่างสองวลี', function () {
+    $c = bkFill(bkAtBooker(), 2)->set('totalPax', 3)->set('childAges', [5, 12])->call('next')
+        ->assertHasErrors(['childAges.1' => BK_OVER_AGE_12])->assertHasNoErrors('childAges.0');
+    $html = $c->html();
+    // ช่องที่อายุเกินกินเต็มแถว ช่องที่ถูกต้องยังครึ่งแถว
+    expect($html)->toMatch('/<div class="col-span-2"[^>]*>\s*<label for="f-childAges-1"/')
+        ->not->toMatch('/<div class="col-span-2"[^>]*>\s*<label for="f-childAges-0"/');
+    // แต่ละวลีอยู่ใน inline-block (ไม่ถูกตัดกลางวลี) ช่องว่างปกติระหว่างวลีเป็นจุดเดียวที่ขึ้นบรรทัดใหม่ได้
+    expect($html)->toContain('<p id="f-childAges-1-error"')
+        ->toContain("<span class=\"inline-block\">อายุ\u{00A0}12\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่</span> <span class=\"inline-block\">กรุณาลดจำนวนเด็กและเพิ่มผู้ใหญ่</span>");
+
+    $c->set('childAges', [5, 11])->call('next')->assertHasNoErrors()->assertSet('sub', 4);
+});
+
 it('3/6 อายุเด็กต้องกรอกครบ เป็นตัวเลข 0–11 ปี และ 12 ปีขึ้นไปแจ้งว่านับเป็นผู้ใหญ่', function () {
     $c = bkFill(bkAtBooker(), 2)->set('children', 4)->set('childAges', ['', 'abc', 12, -1])
         ->call('next')->assertHasErrors(['childAges.0', 'childAges.1', 'childAges.2', 'childAges.3'])->assertSet('sub', 3)
         ->assertHasErrors([
             'childAges.0' => 'กรุณากรอกอายุ',
             'childAges.1' => "ใส่ตัวเลข 0–11\u{00A0}ปี",
-            'childAges.2' => "อายุ 12\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่",
+            'childAges.2' => BK_OVER_AGE_12,
             'childAges.3' => "ใส่ตัวเลข 0–11\u{00A0}ปี",
         ]);
     // ช่องอายุกว้างครึ่งจอ: ข้อความสั้น ไม่ซ้ำ "เด็กคนที่ n" (มีในป้ายช่องแล้ว) และเลขติดกับหน่วยเสมอ
-    foreach ($c->errors()->get('childAges.*') as $messages) {
+    // ยกเว้นอายุเกิน ที่บอกสิ่งที่ต้องทำ (ช่องนั้นขยายเต็มแถว มีเทสต์แยก)
+    foreach (array_diff_key($c->errors()->get('childAges.*'), ['childAges.2' => 1]) as $messages) {
         expect(mb_strlen($messages[0]))->toBeLessThanOrEqual(32)->and($messages[0])->not->toContain('คนที่');
     }
 
@@ -328,7 +345,7 @@ it('อายุเด็กสูงสุดของ wizard อ่านจ�
 
     bkFill(bkAtBooker(), 2)->assertSee('อายุไม่เกิน 9 ปี')->assertSee('อายุ 10 ปีขึ้นไป')
         ->set('totalPax', 2)->set('childAges', [10])
-        ->call('next')->assertHasErrors('childAges.0')->assertSee("อายุ 10\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่")->assertSet('sub', 3)
+        ->call('next')->assertHasErrors('childAges.0')->assertSee("อายุ\u{00A0}10\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่")->assertSee('กรุณาลดจำนวนเด็กและเพิ่มผู้ใหญ่')->assertSet('sub', 3)
         ->set('childAges', [9])->call('next')->assertHasNoErrors()->assertSet('sub', 4);
 });
 

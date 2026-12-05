@@ -6,6 +6,7 @@
     'hint' => null,
     'error' => null,       // ไม่ใส่ = อ่านจาก $errors ของฟอร์มตาม name
     'required' => false,
+    'phrases' => false,    // true = ข้อความ error ตัดบรรทัดได้เฉพาะที่ช่องว่างปกติ (แต่ละวลีเป็น inline-block ไม่ถูกตัดกลางวลี)
 ])
 
 @php
@@ -32,5 +33,5 @@
                'border-danger focus:border-danger focus:ring-danger/25' => $error,
            ]) }}>
     @if ($hint)<p id="{{ $id }}-hint" class="mt-1 text-sm text-slate-500">{{ $hint }}</p>@endif
-    @if ($error)<p id="{{ $id }}-error" @if ($wireTarget) wire:dirty.remove wire:target="{{ $wireTarget }}" @endif class="mt-1 text-warning text-danger">{{ $error }}</p>@endif
+    @if ($error)<p id="{{ $id }}-error" @if ($wireTarget) wire:dirty.remove wire:target="{{ $wireTarget }}" @endif class="mt-1 text-warning text-danger">@if ($phrases){!! collect(explode(' ', $error))->map(fn ($p) => '<span class="inline-block">'.e($p).'</span>')->join(' ') !!}@else{{ $error }}@endif</p>@endif
 </div>
