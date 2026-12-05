@@ -117,7 +117,10 @@
                     ปุ่มที่กดไม่ได้จึงต้องเป็นคนละ node (wire:key ต่างกัน) และไม่มี wire:loading
                 --}}
                 @if ($step === 5)
-                    <x-ui.button type="submit" class="flex-[2]" wire:key="nav-next-locked" disabled>ถัดไป</x-ui.button>
+                    {{-- กันกดซ้ำฝั่งเบราว์เซอร์ (ปิดปุ่มระหว่างส่ง) ฝั่งเซิร์ฟเวอร์กันด้วย idempotency key ของการจอง --}}
+                    <x-ui.button type="button" class="flex-[2]" wire:key="nav-pay" wire:click="pay" wire:loading.attr="disabled" wire:target="pay">
+                        ชำระเงิน
+                    </x-ui.button>
                 @else
                     <x-ui.button type="submit" class="flex-[2]" wire:key="nav-next" wire:loading.attr="disabled">
                         {{ $step === 4 && $sub === 6 ? 'ตรวจสอบข้อมูล' : 'ถัดไป' }}

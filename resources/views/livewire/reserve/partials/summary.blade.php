@@ -15,6 +15,10 @@
 @endphp
 
 <div class="space-y-5">
+    @if ($summaryNotice)
+        <x-ui.alert title="กรุณาตรวจสอบ" data-summary-notice>{{ $summaryNotice }}</x-ui.alert>
+    @endif
+
     @if ($secondsLeft > 0)
         <x-ui.countdown :seconds="$secondsLeft" label="กดชำระเงินภายใน" wire:key="countdown-{{ $summaryStartedAt }}"
                         note="ที่นั่งจะถูกกันไว้ให้เมื่อกดชำระเงิน" />

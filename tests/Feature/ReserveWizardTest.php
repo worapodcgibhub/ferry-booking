@@ -242,7 +242,7 @@ it('เที่ยวเดียวข้ามขั้น 3: เลขขั
     $c->call('back')->assertSet('step', 2)->assertSet('outTripId', $t->id);
 });
 
-it('หน้าพักรอขั้นถัดไป ปุ่มถัดไปกดไม่ได้ และไม่ใช้ wire:loading.attr ที่จะลบ disabled ออกหลังโหลดเสร็จ', function () {
+it('หน้าสรุปใช้ปุ่มชำระเงินแยก node จากปุ่มถัดไป และปิดปุ่มระหว่างส่ง', function () {
     $c = atStep2(['tripType' => 'oneway'])->set('outDate', '2026-12-06')
         ->call('pickOutbound', tripAt(koodRoute(), '2026-12-06 11:00')->id)->call('next')->assertSet('step', 4)
         // ขั้นข้อมูลผู้จองครบ 6 หน้าย่อยแล้วจึงถึงหน้าพักของขั้นสรุป
@@ -251,8 +251,9 @@ it('หน้าพักรอขั้นถัดไป ปุ่มถัด
         ->call('next')->set('pet', 'no')->call('next')->call('next')->call('next')
         ->assertHasNoErrors()->assertSet('step', 5);
 
-    // wire:key ต่างจากปุ่มปกติ เพื่อให้ Livewire เปลี่ยน node (ไม่งั้น cleanup ของ wire:loading จะลบ disabled หลัง morph)
-    expect($c->html())->toMatch('/<button type="submit"(?![^>]*wire:loading\.attr)[^>]*wire:key="nav-next-locked"[^>]*\sdisabled/');
+    // wire:key ต่างจากปุ่มถัดไป เพื่อให้ Livewire เปลี่ยน node ไม่ใช้สถานะของปุ่มเดิมต่อ
+    expect($c->html())->toMatch('/<button type="button"[^>]*wire:key="nav-pay"[^>]*wire:click="pay"[^>]*wire:loading\.attr="disabled"/')
+        ->not->toContain('wire:key="nav-next"');
 });
 
 // ---------- ขั้น 3: วันที่และรอบขากลับ ----------

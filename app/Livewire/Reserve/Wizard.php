@@ -5,6 +5,7 @@ namespace App\Livewire\Reserve;
 use App\Models\Booking;
 use App\Models\Route;
 use App\Models\Trip;
+use App\Services\BookingService;
 use App\Services\PriceCalculator;
 use App\Services\WizardOptions;
 use App\Support\PriceQuote;
@@ -103,6 +104,18 @@ class Wizard extends Component
     /** เวลาที่เข้าหน้าสรุป (unix timestamp) ตั้งฝั่งเซิร์ฟเวอร์เท่านั้น ใช้ตัดสินว่าหมดเวลากดชำระเงินหรือยัง */
     #[Locked]
     public ?int $summaryStartedAt = null;
+
+    /** ยอดรวมที่แสดงให้ผู้ใช้เห็นตอนเข้าหน้าสรุป ถ้าคำนวณใหม่ตอนชำระเงินแล้วไม่ตรง ต้องหยุดและแจ้งก่อน */
+    #[Locked]
+    public ?int $shownTotal = null;
+
+    /** hash ของข้อมูลการจองที่ผ่านการตรวจตอนเข้าหน้าสรุป (ช่อง wire:model ล็อกไม่ได้ จึงเทียบตอนชำระเงิน) */
+    #[Locked]
+    public ?string $confirmedHash = null;
+
+    /** ข้อความแจ้งบนหน้าสรุป (ราคาเปลี่ยน, ข้อมูลเปลี่ยน, หมดเวลา, จองไม่สำเร็จ) */
+    #[Locked]
+    public ?string $summaryNotice = null;
 
     public function mount(): void
     {
@@ -643,11 +656,137 @@ class Wizard extends Component
 
     // ---------- ขั้น 5: ตัวนับเวลาให้กดชำระเงิน (ที่นั่งยังไม่ถูกกันจนกว่าจะกดชำระเงิน) ----------
 
-    /** เข้าหน้าสรุปและเริ่มนับเวลาใหม่ทุกครั้ง */
+    /** เข้าหน้าสรุป (หลังตรวจข้อมูลครบแล้ว) เริ่มนับเวลาใหม่ และจำยอดรวมกับข้อมูลที่ผู้ใช้กำลังจะยืนยัน */
     private function enterSummary(): void
     {
         $this->step = 5;
         $this->summaryStartedAt = now()->getTimestamp();
+        $this->shownTotal = $this->currentQuote()->total;
+        $this->confirmedHash = $this->fingerprint();
+    }
+
+    /**
+     * กดชำระเงิน: ไม่เชื่อ state ฝั่งเบราว์เซอร์ ตรวจทุกขั้นซ้ำ เทียบกับข้อมูลที่ยืนยันไว้ คำนวณราคาใหม่
+     * แล้วจึงสร้างการจองจริง (กันที่นั่ง + ออกเลข BK) และพาไปหน้าสถานะการจอง
+     */
+    public function pay()
+    {
+        $this->resetErrorBag();
+        $this->notice = $this->summaryNotice = null;
+        if ($this->step !== 5) {
+            return null;
+        }
+        if ($this->secondsLeft() <= 0) {
+            $this->summaryNotice = 'หมดเวลากดชำระเงินแล้ว กรุณากด "ต่อเวลา" เพื่อตรวจที่นั่งและราคาอีกครั้ง';
+
+            return null;
+        }
+        if (! $this->revalidate()) {
+            return null;
+        }
+        if (! hash_equals((string) $this->confirmedHash, $this->fingerprint())) {
+            $this->enterSummary();
+            $this->summaryNotice = 'ข้อมูลการจองมีการเปลี่ยนแปลงหลังตรวจสอบ กรุณาตรวจสอบข้อมูลด้านล่างอีกครั้ง แล้วกดชำระเงิน';
+
+            return null;
+        }
+        if ($this->priceChanged()) {
+            return null;
+        }
+
+        $booking = app(BookingService::class)->create($this->bookingData());
+
+        return $this->redirectRoute('booking.show', ['token' => $booking->access_token]);
+    }
+
+    /** ราคาที่คำนวณใหม่ไม่ตรงกับที่แสดง: แสดงราคาใหม่ เริ่มนับใหม่ และให้ผู้ใช้กดยืนยันอีกครั้ง */
+    private function priceChanged(): bool
+    {
+        $old = $this->shownTotal;
+        $new = $this->currentQuote()->total;
+        if ($old === $new) {
+            return false;
+        }
+        $this->enterSummary();
+        $this->summaryNotice = 'ราคาเปลี่ยนจาก '.number_format((int) $old).' บาท เป็น '.number_format($new).' บาท กรุณาตรวจสอบยอดใหม่ก่อนกดชำระเงิน';
+
+        return true;
+    }
+
+    /**
+     * ตรวจข้อมูลทุกขั้นซ้ำฝั่งเซิร์ฟเวอร์ ถ้าไม่ผ่าน พาไปหน้าที่ต้องแก้ (แสดง error ของช่องนั้น)
+     * ที่นั่งไม่พอ: checkSeats พาไปเลือกรอบใหม่พร้อมข้อความแจ้งเอง
+     */
+    private function revalidate(): bool
+    {
+        $checks = [
+            [1, 1, fn () => $this->validateBoat()],
+            [2, 1, fn () => $this->validateOutbound()],
+            [3, 1, fn () => ! $this->isRound() || $this->validateReturn()],
+            [4, 1, fn () => $this->validateContact()],
+            [4, 2, fn () => $this->validateEmailAndArrival()],
+            [4, 3, fn () => $this->validatePassengers()],
+            [null, null, fn () => $this->checkSeats()],
+            [4, 4, fn () => $this->validatePet()],
+            [4, 5, fn () => $this->validatePlaces()],
+        ];
+        foreach ($checks as [$step, $sub, $check]) {
+            if (! $check()) {
+                if ($step !== null) {
+                    $this->step = $step;
+                    $this->sub = $sub;
+                }
+
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** ข้อมูลการจองที่ผ่านการตรวจแล้ว (normalize แล้ว) ใช้เทียบว่าไม่ถูกแก้หลังยืนยัน */
+    private function fingerprint(): string
+    {
+        return hash('sha256', json_encode([
+            $this->tripType, $this->outTripId, $this->isRound() ? $this->retTripId : null,
+            $this->contactName, $this->contactPhone, $this->emergencyPhone, $this->contactEmail, $this->arrivalBy,
+            $this->adults, $this->children, array_map('intval', $this->childAges), $this->pet,
+            $this->dropoffPlace, $this->pickupPlace,
+        ], JSON_UNESCAPED_UNICODE));
+    }
+
+    /** ข้อมูลสำหรับ BookingService::create จาก state ที่ผ่าน revalidate() แล้ว */
+    private function bookingData(): array
+    {
+        return [
+            'outbound_trip_id' => $this->outTripId,
+            'return_trip_id' => $this->isRound() ? $this->retTripId : null,
+            'passengers' => $this->totalPax,
+            'contact_name' => $this->contactName,
+            'contact_phone' => $this->contactPhone,
+            'contact_email' => $this->contactEmail,
+            'emergency_phone' => $this->emergencyPhone,
+            'arrival_by' => $this->arrivalBy,
+            'has_pet' => $this->pet === 'yes',
+            'dropoff_place' => $this->dropoffPlace,
+            'pickup_place' => $this->pickupPlace,
+            'child_ages' => array_map('intval', $this->childAges),
+            'idempotency_key' => $this->idempotencyKey(),
+        ];
+    }
+
+    /** การจองเดียวกัน (ข้อมูลเดียวกัน ใน session เดียวกัน) ได้ key เดียวกัน BookingService จึงไม่สร้างซ้ำ */
+    private function idempotencyKey(): string
+    {
+        return hash('sha256', session()->getId().'|'.$this->fingerprint());
+    }
+
+    private function currentQuote(): PriceQuote
+    {
+        $out = $this->outTripId ? Trip::find($this->outTripId) : null;
+        $ret = $this->retTripId ? Trip::find($this->retTripId) : null;
+
+        return $this->quote($out, $ret);
     }
 
     /** วินาทีที่เหลือ ตัดสินจากเวลาเริ่มที่เก็บฝั่งเซิร์ฟเวอร์ (ตัวนับในเบราว์เซอร์แสดงผลอย่างเดียว) */

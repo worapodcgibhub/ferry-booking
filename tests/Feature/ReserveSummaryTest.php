@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Reserve\Wizard;
+use App\Models\Booking;
 use App\Models\Port;
 use App\Models\Route;
 use App\Models\Trip;
@@ -98,3 +99,91 @@ it('state ที่ตั้งฝั่งเซิร์ฟเวอร์เ�
     'เลือกเกาะกลับเอง' => ['retIslandTouched', true],
     'เลือกวันกลับเอง' => ['retDateTouched', true],
 ]);
+
+// ---------- A4 กดชำระเงิน: ตรวจซ้ำทั้งหมดฝั่งเซิร์ฟเวอร์ แล้วสร้างการจองจริง ----------
+
+it('กดชำระเงิน: สร้างการจองจริง ได้เลข BK กันที่นั่ง แล้วพาไปหน้าสถานะการจอง', function () {
+    $out = smOutTrip();
+    $c = smAtSummary();
+    $shown = $c->get('shownTotal');
+    expect($shown)->toBeGreaterThan(0)->and(Booking::count())->toBe(0);
+
+    $c->call('pay');
+
+    $b = Booking::sole();
+    $c->assertRedirect(route('booking.show', $b->access_token));
+    expect($b->reference)->toMatch('/^BK261205\d{4}$/')
+        ->and($b->total_amount)->toBe($shown)
+        ->and($b->passengers)->toBe(3)->and($b->child_ages)->toBe([8])
+        ->and($b->contact_name)->toBe('สมชาย ใจดี')->and($b->contact_email)->toBe('somchai@example.com')
+        ->and($b->arrival_by)->toBe('car')->and($b->has_pet)->toBeFalse()->and($b->dropoff_place)->toBe('บ้านริมหาด')
+        ->and($b->trip_type)->toBe('oneway')->and($b->legs)->toHaveCount(1)
+        ->and($b->expires_at->equalTo(now()->addMinutes(config('ferry.hold_minutes'))))->toBeTrue()
+        ->and($out->fresh()->seats_taken)->toBe($out->seats_taken + 3);
+});
+
+it('ไป-กลับ: กดชำระเงินแล้วได้การจองสองขา ยอดตรงกับที่แสดง', function () {
+    $c = smAtSummary('round');
+    $c->call('pay');
+
+    $b = Booking::sole();
+    expect($b->trip_type)->toBe('round')->and($b->legs)->toHaveCount(2)
+        ->and($b->legs->pluck('trip_id')->all())->toBe([smOutTrip()->id, smRetTrip()->id])
+        ->and($b->total_amount)->toBe($c->get('shownTotal'));
+});
+
+it('แก้อายุเด็กเป็นค่าที่ผิดหลังเข้าหน้าสรุป: ไม่สร้างการจอง และพากลับไปหน้าที่ต้องแก้', function (array $ages) {
+    smAtSummary()->set('childAges', $ages)->call('pay')
+        ->assertNoRedirect()->assertSet('step', 4)->assertSet('sub', 3)->assertHasErrors('childAges.0');
+    expect(Booking::count())->toBe(0);
+})->with([[[-1]], [['abc']], [[null]], [[99]]]);
+
+it('เพิ่มจำนวนเด็กหลังเข้าหน้าสรุป (ไม่มีอายุ): ไม่สร้างการจอง', function () {
+    smAtSummary()->set('children', 2)->call('pay')
+        ->assertNoRedirect()->assertSet('step', 4)->assertSet('sub', 3)->assertHasErrors('childAges.1');
+    expect(Booking::count())->toBe(0);
+});
+
+it('ข้อมูลเปลี่ยนหลังตรวจสอบ (แม้จะถูกรูปแบบ): หยุดและให้ตรวจสอบใหม่ก่อน กดอีกครั้งจึงจองตามข้อมูลใหม่', function () {
+    $c = smAtSummary()->set('childAges', [3])->set('contactName', 'คนอื่น')->call('pay')
+        ->assertNoRedirect()->assertSet('step', 5)->assertSee('ข้อมูลการจองมีการเปลี่ยนแปลง');
+    expect(Booking::count())->toBe(0);
+
+    $c->call('pay');
+    expect(Booking::sole()->child_ages)->toBe([3])->and(Booking::sole()->contact_name)->toBe('คนอื่น');
+});
+
+it('ราคาเปลี่ยนระหว่างอยู่หน้าสรุป: หยุด แจ้งราคาใหม่ กดอีกครั้งจึงจองด้วยราคาใหม่', function () {
+    $c = smAtSummary();
+    $old = $c->get('shownTotal');
+    smOutTrip()->update(['price' => smOutTrip()->price + 100]);
+
+    $c->call('pay')->assertNoRedirect()->assertSet('step', 5)
+        ->assertSee('ราคาเปลี่ยนจาก '.number_format($old).' บาท เป็น '.number_format($old + 300).' บาท')
+        ->assertSet('shownTotal', $old + 300);
+    expect(Booking::count())->toBe(0);
+
+    $c->call('pay');
+    expect(Booking::sole()->total_amount)->toBe($old + 300);
+});
+
+it('ที่นั่งไม่พอตอนกดชำระเงิน: ไม่สร้างการจอง และพาไปเลือกรอบใหม่โดยข้อมูลไม่หาย', function () {
+    $c = smAtSummary();
+    smOutTrip()->update(['seats_taken' => smOutTrip()->capacity - 2]);
+
+    $c->call('pay')->assertNoRedirect()->assertSet('step', 2)->assertSet('outTripId', null)
+        ->assertSee('ที่นั่งไม่พอ')->assertSet('contactName', 'สมชาย ใจดี')->assertSet('childAges', [8]);
+    expect(Booking::count())->toBe(0);
+});
+
+it('กดชำระเงินหลังหมดเวลา: เซิร์ฟเวอร์ปฏิเสธ ไม่สร้างการจอง', function () {
+    $c = smAtSummary();
+    $this->travel(5)->minutes();
+
+    $c->call('pay')->assertNoRedirect()->assertSee('หมดเวลา');
+    expect(Booking::count())->toBe(0);
+});
+
+it('หน้าสรุปมีปุ่มชำระเงินที่กดได้ แทนปุ่มถัดไปที่ล็อกอยู่', function () {
+    smAtSummary()->assertSeeHtml('wire:click="pay"')->assertSee('ชำระเงิน')->assertDontSeeHtml('nav-next-locked');
+});
