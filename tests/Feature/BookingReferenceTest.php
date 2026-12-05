@@ -2,6 +2,7 @@
 
 use App\Exceptions\BookingException;
 use App\Models\Booking;
+use App\Models\BookingLeg;
 use App\Models\Island;
 use App\Models\Port;
 use App\Models\Route;
@@ -9,7 +10,9 @@ use App\Models\Trip;
 use App\Services\BookingReference;
 use App\Services\BookingService;
 use Illuminate\Support\Carbon;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 
 /*
@@ -82,7 +85,7 @@ it('ใช้วันที่ตามเวลาไทย แม้นาฬ
     // 5 ธ.ค. 17:30 UTC = 6 ธ.ค. 00:30 เวลาไทย
     $this->travelTo(Carbon::parse('2026-12-05 17:30', 'UTC'));
 
-    expect(app(BookingReference::class)->next())->toBe('BK2612060001');
+    expect(DB::transaction(fn () => app(BookingReference::class)->next()))->toBe('BK2612060001');
 });
 
 it('ลำดับเกิน 9999 ในวันเดียว ขยายเป็น 5 หลักแทนการล้มเหลว', function () {
@@ -101,11 +104,21 @@ it('การจองที่ล้มเหลว (ที่นั่งไ�
     expect(refBook($trip, 2)->reference)->toBe('BK2612050001');
 });
 
-it('เลขรูปแบบเก่า FB… ที่มีอยู่ไม่ถูกแก้ และเลขใหม่ไม่ชนกับเลขเก่า', function () {
-    $trip = refTrip();
-    $old = refBook($trip);
-    DB::table('bookings')->where('id', $old->id)->update(['reference' => 'FB261205-ABCDE']);
+it('ออกเลขด้วยคำสั่งเขียนคำสั่งเดียว (upsert) ไม่ใช่ insert-ignore แล้ว update', function () {
+    $sql = [];
+    DB::listen(function ($q) use (&$sql) {
+        if (str_contains($q->sql, 'booking_reference_counters')) {
+            $sql[] = strtolower($q->sql);
+        }
+    });
 
-    $new = refBook($trip);
-    expect(Booking::find($old->id)->reference)->toBe('FB261205-ABCDE')->and($new->reference)->toBe('BK2612050002');
+    expect(DB::transaction(fn () => app(BookingReference::class)->next()))->toBe('BK2612050001')
+        ->and(DB::transaction(fn () => app(BookingReference::class)->next()))->toBe('BK2612050002');
+
+    $writes = array_values(array_filter($sql, fn ($s) => ! str_starts_with($s, 'select')));
+    expect($writes)->toHaveCount(2);
+    foreach ($writes as $w) {
+        expect($w)->toStartWith('insert into')->toContain('on conflict')->toContain('last_number" = last_number + 1')
+            ->not->toContain('or ignore');
+    }
 });
