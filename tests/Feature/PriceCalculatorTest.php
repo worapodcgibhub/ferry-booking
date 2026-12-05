@@ -79,3 +79,7 @@ it('กฎอายุอ่านจาก config', function () {
     expect(pcQuote(['outbound' => pcTrip()], 0, [3])->total)->toBe(400)
         ->and(pcQuote(['outbound' => pcTrip()], 0, [10])->total)->toBe(600);
 });
+
+it('config อายุเด็กตั้งต้นเป็น 4 และ 11 เมื่อไม่ได้ตั้ง env', function () {
+    expect(config('ferry.child_free_max_age'))->toBe(4)->and(config('ferry.child_max_age'))->toBe(11);
+});

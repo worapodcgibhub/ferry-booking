@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\ChildAgeRules;
+
 return [
     // เวลาที่ลูกค้าต้องแจ้งโอนหลังส่งคำขอจอง (นาที)
     'hold_minutes' => (int) env('FERRY_HOLD_MINUTES', 60),
@@ -7,8 +9,9 @@ return [
     'evidence_minutes' => (int) env('FERRY_EVIDENCE_MINUTES', 1440),
     'max_passengers' => 10,
     // กฎอายุเด็ก (ปี): 0..child_free_max_age ฟรี (ยังใช้ที่นั่ง), ถึง child_max_age ราคาเด็ก, มากกว่านั้นราคาผู้ใหญ่
-    'child_free_max_age' => (int) env('FERRY_CHILD_FREE_MAX_AGE', 4),
-    'child_max_age' => (int) env('FERRY_CHILD_MAX_AGE', 11),
+    // ค่าว่าง/ไม่ใช่ตัวเลข → 4 และ 11, อายุฟรีมากกว่าอายุเด็ก → ใช้ค่าเริ่มต้นทั้งคู่ (ดู App\Support\ChildAgeRules)
+    'child_free_max_age' => ChildAgeRules::resolve(env('FERRY_CHILD_FREE_MAX_AGE'), env('FERRY_CHILD_MAX_AGE'))[0],
+    'child_max_age' => ChildAgeRules::resolve(env('FERRY_CHILD_FREE_MAX_AGE'), env('FERRY_CHILD_MAX_AGE'))[1],
     // จองล่วงหน้าได้ไม่เกินกี่วันนับจากวันนี้ (ค่าเริ่มต้น 45 ตรงกับที่ seeder สร้างรอบเรือไว้ล่วงหน้า)
     'booking_max_advance_days' => (int) env('FERRY_BOOKING_MAX_ADVANCE_DAYS', 45),
     // ข้อมูลสมมติ ใช้ทดสอบเท่านั้น
