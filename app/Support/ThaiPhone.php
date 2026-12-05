@@ -13,6 +13,19 @@ final class ThaiPhone
         return Booking::normalizePhone($phone);
     }
 
+    /** สำหรับแสดงผล: มือถือ 081-234-5678, กรุงเทพฯ 02-123-4567, ต่างจังหวัด 038-123-456 (รูปแบบอื่นคืนตามเดิม) */
+    public static function format(?string $phone): string
+    {
+        $d = self::normalize($phone);
+
+        return match (true) {
+            (bool) preg_match('/^0[689]\d{8}$/', $d) => substr($d, 0, 3).'-'.substr($d, 3, 3).'-'.substr($d, 6),
+            (bool) preg_match('/^02\d{7}$/', $d) => '02-'.substr($d, 2, 3).'-'.substr($d, 5),
+            (bool) preg_match('/^0[3-7]\d{7}$/', $d) => substr($d, 0, 3).'-'.substr($d, 3, 3).'-'.substr($d, 6),
+            default => trim((string) $phone),
+        };
+    }
+
     /** มือถือ 06/08/09 + 8 หลัก หรือเบอร์บ้าน 02–07 + 7 หลัก; อนุญาตเฉพาะตัวเลข ช่องว่าง - . ( ) และ + นำหน้า */
     public static function isValid(?string $phone): bool
     {
