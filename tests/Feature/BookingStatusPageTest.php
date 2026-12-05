@@ -143,3 +143,11 @@ it('เครดิตภาพปกยังแสดงที่ท้าย�
     $this->get($url)->assertOk()->assertSee('data-cover-credits', false)
         ->assertSee('Sry85')->assertSee('CC BY-SA 3.0')->assertSee('Vyacheslav Argenberg')->assertSee('CC BY 4.0');
 })->with(['booking', '/']);
+
+it('เหลือเวลาเกิน 2 ชั่วโมง (ขอหลักฐานใหม่): บอกเป็นชั่วโมง ไม่นับเป็นนาทีหลักพัน', function () {
+    $b = stBooking();
+    $b->update(['payment_status' => 'rejected', 'expires_at' => now()->addHours(24)->subMinute()]);
+
+    stPage($b)->assertSee('data-deadline="'.$b->expires_at->timestamp.'"', false)
+        ->assertSeeInOrder(['เหลือเวลาประมาณ', '23 ชั่วโมง'])->assertDontSee('role="timer" aria-live', false);
+});

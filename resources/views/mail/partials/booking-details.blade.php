@@ -19,7 +19,7 @@
             </div>
         </td></tr>
     @endforeach
-    <tr><td style="padding:14px 16px;background:#EAF2FD;">
+    <tr><td style="padding:14px 16px;background:#EAF2FD;border-radius:0 0 11px 11px;">
         <div>ผู้โดยสาร {{ $booking->passengers }} คน</div>
         <div style="font-size:20px;font-weight:700;color:#0558C8;">ยอดรวม {{ number_format($booking->total_amount) }} บาท</div>
     </td></tr>

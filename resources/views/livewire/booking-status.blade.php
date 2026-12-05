@@ -42,7 +42,7 @@
                     <li class="relative flex flex-col items-center gap-1 text-center text-xs" @if ($i === $current) aria-current="step" @endif>
                         @if ($i > 0)<span aria-hidden="true" class="absolute top-3.5 right-1/2 h-0.5 w-full {{ $i <= $current ? 'bg-green' : 'bg-slate-200' }}"></span>@endif
                         <span aria-hidden="true" @class([
-                            'relative flex size-7 items-center justify-center rounded-full text-sm font-bold',
+                            'relative z-10 flex size-7 items-center justify-center rounded-full text-sm font-bold',
                             'bg-green text-white' => $done,
                             'bg-orange text-white ring-4 ring-orange-50' => ! $done && $i === $current,
                             'border-2 border-slate-200 bg-white text-slate-500' => ! $done && $i !== $current,
@@ -55,8 +55,14 @@
 
         @if ($open)
             <div data-deadline="{{ $booking->expires_at->timestamp }}">
-                <x-ui.countdown :seconds="max(0, (int) now()->diffInSeconds($booking->expires_at))" label="เหลือเวลาแจ้งโอน"
-                    :note="'แนบสลิปก่อน '.thai_datetime($booking->expires_at).' น. ถ้าเลยเวลา ระบบจะคืนที่นั่ง'" />
+                @php($left = max(0, (int) now()->diffInSeconds($booking->expires_at)))
+                @php($deadlineNote = 'แนบสลิปก่อน '.thai_datetime($booking->expires_at).' น. ถ้าเลยเวลา ระบบจะคืนที่นั่ง')
+                {{-- เกิน 2 ชั่วโมง (เช่น ช่วงส่งหลักฐานใหม่) นับเป็นนาที:วินาทีอ่านยาก บอกเป็นชั่วโมงแทน --}}
+                @if ($left >= 7200)
+                    <x-ui.countdown :time="intdiv($left, 3600).' ชั่วโมง'" label="เหลือเวลาประมาณ" :note="$deadlineNote" />
+                @else
+                    <x-ui.countdown :seconds="$left" label="เหลือเวลาแจ้งโอน" :note="$deadlineNote" />
+                @endif
             </div>
         @endif
 
