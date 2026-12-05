@@ -730,3 +730,38 @@ it('ราคาเปลี่ยนหลัง wizard เทียบแล�
     $c->call('pay');
     expect(Booking::sole()->total_amount)->toBe($old + 300);
 });
+
+// ---------- 6.2 (4) คำขอ key เดียวกันที่มาพร้อมกัน: ต้องได้การจองเดิม ไม่ใช่ error ที่นั่งไม่พอ ----------
+
+it('service: คำขอคู่ขนานของ key เดียวกันจองไปก่อนจนที่นั่งเต็ม: คืนการจองนั้น ไม่โยน error ที่นั่งไม่พอ', function () {
+    $trip = smSeatsLeft(3);
+    $data = [
+        'outbound_trip_id' => $trip->id, 'passengers' => 3,
+        'contact_name' => 'สมชาย ใจดี', 'contact_phone' => '0812345678', 'contact_email' => 'somchai@example.com',
+        'idempotency_key' => 'concurrent-test',
+    ];
+    // คำขอแรกสำเร็จหลังคำขอที่สองเช็ก key แล้วไม่พบ แต่ก่อนคำขอที่สองเริ่มธุรกรรม
+    $first = null;
+    $done = false;
+    DB::connection()->beforeStartingTransaction(function () use (&$first, &$done, $data) {
+        if (! $done) {
+            $done = true;
+            $first = app(BookingService::class)->create($data);
+        }
+    });
+
+    $second = app(BookingService::class)->create($data);
+
+    expect($second->id)->toBe($first->id)->and(Booking::count())->toBe(1)
+        ->and($trip->fresh()->seats_taken)->toBe($trip->seats_taken + 3);
+});
+
+it('service: ที่นั่งไม่พอโดยไม่มีการจองของ key นี้ ยังโยน BookingException ตามเดิม', function () {
+    $trip = smSeatsLeft(2);
+
+    expect(fn () => app(BookingService::class)->create([
+        'outbound_trip_id' => $trip->id, 'passengers' => 3,
+        'contact_name' => 'สมชาย ใจดี', 'contact_phone' => '0812345678', 'contact_email' => 'somchai@example.com',
+        'idempotency_key' => 'no-existing',
+    ]))->toThrow(BookingException::class, 'ที่นั่งไม่เพียงพอ');
+});

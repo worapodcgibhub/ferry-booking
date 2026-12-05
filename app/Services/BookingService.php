@@ -121,8 +121,9 @@ class BookingService
             $this->sendReceivedMail($created);
 
             return $created;
-        } catch (UniqueConstraintViolationException $e) {
-            // ส่งซ้ำพร้อมกัน: อีกคำขอสร้างเลขจองไปแล้ว ให้คืนเลขเดิม
+        } catch (UniqueConstraintViolationException|BookingException $e) {
+            // ส่งซ้ำพร้อมกัน: อีกคำขอของ key เดียวกันสร้างการจองไปแล้ว (ชน unique หรือกินที่นั่งที่เหลือไปแล้ว)
+            // ธุรกรรมนี้ย้อนกลับแล้ว ให้คืนการจองเดิมแทน error
             if ($existing = Booking::where('idempotency_key', $data['idempotency_key'])->first()) {
                 return $existing;
             }
