@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\EnsureLocal;
 use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -20,6 +22,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // คำขอ Livewire update ของหน้าที่เปิดเฉพาะ local ต้องผ่าน middleware เดียวกันด้วย
+        Livewire::addPersistentMiddleware([EnsureLocal::class]);
+
         // `php artisan serve` ส่งต่อตัวแปรสภาพแวดล้อมให้โปรเซสเซิร์ฟเวอร์เฉพาะรายการที่กำหนด ซึ่งไม่มี TEMP/TMP
         // บน Windows PHP จึงตกไปใช้ C:\Windows (เขียนไม่ได้) และรับไฟล์อัปโหลดไม่ได้ (สลิปขึ้น "failed to upload")
         if (class_exists(ServeCommand::class)) {
