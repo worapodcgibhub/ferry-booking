@@ -42,3 +42,9 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# SQL dumps and local backups never go into this public repo (setup script is the only exception)
+*.sql
+!/database/setup/mariadb.sql
+/ferry-backup-*
+
