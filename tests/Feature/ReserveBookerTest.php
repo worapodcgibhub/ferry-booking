@@ -292,7 +292,10 @@ it('แก้อายุเด็กรายคนแล้ว error ของ
 it('error ในหน้าจอหายฝั่งเบราว์เซอร์ทันทีที่พิมพ์ (wire:dirty) ทั้งช่องกรอกและตัวเลือกมาโดย', function () {
     bkAtBooker()->call('next')
         ->assertSeeHtml('wire:dirty.remove wire:target="contactName"')
-        ->assertSeeHtml('wire:dirty.remove wire:target="contactPhone"');
+        ->assertSeeHtml('wire:dirty.remove wire:target="contactPhone"')
+        // กรอบแดง (รวมสีตอนโฟกัส ซึ่งเป็นตอนที่ผู้ใช้กำลังพิมพ์) กลับเป็นสีปกติทันทีด้วย
+        ->assertSeeHtml('wire:dirty.class.remove="border-danger focus:border-danger focus:ring-danger/25"')
+        ->assertSeeHtml('wire:dirty.class="border-slate-300 focus:border-primary focus:ring-primary/30"');
 
     bkFill(bkAtBooker(), 1)->call('next')
         ->assertSeeHtml('wire:dirty.remove wire:target="contactEmail"')

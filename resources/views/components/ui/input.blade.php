@@ -24,7 +24,7 @@
     <input id="{{ $id }}" name="{{ $name }}" type="{{ $type }}" @required($required)
            @if ($describedBy) aria-describedby="{{ $describedBy }}" @endif
            @if ($error) aria-invalid="true" @endif
-           @if ($error && $wireTarget) wire:dirty.class.remove="border-danger" wire:dirty.class="border-slate-300" wire:target="{{ $wireTarget }}" @endif
+           @if ($error && $wireTarget) wire:dirty.class.remove="border-danger focus:border-danger focus:ring-danger/25" wire:dirty.class="border-slate-300 focus:border-primary focus:ring-primary/30" wire:target="{{ $wireTarget }}" @endif
            {{ $attributes->except('class')->class([
                'block min-h-12 w-full rounded-control border bg-white px-4 py-3 text-body text-navy placeholder:text-slate-400',
                'focus:outline-none focus:ring-2',
