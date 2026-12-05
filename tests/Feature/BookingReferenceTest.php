@@ -122,3 +122,22 @@ it('ออกเลขด้วยคำสั่งเขียนคำสั�
             ->not->toContain('or ignore');
     }
 });
+
+it('การออกเลขเป็นคำสั่งแรกในธุรกรรมของการจอง ก่อนอ่านหรือล็อกรอบเรือ', function () {
+    $trip = refTrip();
+    $log = [];
+    Event::listen(TransactionBeginning::class, function () use (&$log) {
+        $log[] = 'BEGIN';
+    });
+    DB::listen(function ($q) use (&$log) {
+        $log[] = strtolower($q->sql);
+    });
+
+    refBook($trip);
+
+    $counter = collect($log)->search(fn ($s) => str_contains($s, 'booking_reference_counters'));
+    $trips = collect($log)->search(fn ($s) => str_contains($s, 'from "trips"'));
+    expect($counter)->toBeInt()->and($trips)->toBeInt()
+        ->and($log[$counter - 1])->toBe('BEGIN')
+        ->and($counter)->toBeLessThan($trips);
+});

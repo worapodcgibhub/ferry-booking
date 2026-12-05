@@ -53,9 +53,13 @@ class BookingService
 
         try {
             $created = DB::transaction(function () use ($data, $passengers, $details, $childAges) {
-                // ล็อกแถวรอบเรือเป็นคำสั่งแรกของธุรกรรม (เรียงตาม id กัน deadlock) ก่อนอ่านหรือแก้อย่างอื่น
-                // ถ้าอ่านแบบธรรมดาก่อน MariaDB (snapshot isolation) จะตอบ 1020 "Record has changed since last read"
-                // เมื่อมีคำขออื่นแก้แถวเดียวกันพร้อมกัน แทนที่จะรอคิวแล้วเห็นว่าที่นั่งเต็ม
+                // ออกเลขจองเป็นคำสั่งแรกของธุรกรรม: ได้ exclusive lock ของตัวนับรายวันก่อนอ่านหรือล็อกอย่างอื่น
+                // ลำดับล็อกจึงเหมือนกันทุกคำขอ (ตัวนับ → รอบเรือเรียงตาม id) และไม่มีการอ่านแบบธรรมดาก่อนล็อก
+                // ซึ่งบน MariaDB (snapshot isolation) จะตอบ 1020 "Record has changed since last read"
+                // ธุรกรรมล้ม = เลขถูกย้อนคืน (การจองที่ล้มเหลวไม่กินเลข)
+                $reference = $this->references->next();
+
+                // ล็อกแถวรอบเรือ (เรียงตาม id กัน deadlock) ก่อนอ่านหรือแก้อย่างอื่น
                 $ids = array_values(array_unique(array_filter([(int) $data['outbound_trip_id'], (int) ($data['return_trip_id'] ?? 0)])));
                 $trips = Trip::with('route')->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
@@ -78,8 +82,7 @@ class BookingService
                 }
 
                 $booking = Booking::create([
-                    // ลำดับเลขจองนับในธุรกรรมเดียวกัน (หลังล็อกรอบเรือ) การจองล้มเหลวจึงไม่กินเลข
-                    'reference' => $this->references->next(),
+                    'reference' => $reference,
                     'access_token' => Str::random(48),
                     'idempotency_key' => $data['idempotency_key'],
                     'trip_type' => $return ? 'round' : 'oneway',
