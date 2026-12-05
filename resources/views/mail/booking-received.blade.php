@@ -28,6 +28,7 @@
     </div>
     <p style="margin:0 0 14px;font-size:13px;">ถ้าโอนทีหลัง ให้กลับมาที่ลิงก์นี้ภายใน {{ thai_datetime($booking->expires_at) }} น.<br>
         <a href="{{ route('booking.show', $booking->access_token) }}" style="color:#0558C8;word-break:break-all;">{{ route('booking.show', $booking->access_token) }}</a></p>
+    @include('mail.partials.contact-line')
     <p style="margin:0;font-size:12px;color:#64748B;">ลิงก์นี้เป็นของคุณคนเดียว อย่าแชร์ให้ผู้อื่น หากลิงก์หาย ค้นหาได้ที่
         <a href="{{ route('booking.lookup') }}" style="color:#0558C8;word-break:break-all;">{{ route('booking.lookup') }}</a> ด้วยเลขจองกับเบอร์โทรหรืออีเมลที่ใช้จอง</p>
 </x-mail.shell>

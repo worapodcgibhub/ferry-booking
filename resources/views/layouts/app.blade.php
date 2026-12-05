@@ -41,6 +41,7 @@
                 · โอนทีหลังหรือปิดหน้าไปแล้ว <a class="font-bold text-primary underline" href="{{ route('booking.lookup') }}">ตรวจสอบการจอง / แจ้งโอนเงิน</a> ด้วยเลขอ้างอิงและเบอร์โทรหรืออีเมลที่ใช้จอง</p>
             <p class="shrink-0"><a class="underline" href="{{ route('login') }}">สำหรับเจ้าหน้าที่</a></p>
         </div>
+        <x-contact-line class="mx-auto mb-4 max-w-6xl px-4" />
         <x-cover-credits />
     </footer>
 </body>

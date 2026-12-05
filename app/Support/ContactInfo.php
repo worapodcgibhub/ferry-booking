@@ -18,4 +18,12 @@ final class ContactInfo
 
         return $bank;
     }
+
+    /** ลิงก์ LINE ที่ใช้ได้ต้องเป็น https:// เท่านั้น */
+    public static function lineUrl(): ?string
+    {
+        $url = trim((string) config('ferry.line_url'));
+
+        return str_starts_with($url, 'https://') ? $url : null;
+    }
 }

@@ -124,6 +124,8 @@
             </section>
         @endif
 
+        <x-contact-line />
+
         <x-ui.button :href="route('home')" variant="outline" block>กลับหน้าแรก</x-ui.button>
         <p class="text-center text-sm text-slate-500">ลิงก์หน้านี้เป็นของคุณคนเดียว อย่าแชร์ให้ผู้อื่น</p>
     </div>

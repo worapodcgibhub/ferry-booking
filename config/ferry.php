@@ -24,6 +24,9 @@ return [
     ],
     'slip_max_kb' => 4096,
 
+    // ลิงก์ LINE ของทีมงาน (https://...) ตั้งใน .env เท่านั้น ว่าง = ซ่อนกล่อง "ติดต่อสอบถาม"
+    'line_url' => trim((string) env('FERRY_LINE_URL', '')),
+
     // เครดิตภาพปกสาธิต (ภาพจริงจาก Wikimedia Commons) แสดงท้ายหน้าเว็บเฉพาะเกาะที่ยังใช้ภาพนี้เป็นภาพปกอยู่
     // คีย์ = cover_path ในฐานข้อมูล; ไฟล์ภาพและ CREDITS.md อยู่ที่ database/seeders/demo-images/
     'cover_credits' => [
