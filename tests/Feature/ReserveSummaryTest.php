@@ -231,3 +231,57 @@ it('การจองเดิมยังรอชำระแต่เลย�
     $c->call('pay');
     expect(Booking::count())->toBe(2)->and(Booking::latest('id')->first()->id)->not->toBe($old->id);
 });
+
+// ---------- A2 หมดเวลา / ต่อเวลา ----------
+
+it('หมดเวลา: แสดงข้อความชัดเจนและปุ่มต่อเวลา ปุ่มชำระเงินกดไม่ได้', function () {
+    $c = smAtSummary();
+    $this->travel(5)->minutes();
+
+    $html = $c->call('$refresh')->assertSee('หมดเวลากดชำระเงิน')->assertSeeHtml('wire:click="extend"')
+        ->assertDontSeeHtml('data-seconds=')->html();
+    expect($html)->toMatch('/<button[^>]*wire:key="nav-pay-expired"[^>]*\sdisabled/')
+        ->not->toContain('wire:click="pay"');
+});
+
+it('ยังไม่หมดเวลา: ไม่มีปุ่มต่อเวลา', function () {
+    $c = smAtSummary();
+    $this->travel(4)->minutes();
+
+    $c->call('$refresh')->assertDontSee('หมดเวลากดชำระเงิน')->assertDontSeeHtml('wire:click="extend"')->assertSeeHtml('data-seconds="60"');
+});
+
+it('ต่อเวลา: ที่นั่งและราคายังเหมือนเดิม เริ่มนับใหม่ แล้วกดชำระเงินได้', function () {
+    $c = smAtSummary();
+    $this->travel(6)->minutes();
+
+    $c->call('extend')->assertSet('step', 5)->assertSet('summaryStartedAt', now()->getTimestamp())
+        ->assertSeeHtml('data-seconds="300"')->assertDontSee('หมดเวลากดชำระเงิน');
+    $c->call('pay');
+    expect(Booking::count())->toBe(1);
+});
+
+it('ต่อเวลา: ที่นั่งไม่พอแล้ว แจ้งภาษาไทยและพาไปเลือกรอบใหม่ ข้อมูลไม่หาย', function () {
+    $c = smAtSummary();
+    $this->travel(6)->minutes();
+    smOutTrip()->update(['seats_taken' => smOutTrip()->capacity - 1]);
+
+    $c->call('extend')->assertSet('step', 2)->assertSet('outTripId', null)->assertSee('ที่นั่งไม่พอ')
+        ->assertSet('contactName', 'สมชาย ใจดี')->assertSet('childAges', [8]);
+    expect(Booking::count())->toBe(0);
+});
+
+it('ต่อเวลา: ราคาเปลี่ยน แจ้งราคาใหม่ให้ยืนยัน เริ่มนับใหม่ แล้วจองด้วยราคาใหม่', function () {
+    $c = smAtSummary();
+    $old = $c->get('shownTotal');
+    $this->travel(6)->minutes();
+    smOutTrip()->update(['price' => smOutTrip()->price - 50]);
+
+    $c->call('extend')->assertSet('step', 5)->assertSet('shownTotal', $old - 150)
+        ->assertSee('ราคาเปลี่ยนจาก '.number_format($old).' บาท เป็น '.number_format($old - 150).' บาท')
+        ->assertSeeHtml('data-seconds="300"');
+    expect(Booking::count())->toBe(0);
+
+    $c->call('pay');
+    expect(Booking::sole()->total_amount)->toBe($old - 150);
+});

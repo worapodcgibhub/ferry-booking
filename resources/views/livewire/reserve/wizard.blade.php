@@ -116,7 +116,10 @@
                     wire:loading.attr ล้าง disabled ออกหลังโหลดเสร็จ (ทำหลัง morph บน node เดิม)
                     ปุ่มที่กดไม่ได้จึงต้องเป็นคนละ node (wire:key ต่างกัน) และไม่มี wire:loading
                 --}}
-                @if ($step === 5)
+                @if ($step === 5 && $expired)
+                    {{-- หมดเวลา: ปุ่มที่กดไม่ได้เป็นคนละ node และไม่มี wire:loading (ไม่งั้นจะลบ disabled หลัง morph) ต้องกดต่อเวลาก่อน --}}
+                    <x-ui.button type="button" class="flex-[2]" wire:key="nav-pay-expired" disabled>ชำระเงิน</x-ui.button>
+                @elseif ($step === 5)
                     {{-- กันกดซ้ำฝั่งเบราว์เซอร์ (ปิดปุ่มระหว่างส่ง) ฝั่งเซิร์ฟเวอร์กันด้วย idempotency key ของการจอง --}}
                     <x-ui.button type="button" class="flex-[2]" wire:key="nav-pay" wire:click="pay" wire:loading.attr="disabled" wire:target="pay">
                         ชำระเงิน

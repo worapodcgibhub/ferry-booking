@@ -19,7 +19,16 @@
         <x-ui.alert title="กรุณาตรวจสอบ" data-summary-notice>{{ $summaryNotice }}</x-ui.alert>
     @endif
 
-    @if ($secondsLeft > 0)
+    @if ($expired)
+        <div class="space-y-3" data-expired>
+            <x-ui.alert title="หมดเวลากดชำระเงิน">
+                ที่นั่งยังไม่ได้ถูกกันไว้ กด "ต่อเวลา" เพื่อตรวจที่นั่งและราคาล่าสุดอีกครั้ง แล้วจึงชำระเงินได้
+            </x-ui.alert>
+            <x-ui.button type="button" variant="outline" class="w-full" wire:click="extend" wire:loading.attr="disabled" wire:target="extend">
+                ต่อเวลา
+            </x-ui.button>
+        </div>
+    @else
         <x-ui.countdown :seconds="$secondsLeft" label="กดชำระเงินภายใน" wire:key="countdown-{{ $summaryStartedAt }}"
                         note="ที่นั่งจะถูกกันไว้ให้เมื่อกดชำระเงิน" />
     @endif

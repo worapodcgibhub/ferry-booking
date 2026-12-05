@@ -699,6 +699,20 @@ class Wizard extends Component
         return $this->redirectRoute('booking.show', ['token' => $booking->access_token]);
     }
 
+    /**
+     * ต่อเวลาหลังหมดเวลา: ตรวจข้อมูลและที่นั่งใหม่ (ไม่พอ → พาไปเลือกรอบใหม่)
+     * ราคาเปลี่ยน → แจ้งราคาใหม่ให้ยืนยัน แล้วเริ่มนับใหม่ทั้งสองกรณีที่ยังจองได้
+     */
+    public function extend(): void
+    {
+        $this->resetErrorBag();
+        $this->notice = $this->summaryNotice = null;
+        if ($this->step !== 5 || ! $this->revalidate() || $this->priceChanged()) {
+            return;
+        }
+        $this->enterSummary();
+    }
+
     /** ราคาที่คำนวณใหม่ไม่ตรงกับที่แสดง: แสดงราคาใหม่ เริ่มนับใหม่ และให้ผู้ใช้กดยืนยันอีกครั้ง */
     private function priceChanged(): bool
     {
@@ -853,7 +867,8 @@ class Wizard extends Component
             'maxPax' => $this->maxPax(),
             'childMaxAge' => $this->childMaxAge(),
             'quote' => $screen === 'summary' ? $this->quote($outTrip, $retTrip) : null,
-            'secondsLeft' => $screen === 'summary' ? $this->secondsLeft() : null,
+            'secondsLeft' => $secondsLeft = $screen === 'summary' ? $this->secondsLeft() : null,
+            'expired' => $secondsLeft === 0,
             'arrivalLabels' => Booking::ARRIVAL_LABELS,
         ])->layout('components.layouts.mobile', ['title' => self::TITLES[$screen].' — เรือไปเกาะ']);
     }
