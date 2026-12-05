@@ -6,6 +6,9 @@ return [
     // เวลาให้ส่งหลักฐานใหม่เมื่อทีมงานแจ้งว่ายอดไม่ตรง (นาที)
     'evidence_minutes' => (int) env('FERRY_EVIDENCE_MINUTES', 1440),
     'max_passengers' => 10,
+    // กฎอายุเด็ก (ปี): 0..child_free_max_age ฟรี (ยังใช้ที่นั่ง), ถึง child_max_age ราคาเด็ก, มากกว่านั้นราคาผู้ใหญ่
+    'child_free_max_age' => (int) env('FERRY_CHILD_FREE_MAX_AGE', 4),
+    'child_max_age' => (int) env('FERRY_CHILD_MAX_AGE', 11),
     // จองล่วงหน้าได้ไม่เกินกี่วันนับจากวันนี้ (ค่าเริ่มต้น 45 ตรงกับที่ seeder สร้างรอบเรือไว้ล่วงหน้า)
     'booking_max_advance_days' => (int) env('FERRY_BOOKING_MAX_ADVANCE_DAYS', 45),
     // ข้อมูลสมมติ ใช้ทดสอบเท่านั้น
