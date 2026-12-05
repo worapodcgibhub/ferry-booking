@@ -6,7 +6,7 @@
             @if ($error)<div class="rounded-control bg-danger-50 p-3 font-semibold text-danger" role="alert">{{ $error }}</div>@endif
             <div>
                 <label class="label" for="ref">เลขอ้างอิงการจอง</label>
-                <input id="ref" wire:model="reference" class="field uppercase" placeholder="เช่น FB261125-ABCDE" autocomplete="off">
+                <input id="ref" wire:model="reference" class="field uppercase" placeholder="เช่น BK2612050001" autocomplete="off">
                 @error('reference')<p class="err">{{ $message }}</p>@enderror
             </div>
             <div>
