@@ -411,6 +411,71 @@ it('กลับไปหน้าสรุปไม่ข้ามการต�
     expect(Booking::count())->toBe(0);
 });
 
+// ---------- 6.1 (5) ไป-กลับ: ขาไปที่แก้ใหม่ต้องไม่ขัดกับขากลับ ----------
+
+/** ไป-กลับวันเดียว: ขาไป 6 ธ.ค. 11:00 (ถึง 12:10) ขากลับ 6 ธ.ค. 13:00 */
+function smSameDayRound()
+{
+    $c = Livewire::test(Wizard::class)->call('next')
+        ->set('outDate', '2026-12-06')->call('pickOutbound', smOutTrip()->id)->call('next')
+        ->set('retDate', '2026-12-06')->call('pickReturn', smTrip('ท่าเรือเกาะกูด', 'ท่าเรือตราด', '2026-12-06 13:00:00')->id)->call('next')
+        ->set('contactName', 'สมชาย ใจดี')->set('contactPhone', '081-234-5678')->set('emergencyPhone', '089-765-4321')->call('next')
+        ->set('contactEmail', 'somchai@example.com')->set('arrivalBy', 'car')->call('next')
+        ->set('adults', 2)->set('totalPax', 3)->set('childAges', [8])->call('next')
+        ->call('next')->call('next')->call('next');
+
+    return $c->assertHasNoErrors()->assertSet('step', 5);
+}
+
+it('ไป-กลับ: แก้รอบขาไปให้ถึงเกาะหลังรอบขากลับออก แล้วกดกลับไปหน้าสรุป: ไปหน้าเลือกขากลับพร้อมข้อความไทย', function () {
+    $c = smSameDayRound()->call('edit', 'trips')
+        ->call('pickOutbound', smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-06 14:00:00')->id)
+        ->call('backToSummary');
+
+    $c->assertSet('step', 3)->assertSet('retTripId', null)->assertNotSet('step', 5)
+        ->assertSee('รอบขากลับเดิม (13:00 น.) ออกก่อนเรือขาไปรอบใหม่ถึงเกาะ กรุณาเลือกรอบขากลับใหม่');
+    expect(Booking::count())->toBe(0);
+});
+
+it('ไป-กลับ: แก้วันไปให้ช้ากว่าวันกลับ แล้วกดกลับไปหน้าสรุป: ไปหน้าเลือกขากลับพร้อมข้อความไทย', function () {
+    $c = smAtSummary('round')->call('edit', 'trips')->set('outDate', '2026-12-08')
+        ->call('pickOutbound', smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-08 11:00:00')->id)
+        ->call('backToSummary');
+
+    $c->assertSet('step', 3)->assertSet('retTripId', null)->assertSet('retDate', '2026-12-08')
+        ->assertSee('วันกลับเดิมอยู่ก่อนวันไปที่แก้ใหม่ จึงเลื่อนวันกลับเป็น 8 ธ.ค. 2569 กรุณาเลือกรอบขากลับใหม่');
+    expect(Booking::count())->toBe(0);
+});
+
+it('ไป-กลับ: ที่นั่งขากลับไม่พอแล้ว กดกลับไปหน้าสรุป: ไปหน้าเลือกขากลับ บอกว่าเป็นรอบขากลับ', function () {
+    $c = smAtSummary('round')->call('edit', 'booker');
+    smRetTrip()->update(['seats_taken' => smRetTrip()->capacity - 2]);
+
+    $c->call('backToSummary')->assertSet('step', 3)->assertSet('retTripId', null)
+        ->assertSee('ที่นั่งไม่พอ: รอบขากลับ 13:00 น. เหลือ 2 ที่ แต่มีผู้โดยสาร 3 คน กรุณาเลือกรอบอื่น');
+    expect(Booking::count())->toBe(0);
+});
+
+it('ไป-กลับ: รอบขากลับที่เลือกไว้ถูกปิดแล้ว กดกลับไปหน้าสรุป: ไปหน้าเลือกขากลับ', function () {
+    $c = smAtSummary('round')->call('edit', 'stay');
+    smRetTrip()->update(['status' => 'closed']);
+
+    $c->call('backToSummary')->assertSet('step', 3)->assertSet('retTripId', null)->assertSee('รอบนี้เต็มหรือปิดจองแล้ว');
+});
+
+it('ไป-กลับ: เลือกขากลับใหม่แล้วกลับไปหน้าสรุปได้ (ปุ่มยังอยู่ระหว่างแก้)', function () {
+    $c = smSameDayRound()->call('edit', 'trips')
+        ->call('pickOutbound', smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-06 14:00:00')->id)
+        ->call('backToSummary')->assertSet('step', 3)->assertSeeHtml('wire:click="backToSummary"')
+        ->call('pickReturn', smTrip('ท่าเรือเกาะกูด', 'ท่าเรือตราด', '2026-12-06 16:00:00')->id)
+        ->call('backToSummary')->assertSet('step', 5);
+    $c->call('pay');
+    expect(Booking::sole()->legs->pluck('trip_id')->all())->toBe([
+        smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-06 14:00:00')->id,
+        smTrip('ท่าเรือเกาะกูด', 'ท่าเรือตราด', '2026-12-06 16:00:00')->id,
+    ]);
+});
+
 // ---------- B หน้าตาหน้าสรุป ----------
 
 it('ผู้โดยสารแสดงเป็น "ผู้ใหญ่ | 2 คน" และ "เด็ก | 1 คน (อายุ 8 ปี)"', function () {

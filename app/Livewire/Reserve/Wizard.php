@@ -126,6 +126,10 @@ class Wizard extends Component
     #[Locked]
     public bool $editing = false;
 
+    /** เหตุที่รอบขากลับถูกล้างเพราะขาไปที่แก้ใหม่ (แสดงในหน้าเลือกขากลับแทน "กรุณาเลือกรอบเรือขากลับ") */
+    #[Locked]
+    public ?string $retResetReason = null;
+
     public function mount(): void
     {
         $this->outPortId = $this->opts()->originPorts()->first()?->id;
@@ -230,6 +234,11 @@ class Wizard extends Component
         $ret = $this->parseDate($this->retDate);
         // วันกลับตามวันไปจนกว่าผู้ใช้เลือกเอง และต้องไม่ก่อนวันไปเสมอ
         if ($out && (! $this->retDateTouched || ! $ret || $ret->lt($out)) && $this->retDate !== $this->outDate) {
+            if ($this->retTripId && $this->isRound()) {
+                $this->retResetReason = $ret && $ret->lt($out)
+                    ? 'วันกลับเดิมอยู่ก่อนวันไปที่แก้ใหม่ จึงเลื่อนวันกลับเป็น '.thai_date($out).' กรุณาเลือกรอบขากลับใหม่'
+                    : 'วันกลับเปลี่ยนตามวันไปที่แก้ใหม่เป็น '.thai_date($out).' กรุณาเลือกรอบขากลับใหม่';
+            }
             $this->retDate = $this->outDate;
             $this->retTripId = null;
         }
@@ -239,6 +248,7 @@ class Wizard extends Component
     {
         $this->retDateTouched = true;
         $this->retTripId = null;
+        $this->retResetReason = null;
     }
 
     public function pickOutbound(int $tripId): void
@@ -253,8 +263,10 @@ class Wizard extends Component
         $this->outTripId = $trip->id;
         $this->notice = null;
         // รอบกลับที่เลือกไว้แล้วไม่ทันรอบขาไปใหม่ ต้องเลือกใหม่
-        if ($this->retTripId && $this->returnTimingError(Trip::find($this->retTripId), $trip)) {
+        $ret = $this->retTripId ? Trip::find($this->retTripId) : null;
+        if ($ret && $this->returnTimingError($ret, $trip)) {
             $this->retTripId = null;
+            $this->retResetReason = 'รอบขากลับเดิม ('.$ret->departs_at->format('H:i').' น.) ออกก่อนเรือขาไปรอบใหม่ถึงเกาะ กรุณาเลือกรอบขากลับใหม่';
         }
     }
 
@@ -270,11 +282,12 @@ class Wizard extends Component
             return;
         }
         $this->retTripId = $trip->id;
+        $this->retResetReason = null;
         $this->notice = null;
     }
 
-    /** ตรวจรอบฝั่งเซิร์ฟเวอร์: ต้องเป็นของเส้นทางและวันที่เลือก ยังเปิดขาย ยังไม่ออก และมีที่ว่าง */
-    private function tripError(?Trip $trip, ?Route $route, ?string $date): ?string
+    /** ตรวจรอบฝั่งเซิร์ฟเวอร์: ต้องเป็นของเส้นทางและวันที่เลือก ยังเปิดขาย ยังไม่ออก และมีที่ว่าง ($leg ใช้ในข้อความที่นั่งไม่พอ) */
+    private function tripError(?Trip $trip, ?Route $route, ?string $date, string $leg = ''): ?string
     {
         if (! $trip || ! $route || $trip->route_id !== $route->id || $trip->departs_at->toDateString() !== $date) {
             return 'ไม่พบรอบนี้ในวันและเส้นทางที่เลือก กรุณาเลือกรอบใหม่';
@@ -286,7 +299,7 @@ class Wizard extends Component
             return 'รอบนี้เต็มหรือปิดจองแล้ว กรุณาเลือกรอบอื่น';
         }
         if ($trip->seats_left < $this->totalPax) {
-            return $this->seatsShortMessage($trip);
+            return $this->seatsShortMessage($trip, $leg);
         }
 
         return null;
@@ -389,6 +402,7 @@ class Wizard extends Component
         }
         $this->resetErrorBag();
         $this->notice = $this->summaryNotice = null;
+        $this->retResetReason = null;
         $this->editing = true;
         [$this->step, $this->sub] = $target;
     }
@@ -617,8 +631,8 @@ class Wizard extends Component
         $min = $this->parseDate($this->outDate) ?? today();
         if ($this->validateDate('retDate', $this->retDate, $min, 'กรุณาเลือกวันกลับ', 'วันกลับต้องไม่ก่อนวันไป')) {
             $outbound = $this->outTripId ? Trip::find($this->outTripId) : null;
-            $this->validateTrip('retTripId', $this->retTripId, 'กรุณาเลือกรอบเรือขากลับ',
-                fn (Trip $t) => $this->tripError($t, $this->returnRoute(), $this->retDate) ?? $this->returnTimingError($t, $outbound));
+            $this->validateTrip('retTripId', $this->retTripId, $this->retResetReason ?? 'กรุณาเลือกรอบเรือขากลับ',
+                fn (Trip $t) => $this->tripError($t, $this->returnRoute(), $this->retDate, 'ขากลับ') ?? $this->returnTimingError($t, $outbound));
         }
 
         return $this->getErrorBag()->isEmpty();
@@ -714,6 +728,7 @@ class Wizard extends Component
     {
         $this->step = 5;
         $this->editing = false;
+        $this->retResetReason = null;
         $this->summaryStartedAt = now()->getTimestamp();
         $this->shownTotal = $this->currentQuote()->total;
         $this->confirmedHash = $this->fingerprint();
