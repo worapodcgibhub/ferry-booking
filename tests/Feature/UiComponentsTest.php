@@ -128,6 +128,27 @@ it('renders the mobile layout with a 480px frame and room for the bottom nav', f
         ->toContain('เนื้อหา')->toContain('aria-label="เมนูหลัก"');
 });
 
+it('hides the style guide outside the local environment', function (string $env) {
+    app()->detectEnvironment(fn () => $env);
+
+    $this->get('/dev/styleguide')->assertNotFound();
+})->with(['testing', 'production', 'staging']);
+
+it('shows every component on the style guide in the local environment', function () {
+    app()->detectEnvironment(fn () => 'local');
+
+    $this->get('/dev/styleguide')->assertOk()->assertSeeInOrder([
+        'สี', 'ตัวอักษร Prompt', 'ส่วนหัวขั้นตอน', '1/6', '6/6', 'ปุ่ม', 'ปุ่มเวลา', 'ตัวนับจำนวน',
+        'ตัวเลือกแบบการ์ด', 'ช่องกรอก', 'กล่องเตือนและนับถอยหลัง', 'role="timer"', 'แถบเมนูล่าง', 'aria-label="เมนูหลัก"',
+    ], false);
+});
+
+it('keeps the existing pages rendering with the new theme', function () {
+    $this->get('/')->assertOk()->assertDontSee('fonts.googleapis.com', false);
+    $this->get('/booking-lookup')->assertOk()->assertSee('btn-primary', false);
+    $this->get('/login')->assertOk()->assertSee('btn-primary', false);
+});
+
 it('loads no font from an external CDN in any layout', function () {
     foreach (glob(resource_path('views/{layouts,components/layouts}/*.blade.php'), GLOB_BRACE) as $file) {
         expect(file_get_contents($file))->not->toContain('fonts.googleapis.com')->not->toContain('fonts.gstatic.com');
