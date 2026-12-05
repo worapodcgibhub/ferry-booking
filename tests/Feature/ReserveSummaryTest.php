@@ -8,6 +8,7 @@ use App\Models\Port;
 use App\Models\Route;
 use App\Models\Trip;
 use App\Services\BookingService;
+use App\Services\WizardOptions;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -764,4 +765,40 @@ it('service: ที่นั่งไม่พอโดยไม่มีกา�
         'contact_name' => 'สมชาย ใจดี', 'contact_phone' => '0812345678', 'contact_email' => 'somchai@example.com',
         'idempotency_key' => 'no-existing',
     ]))->toThrow(BookingException::class, 'ที่นั่งไม่เพียงพอ');
+});
+
+// ---------- 6.2 (5) เหตุที่ล้างรอบขากลับต้องหายเมื่อไม่จริงแล้ว ----------
+
+/** ไป-กลับวันเดียว แล้วแก้ขาไปเป็น 14:00 จนชนกับขากลับ 13:00 (ขากลับถูกล้างพร้อมเหตุผล) */
+function smClashed()
+{
+    return smSameDayRound()->call('edit', 'trips')
+        ->call('pickOutbound', smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-06 14:00:00')->id)
+        ->assertSet('retTripId', null)->assertNotSet('retResetReason', null);
+}
+
+it('เปลี่ยนขาไปกลับเป็นรอบที่ทันขากลับเดิม: ข้อความเหตุผลเดิมหายไป', function () {
+    $c = smClashed()->call('pickOutbound', smOutTrip()->id)->assertSet('retResetReason', null);
+
+    $c->call('next')->assertSet('step', 3)->call('next')->assertHasErrors('retTripId')
+        ->assertSee('กรุณาเลือกรอบเรือขากลับ')->assertDontSee('รอบขากลับเดิม');
+});
+
+it('ขาไปรอบใหม่ยังไม่ทันขากลับเดิม: ข้อความเหตุผลยังอยู่', function () {
+    smClashed()->call('pickOutbound', smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-06 14:00:00')->id)
+        ->call('next')->call('next')->assertSee('รอบขากลับเดิม (13:00 น.)');
+});
+
+it('เปลี่ยนเส้นทางขากลับ: ข้อความเหตุผลของรอบขากลับเดิมหายไป', function () {
+    $c = smClashed()->call('back');
+    $options = app(WizardOptions::class);
+    $other = $options->returnIslands()->first(fn ($i) => $i->id !== $c->get('retIslandId'));
+
+    $c->assertSet('step', 1)->set('retIslandId', $other->id)->assertSet('retResetReason', null);
+});
+
+it('เหตุผลเรื่องวันกลับเลื่อนตามวันไปยังคงอยู่หลังเลือกรอบขาไปของวันใหม่', function () {
+    smAtSummary('round')->call('edit', 'trips')->set('outDate', '2026-12-08')
+        ->call('pickOutbound', smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-08 11:00:00')->id)
+        ->assertNotSet('retResetReason', null);
 });

@@ -131,6 +131,10 @@ class Wizard extends Component
     #[Locked]
     public ?string $retResetReason = null;
 
+    /** รอบขากลับที่ถูกล้างเพราะชนกับขาไปใหม่ ใช้ตัดสินว่าเหตุผลข้างบนยังจริงอยู่ไหมเมื่อเปลี่ยนขาไปอีก */
+    #[Locked]
+    public ?int $retClashTripId = null;
+
     public function mount(): void
     {
         $this->outPortId = $this->opts()->originPorts()->first()?->id;
@@ -190,7 +194,14 @@ class Wizard extends Component
         }
         if ($this->returnRoute()?->id !== $ret) {
             $this->retTripId = null;
+            $this->clearRetResetReason();
         }
+    }
+
+    private function clearRetResetReason(): void
+    {
+        $this->retResetReason = null;
+        $this->retClashTripId = null;
     }
 
     public function updatedTripType(): void
@@ -236,6 +247,7 @@ class Wizard extends Component
         // วันกลับตามวันไปจนกว่าผู้ใช้เลือกเอง และต้องไม่ก่อนวันไปเสมอ
         if ($out && (! $this->retDateTouched || ! $ret || $ret->lt($out)) && $this->retDate !== $this->outDate) {
             if ($this->retTripId && $this->isRound()) {
+                $this->retClashTripId = null;
                 $this->retResetReason = $ret && $ret->lt($out)
                     ? 'วันกลับเดิมอยู่ก่อนวันไปที่แก้ใหม่ จึงเลื่อนวันกลับเป็น '.thai_date($out).' กรุณาเลือกรอบขากลับใหม่'
                     : 'วันกลับเปลี่ยนตามวันไปที่แก้ใหม่เป็น '.thai_date($out).' กรุณาเลือกรอบขากลับใหม่';
@@ -249,7 +261,7 @@ class Wizard extends Component
     {
         $this->retDateTouched = true;
         $this->retTripId = null;
-        $this->retResetReason = null;
+        $this->clearRetResetReason();
     }
 
     public function pickOutbound(int $tripId): void
@@ -267,7 +279,11 @@ class Wizard extends Component
         $ret = $this->retTripId ? Trip::find($this->retTripId) : null;
         if ($ret && $this->returnTimingError($ret, $trip)) {
             $this->retTripId = null;
+            $this->retClashTripId = $ret->id;
             $this->retResetReason = 'รอบขากลับเดิม ('.$ret->departs_at->format('H:i').' น.) ออกก่อนเรือขาไปรอบใหม่ถึงเกาะ กรุณาเลือกรอบขากลับใหม่';
+        } elseif ($this->retClashTripId && ! $this->returnTimingError(Trip::find($this->retClashTripId), $trip)) {
+            // ขาไปรอบนี้ทันรอบขากลับเดิมแล้ว เหตุผลที่ค้างไว้ไม่จริงอีกต่อไป
+            $this->clearRetResetReason();
         }
     }
 
@@ -283,7 +299,7 @@ class Wizard extends Component
             return;
         }
         $this->retTripId = $trip->id;
-        $this->retResetReason = null;
+        $this->clearRetResetReason();
         $this->notice = null;
     }
 
@@ -403,7 +419,7 @@ class Wizard extends Component
         }
         $this->resetErrorBag();
         $this->notice = $this->summaryNotice = null;
-        $this->retResetReason = null;
+        $this->clearRetResetReason();
         $this->editing = true;
         [$this->step, $this->sub] = $target;
     }
@@ -730,7 +746,7 @@ class Wizard extends Component
     {
         $this->step = 5;
         $this->editing = false;
-        $this->retResetReason = null;
+        $this->clearRetResetReason();
         $this->summaryStartedAt = now()->getTimestamp();
         $this->shownTotal = $this->currentQuote()->total;
         $this->confirmedHash = $this->fingerprint();
