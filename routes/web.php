@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\SlipController;
-use App\Http\Middleware\EnsureLocal;
 use App\Livewire\Admin;
 use App\Livewire\BookingFlow;
 use App\Livewire\BookingLookup;
@@ -18,8 +17,8 @@ Route::get('/booking-lookup', BookingLookup::class)->name('booking.lookup');
 Route::get('/booking/{token}', BookingStatus::class)->name('booking.show')->where('token', '[A-Za-z0-9]{48}');
 Route::get('/booking/{token}/slip', [SlipController::class, 'forCustomer'])->name('booking.slip')->where('token', '[A-Za-z0-9]{48}');
 
-// Wizard จองเรือแบบใหม่ (ขั้น 1–3) ยังไม่ครบทั้ง flow: เปิดเฉพาะ local จนกว่าจะเชื่อมครบ
-Route::get('/reserve', Reserve\Wizard::class)->name('reserve')->middleware(EnsureLocal::class);
+// Wizard จองเรือแบบใหม่ (mobile-first)
+Route::get('/reserve', Reserve\Wizard::class)->name('reserve');
 
 // Style guide of the shared UI components: local environment only (404 everywhere else, checked per request)
 Route::get('/dev/styleguide', fn () => app()->isLocal() ? view('dev.styleguide') : abort(404))->name('dev.styleguide');

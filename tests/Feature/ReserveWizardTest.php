@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 /*
- * Wizard จองเรือ ขั้น 1–3 (/reserve เปิดเฉพาะ local) ข้อมูลจาก DatabaseSeeder บน SQLite :memory:
+ * Wizard จองเรือ ขั้น 1–3 (/reserve) ข้อมูลจาก DatabaseSeeder บน SQLite :memory:
  * เวลาตั้งตายตัวเป็นเวลาไทยเสมอ: 5 ธ.ค. 2026 09:00 น. (รอบ 08:00 ของวันนี้ออกไปแล้ว)
  */
 beforeEach(function () {
@@ -38,13 +38,10 @@ function iid(string $slug): int
 
 // ---------- เส้นทาง ----------
 
-it('เปิด /reserve ได้เฉพาะ local และไม่ชนกับหน้าจองเดิม', function () {
-    app()->detectEnvironment(fn () => 'local');
-    $this->get('/reserve')->assertOk()->assertSee('เลือกข้อมูลเรือ');
-
-    foreach (['testing', 'production', 'staging'] as $env) {
+it('เปิด /reserve ได้ทุกสภาพแวดล้อม และไม่ชนกับหน้าจองเดิม', function () {
+    foreach (['local', 'testing', 'production', 'staging'] as $env) {
         app()->detectEnvironment(fn () => $env);
-        $this->get('/reserve')->assertNotFound();
+        $this->get('/reserve')->assertOk()->assertSee('เลือกข้อมูลเรือ');
     }
     expect(route('reserve', absolute: false))->toBe('/reserve');
 });
