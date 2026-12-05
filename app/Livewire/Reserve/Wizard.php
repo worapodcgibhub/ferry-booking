@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Reserve;
 
+use App\Exceptions\BookingException;
 use App\Models\Booking;
 use App\Models\Route;
 use App\Models\Trip;
@@ -719,9 +720,33 @@ class Wizard extends Component
             return null;
         }
 
-        $booking = app(BookingService::class)->create($this->bookingData());
+        try {
+            // ที่นั่งตัดสินจริงในธุรกรรมของ BookingService (ล็อกแถวรอบเรือ) การตรวจข้างบนเป็นแค่ด่านแรก
+            $booking = app(BookingService::class)->create($this->bookingData());
+        } catch (BookingException $e) {
+            $this->bookingRejected($e);
+
+            return null;
+        }
 
         return $this->redirectRoute('booking.show', ['token' => $booking->access_token]);
+    }
+
+    /**
+     * BookingService ปฏิเสธ: ปัญหาของขาใด (ที่นั่งไม่พอ/รอบปิด/เส้นทางปิด) ล้างรอบของขานั้นแล้วพาไปเลือกใหม่
+     * ปัญหาอื่นอยู่หน้าสรุปพร้อมข้อความ ข้อมูลที่กรอกไว้ไม่หายทั้งสองกรณี
+     */
+    private function bookingRejected(BookingException $e): void
+    {
+        if ($e->direction === 'outbound' || ($e->direction === 'return' && $this->isRound())) {
+            $out = $e->direction === 'outbound';
+            $this->{$out ? 'outTripId' : 'retTripId'} = null;
+            $this->step = $out ? 2 : 3;
+            $this->notice = $e->getMessage();
+
+            return;
+        }
+        $this->summaryNotice = 'จองไม่สำเร็จ: '.$e->getMessage();
     }
 
     /**

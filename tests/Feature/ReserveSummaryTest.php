@@ -1,10 +1,12 @@
 <?php
 
+use App\Exceptions\BookingException;
 use App\Livewire\Reserve\Wizard;
 use App\Models\Booking;
 use App\Models\Port;
 use App\Models\Route;
 use App\Models\Trip;
+use App\Services\BookingService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -333,6 +335,28 @@ it('แก้ไขจำนวนผู้โดยสารแล้วกด�
 it('หมวดที่ไม่มีอยู่จริงหรือเรียกนอกหน้าสรุป: ไม่เปลี่ยนหน้า', function () {
     smAtSummary()->call('edit', 'xyz')->assertSet('step', 5);
     Livewire::test(Wizard::class)->call('edit', 'booker')->assertSet('step', 1);
+});
+
+// ---------- A7 BookingService ปฏิเสธการจอง: ข้อความไทยในหน้า ไม่ใช่ 500 ----------
+
+it('BookingService ปฏิเสธเรื่องที่นั่งของขาใด: แจ้งข้อความไทยแล้วพาไปเลือกรอบของขานั้นใหม่ ข้อมูลไม่หาย', function (string $direction, int $step, string $cleared) {
+    $c = smAtSummary('round');
+    $this->mock(BookingService::class)->shouldReceive('create')
+        ->andThrow(new BookingException('รอบเรือที่นั่งไม่เพียงพอหรือปิดจองแล้ว กรุณาเลือกรอบใหม่', $direction));
+
+    $c->call('pay')->assertNoRedirect()->assertSet('step', $step)->assertSet($cleared, null)
+        ->assertSee('รอบเรือที่นั่งไม่เพียงพอหรือปิดจองแล้ว')->assertSeeHtml('role="alert"')
+        ->assertSet('contactName', 'สมชาย ใจดี')->assertSet('childAges', [8]);
+    expect(Booking::count())->toBe(0);
+})->with([['outbound', 2, 'outTripId'], ['return', 3, 'retTripId']]);
+
+it('BookingService ปฏิเสธเรื่องอื่น: อยู่หน้าสรุป แสดงข้อความไทยในกล่องแจ้งเตือน', function () {
+    $c = smAtSummary();
+    $this->mock(BookingService::class)->shouldReceive('create')->andThrow(new BookingException('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร'));
+
+    $c->call('pay')->assertNoRedirect()->assertSet('step', 5)
+        ->assertSee('จองไม่สำเร็จ')->assertSee('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร')->assertSeeHtml('role="alert"');
+    expect(Booking::count())->toBe(0);
 });
 
 it('เข้าหน้าสรุปจากหน้าย่อย 6/6 ตรวจข้อมูลทุกหน้าซ้ำ ข้อมูลที่ถูกแก้ให้ผิดจะถูกพากลับไปแก้', function () {
