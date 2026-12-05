@@ -746,6 +746,12 @@ class Wizard extends Component
         if ($this->step !== 5) {
             return null;
         }
+        // หาการจองเดิมของข้อมูลที่ยืนยันไว้ก่อนตรวจเวลาและที่นั่ง: การจองของลูกค้าเอง (แท็บอื่น กดซ้ำ คำตอบแรกหาย)
+        // อาจกินที่นั่งจนดูเหมือนเต็ม ข้อมูลที่ถูกแก้หลังยืนยันไม่เข้าทางนี้ (จำ hash ไว้ก่อน revalidate ล้างรอบ)
+        $confirmed = hash_equals((string) $this->confirmedHash, $this->fingerprint()) ? $this->confirmedHash : null;
+        if ($existing = $this->activeBooking($confirmed)) {
+            return $this->showBooking($existing);
+        }
         if ($this->secondsLeft() <= 0) {
             $this->summaryNoticeVariant = 'warning';
             $this->summaryNotice = 'หมดเวลากดชำระเงินแล้ว กรุณากด "ต่อเวลา" เพื่อตรวจที่นั่งและราคาอีกครั้ง';
@@ -753,7 +759,8 @@ class Wizard extends Component
             return null;
         }
         if (! $this->revalidate()) {
-            return null;
+            // คำขอคู่ขนานอาจสร้างการจองเสร็จระหว่างที่คำขอนี้กำลังตรวจที่นั่ง
+            return ($existing = $this->activeBooking($confirmed)) ? $this->showBooking($existing) : null;
         }
         if (! hash_equals((string) $this->confirmedHash, $this->fingerprint())) {
             $this->enterSummary();
@@ -775,6 +782,11 @@ class Wizard extends Component
             return null;
         }
 
+        return $this->showBooking($booking);
+    }
+
+    private function showBooking(Booking $booking)
+    {
         return $this->redirectRoute('booking.show', ['token' => $booking->access_token]);
     }
 
@@ -894,12 +906,24 @@ class Wizard extends Component
      */
     private function idempotencyKey(): string
     {
-        $key = hash('sha256', session()->getId().'|'.$this->fingerprint());
+        return $this->resolveKey($this->fingerprint())[0];
+    }
+
+    /** การจองที่ยังใช้ได้ของข้อมูลชุดนี้ (hash ของข้อมูลที่ยืนยันไว้) ใน session นี้ ไม่มีคืน null */
+    private function activeBooking(?string $fingerprint): ?Booking
+    {
+        return $fingerprint === null ? null : $this->resolveKey($fingerprint)[1];
+    }
+
+    /** @return array{string, ?Booking} key ที่ต้องใช้ และการจองที่ยังใช้ได้ของ key นั้น (ถ้ามี) */
+    private function resolveKey(string $fingerprint): array
+    {
+        $key = hash('sha256', session()->getId().'|'.$fingerprint);
         while (($existing = Booking::where('idempotency_key', $key)->first()) && ! $this->stillActive($existing)) {
             $key = hash('sha256', $key.'|'.$existing->id);
         }
 
-        return $key;
+        return [$key, $existing];
     }
 
     private function stillActive(Booking $booking): bool

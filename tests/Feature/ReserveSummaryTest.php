@@ -9,6 +9,7 @@ use App\Models\Trip;
 use App\Services\BookingService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -598,4 +599,67 @@ it('BookingService ปฏิเสธเรื่องอื่น: อยู�
 it('เข้าหน้าสรุปจากหน้าย่อย 6/6 ตรวจข้อมูลทุกหน้าซ้ำ ข้อมูลที่ถูกแก้ให้ผิดจะถูกพากลับไปแก้', function () {
     smAtSummary()->call('back')->set('contactEmail', 'not-an-email')->call('next')
         ->assertSet('step', 4)->assertSet('sub', 2)->assertHasErrors('contactEmail');
+});
+
+// ---------- 6.2 (1) กดซ้ำ / สองแท็บ ตอนที่นั่งเหลือน้อย: การจองของตัวเองต้องไม่ทำให้ขึ้นว่าเต็ม ----------
+
+/** ให้รอบขาไปเหลือที่นั่งตามจำนวนที่กำหนด (การจองในเทสต์คือ 3 คน) */
+function smSeatsLeft(int $left): Trip
+{
+    $trip = smOutTrip();
+    $trip->update(['seats_taken' => $trip->capacity - $left]);
+
+    return $trip->fresh();
+}
+
+it('สองแท็บที่ที่นั่งเหลือน้อย: แท็บที่สองพาไปการจองเดิม ไม่ใช่ขึ้นว่าเต็มหรือที่นั่งไม่พอ', function (int $left) {
+    $trip = smSeatsLeft($left);
+    $tab1 = smAtSummary();
+    $tab2 = smAtSummary();
+    $tab1->call('pay');
+
+    $tab2->call('pay')->assertRedirect(route('booking.show', Booking::sole()->access_token))
+        ->assertSet('outTripId', $trip->id)->assertSet('notice', null)->assertHasNoErrors();
+    expect(Booking::count())->toBe(1)->and($trip->fresh()->seats_taken)->toBe($trip->seats_taken + 3);
+})->with(['เต็มพอดีหลังจอง' => 3, 'เหลือไม่พอสำหรับอีกชุด' => 5]);
+
+it('คำตอบแรกหายแล้วกดซ้ำหลังหมดเวลากดชำระเงิน: ยังพาไปการจองเดิม', function () {
+    smSeatsLeft(3);
+    $tab1 = smAtSummary();
+    $tab2 = smAtSummary();
+    $tab1->call('pay');
+    $this->travel(config('ferry.payment_window_minutes') + 1)->minutes();
+
+    $tab2->call('pay')->assertRedirect(route('booking.show', Booking::sole()->access_token));
+    expect(Booking::count())->toBe(1);
+});
+
+it('อีกคำขอสร้างการจองเสร็จระหว่างที่คำขอนี้กำลังตรวจที่นั่ง: พาไปการจองนั้น ไม่ส่งไปเลือกรอบใหม่', function () {
+    $trip = smSeatsLeft(3);
+    $c = smAtSummary();
+    // จำลองคำขอคู่ขนาน: ทันทีที่คำขอนี้เริ่มอ่านรอบเรือ (หลังหาการจองเดิมแล้วไม่พบ) อีกคำขอของ key เดียวกันจองสำเร็จ
+    $done = false;
+    DB::listen(function ($query) use (&$done, $c, $trip) {
+        if ($done || ! str_contains($query->sql, 'from "trips"')) {
+            return;
+        }
+        $done = true;
+        app(BookingService::class)->create([
+            'outbound_trip_id' => $trip->id, 'return_trip_id' => null, 'passengers' => 3,
+            'contact_name' => 'สมชาย ใจดี', 'contact_phone' => '0812345678', 'contact_email' => 'somchai@example.com',
+            'idempotency_key' => hash('sha256', session()->getId().'|'.$c->get('confirmedHash')),
+        ]);
+    });
+
+    $c->call('pay')->assertRedirect(route('booking.show', Booking::sole()->access_token));
+    expect($done)->toBeTrue()->and(Booking::count())->toBe(1);
+});
+
+it('ข้อมูลถูกเปลี่ยนหลังตรวจสอบ: ไม่พาไปการจองเดิม แม้เคยจองด้วยข้อมูลก่อนเปลี่ยน', function () {
+    $tab1 = smAtSummary();
+    $tab2 = smAtSummary();
+    $tab1->call('pay');
+
+    $tab2->set('contactName', 'คนอื่น')->call('pay')->assertNoRedirect()->assertSee('ข้อมูลการจองมีการเปลี่ยนแปลง');
+    expect(Booking::count())->toBe(1);
 });
