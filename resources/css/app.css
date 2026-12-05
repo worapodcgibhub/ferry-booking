@@ -19,6 +19,7 @@
     --color-primary: #0558c8;
     --color-primary-hover: #0447a3;
     --color-primary-50: #eaf2fd;
+    --color-primary-soft: var(--color-primary-50); /* พื้นฟ้าอ่อนของกล่องข้อมูล (x-ui.alert variant="info") */
     --color-slot: #0474cc;
     --color-orange: #f4720c;
     --color-orange-hover: #d9620a;

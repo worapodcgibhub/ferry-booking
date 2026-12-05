@@ -149,6 +149,49 @@ it('renders the red alert and the orange countdown box', function () {
         ->toContain('role="timer"')->toContain('14:59')->toContain('bg-orange-50')->toContain('ชำระเงินภายใน')->toContain('ระบบจะคืนที่นั่ง');
 });
 
+it('keeps the default alert red and identical to variant danger', function () {
+    $default = ui('<x-ui.alert title="t">ข้อความ</x-ui.alert>');
+    expect($default)->toContain('data-variant="danger"')
+        ->toContain('border-danger/25')->toContain('bg-danger-50')->toContain('text-danger')->toContain('role="alert"')
+        ->and(ui('<x-ui.alert variant="danger" title="t">ข้อความ</x-ui.alert>'))->toBe($default)
+        ->and(ui('<x-ui.alert variant="unknown" title="t">ข้อความ</x-ui.alert>'))->toBe($default);
+});
+
+it('renders the info alert in soft primary blue and the warning alert in orange', function () {
+    $info = ui('<x-ui.alert variant="info">ที่นั่งจะถูกกันไว้</x-ui.alert>');
+    expect($info)->toContain('data-variant="info"')->toContain('bg-primary-soft')->toContain('border-primary/30')
+        ->toContain('text-primary')->toContain('role="status"')->not->toContain('bg-danger-50')->not->toContain('text-danger');
+
+    $warning = ui('<x-ui.alert variant="warning">ตรวจอีกครั้ง</x-ui.alert>');
+    expect($warning)->toContain('data-variant="warning"')->toContain('bg-orange-50')->toContain('border-orange/30')
+        ->toContain('text-navy')->toContain('role="alert"')->not->toContain('bg-danger-50');
+});
+
+it('defines primary-soft as a theme colour token', function () {
+    expect(file_get_contents(resource_path('css/app.css')))->toMatch('/--color-primary-soft:\s*[^;]+;/');
+});
+
+it('uses non-default alert variants only where the summary needs them (hold info, expiry warning, notice by type)', function () {
+    $tagged = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(resource_path('views'))) as $file) {
+        if (! str_ends_with($file, '.blade.php') || str_contains($file, 'styleguide')) {
+            continue;
+        }
+        preg_match_all('/<x-ui\.alert\b[^>]*>/', file_get_contents($file), $m);
+        foreach ($m[0] as $tag) {
+            if (str_contains($tag, 'variant=')) {
+                $tagged[] = $tag;
+            }
+        }
+    }
+    sort($tagged);
+    expect($tagged)->toBe([
+        '<x-ui.alert :variant="$summaryNoticeVariant" title="กรุณาตรวจสอบ" data-summary-notice>',
+        '<x-ui.alert variant="info" data-hold-notice>',
+        '<x-ui.alert variant="warning" title="หมดเวลากดชำระเงิน">',
+    ]);
+});
+
 it('renders the bottom nav with search and bookings only', function () {
     $html = ui('<x-ui.bottom-nav active="bookings" />');
 
@@ -179,7 +222,7 @@ it('shows every component on the style guide in the local environment', function
 
     $this->get('/dev/styleguide')->assertOk()->assertSeeInOrder([
         'สี', 'ตัวอักษร Prompt', 'ส่วนหัวขั้นตอน', '1/6', '6/6', 'ปุ่ม', 'ปุ่มเวลา', 'ตัวนับจำนวน',
-        'ตัวเลือกแบบการ์ด', 'ช่องกรอก', 'ช่องเลือกและวันที่', '<select', 'type="date"', 'กล่องเตือนและนับถอยหลัง', 'role="timer"', 'แถบเมนูล่าง', 'aria-label="เมนูหลัก"',
+        'ตัวเลือกแบบการ์ด', 'ช่องกรอก', 'ช่องเลือกและวันที่', '<select', 'type="date"', 'กล่องเตือนและนับถอยหลัง', 'data-variant="danger"', 'data-variant="warning"', 'data-variant="info"', 'role="timer"', 'แถบเมนูล่าง', 'aria-label="เมนูหลัก"',
     ], false);
 });
 

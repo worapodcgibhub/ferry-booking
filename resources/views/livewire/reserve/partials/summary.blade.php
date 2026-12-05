@@ -16,12 +16,12 @@
 
 <div class="space-y-5">
     @if ($summaryNotice)
-        <x-ui.alert title="กรุณาตรวจสอบ" data-summary-notice>{{ $summaryNotice }}</x-ui.alert>
+        <x-ui.alert :variant="$summaryNoticeVariant" title="กรุณาตรวจสอบ" data-summary-notice>{{ $summaryNotice }}</x-ui.alert>
     @endif
 
     @if ($expired)
         <div class="space-y-3" data-expired>
-            <x-ui.alert title="หมดเวลากดชำระเงิน">
+            <x-ui.alert variant="warning" title="หมดเวลากดชำระเงิน">
                 ที่นั่งยังไม่ได้ถูกกันไว้ กด "ต่อเวลา" เพื่อตรวจที่นั่งและราคาล่าสุดอีกครั้ง แล้วจึงชำระเงินได้
             </x-ui.alert>
             <x-ui.button type="button" variant="outline" class="w-full" wire:click="extend" wire:loading.attr="disabled" wire:target="extend">
@@ -136,7 +136,7 @@
         </dl>
     </section>
 
-    <x-ui.alert data-hold-notice>
+    <x-ui.alert variant="info" data-hold-notice>
         ที่นั่งจะถูกกันไว้เมื่อกดชำระเงิน และต้องชำระภายใน {{ (int) config('ferry.hold_minutes') }} นาที
     </x-ui.alert>
 </div>

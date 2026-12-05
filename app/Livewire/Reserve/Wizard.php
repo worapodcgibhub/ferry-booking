@@ -118,6 +118,10 @@ class Wizard extends Component
     #[Locked]
     public ?string $summaryNotice = null;
 
+    /** สีของกล่องข้อความแจ้งบนหน้าสรุป: warning (หมดเวลา ราคาหรือข้อมูลเปลี่ยน) | danger (จองไม่สำเร็จ) */
+    #[Locked]
+    public string $summaryNoticeVariant = 'danger';
+
     public function mount(): void
     {
         $this->outPortId = $this->opts()->originPorts()->first()?->id;
@@ -704,6 +708,7 @@ class Wizard extends Component
             return null;
         }
         if ($this->secondsLeft() <= 0) {
+            $this->summaryNoticeVariant = 'warning';
             $this->summaryNotice = 'หมดเวลากดชำระเงินแล้ว กรุณากด "ต่อเวลา" เพื่อตรวจที่นั่งและราคาอีกครั้ง';
 
             return null;
@@ -713,6 +718,7 @@ class Wizard extends Component
         }
         if (! hash_equals((string) $this->confirmedHash, $this->fingerprint())) {
             $this->enterSummary();
+            $this->summaryNoticeVariant = 'warning';
             $this->summaryNotice = 'ข้อมูลการจองมีการเปลี่ยนแปลงหลังตรวจสอบ กรุณาตรวจสอบข้อมูลด้านล่างอีกครั้ง แล้วกดชำระเงิน';
 
             return null;
@@ -747,6 +753,7 @@ class Wizard extends Component
 
             return;
         }
+        $this->summaryNoticeVariant = 'danger';
         $this->summaryNotice = 'จองไม่สำเร็จ: '.$e->getMessage();
     }
 
@@ -773,6 +780,7 @@ class Wizard extends Component
             return false;
         }
         $this->enterSummary();
+        $this->summaryNoticeVariant = 'warning';
         $this->summaryNotice = 'ราคาเปลี่ยนจาก '.number_format((int) $old).' บาท เป็น '.number_format($new).' บาท กรุณาตรวจสอบยอดใหม่ก่อนกดชำระเงิน';
 
         return true;

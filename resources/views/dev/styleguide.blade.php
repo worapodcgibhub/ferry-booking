@@ -109,6 +109,9 @@
         <section aria-labelledby="sg-alert" class="space-y-3">
             <h2 id="sg-alert" class="text-title">กล่องเตือนและนับถอยหลัง</h2>
             <x-ui.alert title="ตรวจชื่อก่อนชำระเงิน">ชื่อผู้โดยสารต้องตรงกับบัตรที่ใช้แสดงตอนขึ้นเรือ</x-ui.alert>
+            <p class="text-sm text-slate-500">variant: danger (ค่าเริ่มต้น) · warning · info</p>
+            <x-ui.alert variant="warning" title="ราคาเปลี่ยน">กรุณาตรวจสอบยอดใหม่ก่อนกดชำระเงิน</x-ui.alert>
+            <x-ui.alert variant="info">ที่นั่งจะถูกกันไว้เมื่อกดชำระเงิน และต้องชำระภายใน 60 นาที</x-ui.alert>
             <x-ui.countdown time="14:59" note="หากเกินเวลา ระบบจะคืนที่นั่งให้ผู้อื่น" />
         </section>
 

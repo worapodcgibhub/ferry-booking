@@ -367,6 +367,58 @@ it('เอากล่องส้มชั่วคราวออก แจ้
     smAtSummary()->assertDontSee('ขั้นถัดไปของการพัฒนา')
         ->assertSee('ที่นั่งจะถูกกันไว้เมื่อกดชำระเงิน และต้องชำระภายใน 45 นาที')
         ->assertSeeHtml('data-hold-notice');
+    expect(smAlertVariant(smAtSummary()->html(), 'ที่นั่งจะถูกกันไว้เมื่อกดชำระเงิน'))->toBe('info');
+});
+
+/** variant ของกล่อง x-ui.alert ที่มีข้อความนี้ (กล่องที่เปิดก่อนข้อความใกล้ที่สุด) */
+function smAlertVariant(string $html, string $text): ?string
+{
+    $at = mb_strpos($html, $text);
+    if ($at === false) {
+        return null;
+    }
+    preg_match_all('/<div role="(?:alert|status)" data-variant="(\w+)"/', mb_substr($html, 0, $at), $m);
+
+    return $m[1] ? end($m[1]) : null;
+}
+
+// ---------- 6.1 สีของกล่องแจ้งเตือนตามความหมาย: info / warning (ส้ม) / danger (แดง) ----------
+
+it('หมดเวลา: กล่องหมดเวลาและข้อความแจ้งตอนกดชำระเงินเป็น warning', function () {
+    $c = smAtSummary();
+    $this->travel(6)->minutes();
+    $html = $c->call('pay')->html();
+    expect(smAlertVariant($html, 'หมดเวลากดชำระเงินแล้ว'))->toBe('warning')
+        ->and(smAlertVariant($html, 'ที่นั่งยังไม่ได้ถูกกันไว้'))->toBe('warning')
+        ->and($html)->toContain('bg-orange-50');
+});
+
+it('ราคาเปลี่ยน (ทั้งตอนชำระเงินและตอนต่อเวลา) เป็น warning', function () {
+    $c = smAtSummary();
+    smOutTrip()->update(['price' => smOutTrip()->price + 100]);
+    expect(smAlertVariant($c->call('pay')->html(), 'ราคาเปลี่ยนจาก'))->toBe('warning');
+
+    $c = smAtSummary();
+    $this->travel(6)->minutes();
+    smOutTrip()->update(['price' => smOutTrip()->price + 100]);
+    expect(smAlertVariant($c->call('extend')->html(), 'ราคาเปลี่ยนจาก'))->toBe('warning');
+});
+
+it('ข้อมูลเปลี่ยนหลังตรวจสอบเป็น warning ส่วนจองไม่สำเร็จเป็น danger', function () {
+    expect(smAlertVariant(smAtSummary()->set('contactName', 'คนอื่น')->call('pay')->html(), 'ข้อมูลการจองมีการเปลี่ยนแปลง'))->toBe('warning');
+
+    $c = smAtSummary();
+    $this->mock(BookingService::class)->shouldReceive('create')->andThrow(new BookingException('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร'));
+    expect(smAlertVariant($c->call('pay')->html(), 'จองไม่สำเร็จ'))->toBe('danger');
+});
+
+it('ที่นั่งไม่พอและ error ของฟอร์มยังเป็น danger (แดงเดิม)', function () {
+    $html = smAtSummary()->call('edit', 'booker')->call('next')->set('arrivalBy', null)->call('next')->html();
+    expect(smAlertVariant($html, 'กรุณาเลือกว่าเดินทางมาท่าเรือโดยอะไร'))->toBe('danger');
+
+    $c = smAtSummary();
+    smOutTrip()->update(['seats_taken' => smOutTrip()->capacity - 1]);
+    expect(smAlertVariant($c->call('pay')->html(), 'ที่นั่งไม่พอ: รอบ'))->toBe('danger');
 });
 
 // ---------- A7 BookingService ปฏิเสธการจอง: ข้อความไทยในหน้า ไม่ใช่ 500 ----------
