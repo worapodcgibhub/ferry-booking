@@ -763,11 +763,10 @@ class Wizard extends Component
         if ($this->step !== 5) {
             return null;
         }
-        // หาการจองเดิมของข้อมูลที่ยืนยันไว้ก่อนตรวจเวลาและที่นั่ง: การจองของลูกค้าเอง (แท็บอื่น กดซ้ำ คำตอบแรกหาย)
-        // อาจกินที่นั่งจนดูเหมือนเต็ม ข้อมูลที่ถูกแก้หลังยืนยันไม่เข้าทางนี้ (จำ hash ไว้ก่อน revalidate ล้างรอบ)
-        $confirmed = hash_equals((string) $this->confirmedHash, $this->fingerprint()) ? $this->confirmedHash : null;
-        if ($existing = $this->activeBooking($confirmed)) {
-            return $this->showBooking($existing);
+        // หาการจองเดิมก่อนตรวจเวลาและที่นั่ง
+        $confirmed = $this->unchangedConfirmation();
+        if ($this->goToOwnBooking($confirmed)) {
+            return null;
         }
         if ($this->secondsLeft() <= 0) {
             $this->summaryNoticeVariant = 'warning';
@@ -777,10 +776,9 @@ class Wizard extends Component
         }
         if (! $this->revalidate()) {
             // คำขอคู่ขนานอาจสร้างการจองเสร็จระหว่างที่คำขอนี้กำลังตรวจที่นั่ง
-            if ($existing = $this->activeBooking($confirmed)) {
-                return $this->showBooking($existing);
+            if (! $this->goToOwnBooking($confirmed)) {
+                $this->offerWayBackToSummary();
             }
-            $this->offerWayBackToSummary();
 
             return null;
         }
@@ -818,6 +816,31 @@ class Wizard extends Component
     }
 
     /**
+     * hash ที่ยืนยันไว้บนหน้าสรุป ถ้าข้อมูลตอนนี้ยังตรงกัน ข้อมูลที่ถูกแก้หลังยืนยันคืน null
+     * ต้องจำไว้ก่อนตรวจข้อมูล เพราะการตรวจที่ไม่ผ่านจะล้างรอบเรือ
+     */
+    private function unchangedConfirmation(): ?string
+    {
+        return hash_equals((string) $this->confirmedHash, $this->fingerprint()) ? $this->confirmedHash : null;
+    }
+
+    /**
+     * การจองของลูกค้าเอง (แท็บอื่น กดซ้ำ คำตอบแรกหาย) อาจกินที่นั่งจนดูเหมือนเต็ม
+     * ถ้ามีการจองที่ยังใช้ได้ของข้อมูลที่ยืนยันไว้ พาไปการจองนั้นโดยไม่แสดง error แล้วคืน true
+     */
+    private function goToOwnBooking(?string $confirmed): bool
+    {
+        if (! $existing = $this->activeBooking($confirmed)) {
+            return false;
+        }
+        $this->resetErrorBag();
+        $this->notice = null;
+        $this->showBooking($existing);
+
+        return true;
+    }
+
+    /**
      * BookingService ปฏิเสธ: ปัญหาของขาใด (ที่นั่งไม่พอ/รอบปิด/เส้นทางปิด) ล้างรอบของขานั้นแล้วพาไปเลือกใหม่
      * ปัญหาอื่นอยู่หน้าสรุปพร้อมข้อความ ข้อมูลที่กรอกไว้ไม่หายทั้งสองกรณี
      */
@@ -847,8 +870,15 @@ class Wizard extends Component
         if ($this->step !== 5) {
             return;
         }
+        // หาการจองเดิมก่อนตรวจที่นั่ง (วิธีเดียวกับ pay)
+        $confirmed = $this->unchangedConfirmation();
+        if ($this->goToOwnBooking($confirmed)) {
+            return;
+        }
         if (! $this->revalidate()) {
-            $this->offerWayBackToSummary();
+            if (! $this->goToOwnBooking($confirmed)) {
+                $this->offerWayBackToSummary();
+            }
 
             return;
         }

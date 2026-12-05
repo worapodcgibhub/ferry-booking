@@ -858,3 +858,62 @@ it('ถูกส่งกลับแล้วกดกลับไปหน้�
     $c->call('pay')->call('backToSummary')->assertSet('step', 2)->assertHasErrors('outTripId')->assertSet('editing', true);
     expect(Booking::count())->toBe(0);
 });
+
+// ---------- 6.3 ต่อเวลา และทางอื่นที่ตรวจที่นั่ง: การจองของลูกค้าเองต้องไม่ทำให้ขึ้นว่าที่นั่งไม่พอ ----------
+
+it('ต่อเวลาหลังจองสำเร็จจากอีกแท็บ: พาไปการจองเดิม ไม่ขึ้นว่าที่นั่งไม่พอ ไม่สร้างใบที่สอง', function (int $left) {
+    $trip = smSeatsLeft($left);
+    $tab1 = smAtSummary();
+    $tab2 = smAtSummary();
+    $tab1->call('pay');
+    $this->travel(config('ferry.payment_window_minutes') + 1)->minutes();
+
+    $tab2->call('extend')->assertRedirect(route('booking.show', Booking::sole()->access_token))
+        ->assertSet('outTripId', $trip->id)->assertSet('notice', null)->assertHasNoErrors();
+    expect(Booking::count())->toBe(1)->and($trip->fresh()->seats_taken)->toBe($trip->seats_taken + 3);
+})->with(['เต็มพอดีหลังจอง' => 3, 'เหลือไม่พอสำหรับอีกชุด' => 5]);
+
+it('ต่อเวลาหลังแนบสลิปแล้วและเลยเวลากันที่นั่ง: พาไปการจองเดิม', function () {
+    Storage::fake('local');
+    smSeatsLeft(3);
+    $tab1 = smAtSummary();
+    $tab2 = smAtSummary();
+    $tab1->call('pay');
+    $old = Booking::sole();
+    app(BookingService::class)->submitPayment($old, $old->total_amount, now(), UploadedFile::fake()->image('slip.jpg'));
+    $this->travel(config('ferry.hold_minutes') + 1)->minutes();
+
+    $tab2->call('extend')->assertRedirect(route('booking.show', $old->access_token));
+    expect(Booking::count())->toBe(1);
+});
+
+it('ต่อเวลาขณะที่อีกคำขอจองเสร็จระหว่างตรวจที่นั่ง: พาไปการจองนั้น', function () {
+    $trip = smSeatsLeft(3);
+    $c = smAtSummary();
+    $this->travel(6)->minutes();
+    $done = false;
+    DB::listen(function ($query) use (&$done, $c, $trip) {
+        if ($done || ! str_contains($query->sql, 'from "trips"')) {
+            return;
+        }
+        $done = true;
+        app(BookingService::class)->create([
+            'outbound_trip_id' => $trip->id, 'return_trip_id' => null, 'passengers' => 3,
+            'contact_name' => 'สมชาย ใจดี', 'contact_phone' => '0812345678', 'contact_email' => 'somchai@example.com',
+            'idempotency_key' => hash('sha256', session()->getId().'|'.$c->get('confirmedHash')),
+        ]);
+    });
+
+    $c->call('extend')->assertRedirect(route('booking.show', Booking::sole()->access_token))->assertSet('notice', null);
+    expect($done)->toBeTrue()->and(Booking::count())->toBe(1);
+});
+
+it('ต่อเวลาหลังแก้ข้อมูล: ไม่พาไปการจองเดิม ตรวจที่นั่งตามปกติ', function () {
+    smSeatsLeft(3);
+    $tab1 = smAtSummary();
+    $tab2 = smAtSummary();
+    $tab1->call('pay');
+
+    $tab2->set('contactName', 'คนอื่น')->call('extend')->assertNoRedirect()->assertSet('step', 2);
+    expect(Booking::count())->toBe(1);
+});
