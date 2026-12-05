@@ -146,3 +146,30 @@ it('ขาที่แช่แข็งราคาแล้ว แสดงร
         ['label' => 'เด็กเล็ก (ฟรี)', 'count' => 1, 'unit' => 0, 'amount' => 0],
     ]);
 });
+
+// ---------- แสดงรายละเอียดราคาที่แช่แข็งไว้ ----------
+
+it('หน้ารายละเอียดของแอดมินและหน้าสถานะลูกค้าแสดงรายการผู้ใหญ่/เด็ก/เด็กเล็กฟรีของแต่ละขา', function () {
+    $this->withoutVite();
+    [$out] = freezeTrips();
+    $b = app(BookingService::class)->create(freezeData(['outbound_trip_id' => $out->id, 'passengers' => 4, 'child_ages' => [3, 9]]));
+
+    $this->actingAs(\App\Models\User::factory()->create(['role' => 'staff']))
+        ->get(route('admin.bookings.show', $b))->assertOk()
+        ->assertSee('ผู้ใหญ่ 2 × 600 = 1,200 บาท')->assertSee('เด็ก 1 × 400 = 400 บาท')->assertSee('เด็กเล็ก (ฟรี) 1 × 0 = 0 บาท')
+        ->assertDontSee('600 × 4 คน');
+
+    $this->get(route('booking.show', $b->access_token))->assertOk()
+        ->assertSee('ผู้ใหญ่ 2 × 600 = 1,200 บาท')->assertSee('เด็กเล็ก (ฟรี) 1 × 0 = 0 บาท');
+});
+
+it('การจองเก่าที่ไม่มีรายละเอียดราคา ยังแสดงแบบเดิม ราคา × จำนวนคน', function () {
+    $this->withoutVite();
+    [$out] = freezeTrips();
+    $b = app(BookingService::class)->create(freezeData(['outbound_trip_id' => $out->id, 'passengers' => 2]));
+    DB::table('booking_legs')->where('booking_id', $b->id)->update(array_fill_keys(FREEZE_LEG_COLUMNS, null));
+
+    $this->actingAs(\App\Models\User::factory()->create(['role' => 'staff']))
+        ->get(route('admin.bookings.show', $b))->assertOk()->assertSee('ผู้โดยสาร 2 × 600 = 1,200 บาท');
+    $this->get(route('booking.show', $b->access_token))->assertOk()->assertSee('ผู้โดยสาร 2 × 600 = 1,200 บาท');
+});

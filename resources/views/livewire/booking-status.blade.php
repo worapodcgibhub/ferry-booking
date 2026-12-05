@@ -22,7 +22,9 @@
                 <div class="border-b py-2 text-sm last:border-0">
                     <b>{{ $leg->direction === 'return' ? 'ขากลับ' : 'ขาไป' }}:</b> {{ $leg->trip->route->label }}<br>
                     {{ thai_date($leg->trip->departs_at) }} · ออก {{ $leg->trip->departs_at->format('H:i') }} น. ถึง {{ $leg->trip->arrives_at->format('H:i') }} น.<br>
-                    ท่าขึ้นเรือ: {{ $leg->trip->route->origin->name }} · {{ number_format($leg->unit_price) }} × {{ $leg->passengers }} = {{ number_format($leg->amount) }} บาท
+                    ท่าขึ้นเรือ: {{ $leg->trip->route->origin->name }}
+                    @include('livewire.partials.leg-price-lines', ['leg' => $leg])
+                    <span class="block font-bold">รวมขานี้ {{ number_format($leg->amount) }} บาท</span>
                 </div>
             @endforeach
             <div class="mt-2 flex justify-between font-extrabold"><span>{{ $booking->passengers }} คน · ยอดรวม</span><span class="text-danger">{{ number_format($booking->total_amount) }} บาท</span></div>
