@@ -3,13 +3,17 @@
 /**
  * ทดสอบการแย่งที่นั่งแบบหลายโปรเซสพร้อมกัน (ต้องใช้ MariaDB/MySQL จริง — SQLite ในหน่วยความจำใช้ข้ามโปรเซสไม่ได้)
  *
- * สถานการณ์ (--scenario=single|roundtrip|mixed|all, ค่าเริ่มต้น all):
+ * สถานการณ์ (--scenario=single|roundtrip|mixed|refnew|refsame|all, ค่าเริ่มต้น all):
  *   single     เที่ยวเดียวแย่งที่นั่งสุดท้าย 1 ที่ → สำเร็จ 1 รายการ ที่เหลือถูกปฏิเสธ
  *   roundtrip  (ก) ไป–กลับหลายรายการพร้อมกันบนรอบเรือชุดเดียวกัน ที่นั่งสุดท้ายของ "ขากลับ" (รอบคี่) หรือ "ขาไป" (รอบคู่)
  *              เหลือ 1 ที่ → สำเร็จ 1 รายการ และต้องไม่มีที่นั่งของอีกขาค้าง (ขาที่ไม่เต็มต้องมี seats_taken = 1 พอดี)
  *   mixed      (ข) งานผสมที่ล็อกรอบเรือสลับลำดับกัน: จองไป–กลับสุ่มคู่รอบ (id ของรอบขาไป/ขากลับสลับกันมากน้อยต่างกัน)
  *              + ยกเลิก + คืนที่นั่งรายการหมดเวลา พร้อมกัน → ต้องไม่ deadlock/error ที่ไม่คาดคิด,
  *              และหลังจบ seats_taken ของทุกรอบเรือต้องเท่ากับผลรวมที่นั่งของการจองที่ยังไม่ถูกคืน (ไม่เกินโควตา ไม่ติดลบ)
+ *   refnew     เลขจอง (ก) ลบแถวตัวนับของวันก่อนยิง แล้วทุกโปรเซสจองพร้อมกันคนละรอบเรือ → สำเร็จครบ ไม่มี error
+ *              เลข BK ไม่ซ้ำ และเรียงต่อกัน M+1..M+N (M = ลำดับสูงสุดของวันก่อนยิง)
+ *   refsame    เลขจอง (ข) ทุกโปรเซสจองรอบเดียวกัน ที่นั่งพอแค่ 60% → สำเร็จเท่าที่นั่ง ที่เหลือถูกปฏิเสธ ไม่ขายเกิน
+ *              เลขไม่ซ้ำและต่อกันไม่มีช่องว่าง (คำขอที่ถูกปฏิเสธย้อนเลขคืนพร้อมธุรกรรม)
  *
  * วิธีรัน (ตัวอย่าง PowerShell — ดู README):
  *   $env:DB_CONNECTION='mariadb'; $env:DB_DATABASE='ferry_booking_test'; $env:DB_USERNAME='...'; $env:DB_PASSWORD='...'
@@ -34,6 +38,7 @@ use App\Models\Port;
 use App\Models\Route;
 use App\Models\Trip;
 use App\Models\User;
+use App\Services\BookingReference;
 use App\Services\BookingService;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Support\Carbon;
@@ -48,6 +53,7 @@ $opts = getopt('', ['child::', 'job:', 'processes::', 'rounds::', 'scenario::'])
 // =====================================================================================
 if (isset($opts['child'])) {
     $job = json_decode(base64_decode($opts['job']), true);
+    $late = microtime(true) > $job['start'];
     while (microtime(true) < $job['start']) {
         usleep(200);
     }
@@ -73,6 +79,7 @@ if (isset($opts['child'])) {
                     ]);
                     $res['r'] = 'OK';
                     $res['ref'] = $b->reference;
+                    $res['late'] = $late;
                     break;
                 case 'cancel':
                     $svc->cancel(Booking::findOrFail($op['id']), $staff, 'race');
@@ -107,8 +114,8 @@ $scenario = (string) ($opts['scenario'] ?? 'all');
 $driver = DB::connection()->getDriverName();
 $database = (string) DB::connection()->getDatabaseName();
 
-if (! in_array($scenario, ['single', 'roundtrip', 'mixed', 'all'], true)) {
-    fwrite(STDERR, "scenario ต้องเป็น single | roundtrip | mixed | all\n");
+if (! in_array($scenario, ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'all'], true)) {
+    fwrite(STDERR, "scenario ต้องเป็น single | roundtrip | mixed | refnew | refsame | all\n");
     exit(2);
 }
 if (app()->environment('production') || ! in_array($driver, ['mariadb', 'mysql'], true) || ! str_ends_with($database, '_test')) {
@@ -135,7 +142,7 @@ function makeTrip(Route $route, Carbon $departs, int $capacity): Trip
 /** สั่งโปรเซสลูกหนึ่งตัวต่อ job พร้อมกัน คืนผลของแต่ละตัว (list ของผลต่อ op) หรือสตริงข้อผิดพลาด */
 function spawnAll(array $jobs, int $staffId): array
 {
-    $start = microtime(true) + 1.8; // เวลาเริ่มร่วม ให้ทุกโปรเซสบูตเสร็จก่อนแล้วยิงพร้อมกัน
+    $start = microtime(true) + 1.8 + 0.15 * count($jobs); // เวลาเริ่มร่วม ให้ทุกโปรเซสบูตเสร็จก่อนแล้วยิงพร้อมกัน
     $handles = [];
     foreach ($jobs as $job) {
         $arg = base64_encode(json_encode($job + ['start' => $start, 'staff' => $staffId]));
@@ -303,9 +310,100 @@ function runMixed(int $round, int $processes, Route $r1, Route $r2, int $staffId
     return [$pass, $t, $note];
 }
 
+// ------------------------------ เลขจองพร้อมกัน ------------------------------
+/** ลำดับ BK ของวันนี้ (เวลาไทย) ที่มีอยู่ใน bookings เทียบเป็นตัวเลข */
+function todaySequences(): array
+{
+    $prefix = 'BK'.now(BookingReference::TIMEZONE)->format('ymd');
+
+    return Booking::where('reference', 'like', $prefix.'%')->pluck('reference')
+        ->map(fn ($r) => (int) substr($r, strlen($prefix)))->sort()->values()->all();
+}
+
+/** ตรวจเลขของคำขอที่สำเร็จ: ไม่ซ้ำ และต่อกันเป็น M+1..M+n พอดี */
+function checkSequence(array $results, int $highestBefore, int $expected): array
+{
+    $refs = [];
+    $late = 0;
+    foreach ($results as $res) {
+        foreach (is_array($res) ? $res : [] as $r) {
+            if (($r['r'] ?? '') === 'OK') {
+                $refs[] = $r['ref'];
+                $late += ($r['late'] ?? false) ? 1 : 0;
+            }
+        }
+    }
+    $prefix = 'BK'.now(BookingReference::TIMEZONE)->format('ymd');
+    $seqs = array_map(fn ($r) => (int) substr($r, strlen($prefix)), $refs);
+    sort($seqs);
+    $problems = [];
+    if (count($refs) !== count(array_unique($refs))) {
+        $problems[] = 'เลขซ้ำ: '.implode(',', array_keys(array_filter(array_count_values($refs), fn ($c) => $c > 1)));
+    }
+    if ($seqs !== range($highestBefore + 1, $highestBefore + $expected)) {
+        $problems[] = 'ลำดับไม่ต่อกัน (ก่อนยิงสูงสุด '.$highestBefore.'): '.implode(',', $seqs);
+    }
+    $all = todaySequences();
+    if (count($all) !== count(array_unique($all))) {
+        $problems[] = 'มีเลขซ้ำในตาราง bookings';
+    }
+
+    return [$problems, $refs, $late];
+}
+
+function runRefNew(int $round, int $processes, Route $r1, int $staffId): array
+{
+    $day = now()->addDays(5)->startOfDay()->addMinutes($round * 60);
+    $trips = [];
+    for ($i = 0; $i < $processes; $i++) {
+        $trips[] = makeTrip($r1, $day->copy()->addMinutes($i), 5);
+    }
+    // แถวตัวนับของวันนี้ยังไม่มี: ทุกคำขอแข่งกันสร้างแถวเดียวกัน (และต้องต่อจากเลข BK ที่มีอยู่แล้วของวัน)
+    DB::table('booking_reference_counters')->where('day', now(BookingReference::TIMEZONE)->toDateString())->delete();
+    $highest = max([0, ...todaySequences()]);
+
+    $jobs = [];
+    foreach ($trips as $i => $trip) {
+        $jobs[] = ['ops' => [['type' => 'create', 'out' => $trip->id, 'ret' => null, 'pax' => 1, 'key' => "refnew-{$round}-{$i}"]]];
+    }
+    $results = spawnAll($jobs, $staffId);
+    $t = tally($results);
+    [$problems, $refs, $late] = checkSequence($results, $highest, $processes);
+
+    $pass = $t['ok'] === $processes && $t['error'] === 0 && ! $t['crashed'] && ! $problems;
+    $note = sprintf('สำเร็จ=%d error=%d เลข %s..%s โปรเซสบูตช้า=%d %s', $t['ok'], $t['error'], $refs ? min($refs) : '-', $refs ? max($refs) : '-', $late,
+        implode(' | ', array_merge($problems, $t['errors'], $t['crashed'])));
+
+    return [$pass, $t, $note];
+}
+
+function runRefSame(int $round, int $processes, Route $r1, int $staffId): array
+{
+    $capacity = max(1, intdiv($processes * 3, 5)); // 20 คำขอ → 12 ที่นั่ง
+    $trip = makeTrip($r1, now()->addDays(6)->startOfDay()->addMinutes($round), $capacity);
+    $highest = max([0, ...todaySequences()]);
+
+    $jobs = [];
+    for ($i = 1; $i <= $processes; $i++) {
+        $jobs[] = ['ops' => [['type' => 'create', 'out' => $trip->id, 'ret' => null, 'pax' => 1, 'key' => "refsame-{$round}-{$i}"]]];
+    }
+    $results = spawnAll($jobs, $staffId);
+    $t = tally($results);
+    [$problems, $refs, $late] = checkSequence($results, $highest, $capacity);
+    $seats = (int) Trip::find($trip->id)->seats_taken;
+    $legs = BookingLeg::where('trip_id', $trip->id)->count();
+
+    $pass = $t['ok'] === $capacity && $t['reject'] === $processes - $capacity && $t['error'] === 0 && ! $t['crashed']
+        && $seats === $capacity && $legs === $capacity && ! $problems;
+    $note = sprintf('สำเร็จ=%d ปฏิเสธ=%d error=%d seats_taken=%d/%d เลข %s..%s โปรเซสบูตช้า=%d %s', $t['ok'], $t['reject'], $t['error'], $seats, $capacity,
+        $refs ? min($refs) : '-', $refs ? max($refs) : '-', $late, implode(' | ', array_merge($problems, $t['errors'], $t['crashed'])));
+
+    return [$pass, $t, $note];
+}
 // ---------------------------------- วนรอบ -----------------------------------
-$scenarios = $scenario === 'all' ? ['single', 'roundtrip', 'mixed'] : [$scenario];
-$titles = ['single' => 'เที่ยวเดียวแย่งที่นั่งสุดท้าย', 'roundtrip' => '(ก) ไป–กลับพร้อมกัน ที่นั่งสุดท้ายของอีกขา', 'mixed' => '(ข) งานผสม ล็อกสลับลำดับ จอง/ยกเลิก/คืนที่นั่ง'];
+$scenarios = $scenario === 'all' ? ['single', 'roundtrip', 'mixed', 'refnew', 'refsame'] : [$scenario];
+$titles = ['single' => 'เที่ยวเดียวแย่งที่นั่งสุดท้าย', 'roundtrip' => '(ก) ไป–กลับพร้อมกัน ที่นั่งสุดท้ายของอีกขา', 'mixed' => '(ข) งานผสม ล็อกสลับลำดับ จอง/ยกเลิก/คืนที่นั่ง',
+    'refnew' => 'เลขจอง (ก) คนละรอบ แถวตัวนับของวันยังไม่มี', 'refsame' => 'เลขจอง (ข) รอบเดียวกัน ที่นั่งไม่พอบางส่วน'];
 $started = microtime(true);
 
 foreach ($scenarios as $name) {
@@ -316,6 +414,8 @@ foreach ($scenarios as $name) {
             'single' => runSingle($round, $processes, $r1, $staff->id),
             'roundtrip' => runRoundTrip($round, $processes, $r1, $r2, $staff->id),
             'mixed' => runMixed($round, $processes, $r1, $r2, $staff->id),
+            'refnew' => runRefNew($round, $processes, $r1, $staff->id),
+            'refsame' => runRefSame($round, $processes, $r1, $staff->id),
         };
         $agg[$pass ? 'pass' : 'fail']++;
         foreach (['ok', 'reject', 'error', 'retries', 'deadlock'] as $k) {
@@ -323,6 +423,8 @@ foreach ($scenarios as $name) {
         }
         if (! $pass) {
             echo "  รอบ {$round}: ไม่ผ่าน — {$note}\n";
+        } elseif (str_starts_with($name, 'ref')) {
+            printf("  รอบ %2d: ผ่าน retry=%d — %s\n", $round, $t['retries'], trim($note));
         } elseif ($t['retries'] > 0 || $round % 5 === 0 || $round === $rounds) {
             printf("  รอบ %2d: ผ่าน (สำเร็จ=%d ปฏิเสธ=%d error=%d retry=%d)\n", $round, $t['ok'], $t['reject'], $t['error'], $t['retries']);
         }
