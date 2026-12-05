@@ -447,16 +447,17 @@ class Wizard extends Component
     private function validatePassengers(): bool
     {
         $this->syncPassengers();
+        // ช่องอายุกว้างครึ่งจอและป้ายบอก "เด็กคนที่ n" อยู่แล้ว ข้อความจึงสั้น และเว้นวรรคไม่ตัดบรรทัดระหว่างเลขกับหน่วย
+        $max = $this->childMaxAge();
         foreach ($this->childAges as $i => $age) {
             $field = "childAges.$i";
-            $n = $i + 1;
             $age = is_string($age) ? trim($age) : $age;
             if ($age === null || $age === '') {
-                $this->addError($field, "กรุณากรอกอายุของเด็กคนที่ {$n}");
+                $this->addError($field, 'กรุณากรอกอายุ');
             } elseif (! (is_int($age) && $age >= 0) && ! (is_string($age) && ctype_digit($age))) {
-                $this->addError($field, "อายุของเด็กคนที่ {$n} ต้องเป็นตัวเลข (ปี) ระหว่าง 0–".$this->childMaxAge());
-            } elseif ((int) $age > $this->childMaxAge()) {
-                $this->addError($field, 'อายุ '.($this->childMaxAge() + 1).' ปีขึ้นไปนับเป็นผู้ใหญ่ กรุณาลดจำนวนเด็กแล้วเพิ่มในจำนวนผู้ใหญ่แทน');
+                $this->addError($field, "ใส่ตัวเลข 0–{$max}\u{00A0}ปี");
+            } elseif ((int) $age > $max) {
+                $this->addError($field, 'อายุ '.($max + 1)."\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่");
             } else {
                 $this->childAges[$i] = (int) $age;
             }

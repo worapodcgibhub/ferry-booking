@@ -162,8 +162,16 @@ it('3/6 ช่องอายุเด็กเพิ่ม/ลดตามจ�
 it('3/6 อายุเด็กต้องกรอกครบ เป็นตัวเลข 0–11 ปี และ 12 ปีขึ้นไปแจ้งว่านับเป็นผู้ใหญ่', function () {
     $c = bkFill(bkAtBooker(), 2)->set('children', 4)->set('childAges', ['', 'abc', 12, -1])
         ->call('next')->assertHasErrors(['childAges.0', 'childAges.1', 'childAges.2', 'childAges.3'])->assertSet('sub', 3)
-        ->assertSee('กรุณากรอกอายุของเด็กคนที่ 1')
-        ->assertSee('อายุ 12 ปีขึ้นไปนับเป็นผู้ใหญ่');
+        ->assertHasErrors([
+            'childAges.0' => 'กรุณากรอกอายุ',
+            'childAges.1' => "ใส่ตัวเลข 0–11\u{00A0}ปี",
+            'childAges.2' => "อายุ 12\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่",
+            'childAges.3' => "ใส่ตัวเลข 0–11\u{00A0}ปี",
+        ]);
+    // ช่องอายุกว้างครึ่งจอ: ข้อความสั้น ไม่ซ้ำ "เด็กคนที่ n" (มีในป้ายช่องแล้ว) และเลขติดกับหน่วยเสมอ
+    foreach ($c->errors()->get('childAges.*') as $messages) {
+        expect(mb_strlen($messages[0]))->toBeLessThanOrEqual(32)->and($messages[0])->not->toContain('คนที่');
+    }
 
     $c->set('childAges', [0, 11, '3', 7])->call('next')->assertHasNoErrors()->assertSet('sub', 4)
         ->assertSet('childAges', [0, 11, 3, 7]);
@@ -320,7 +328,7 @@ it('อายุเด็กสูงสุดของ wizard อ่านจ�
 
     bkFill(bkAtBooker(), 2)->assertSee('อายุไม่เกิน 9 ปี')->assertSee('อายุ 10 ปีขึ้นไป')
         ->set('totalPax', 2)->set('childAges', [10])
-        ->call('next')->assertHasErrors('childAges.0')->assertSee('อายุ 10 ปีขึ้นไปนับเป็นผู้ใหญ่')->assertSet('sub', 3)
+        ->call('next')->assertHasErrors('childAges.0')->assertSee("อายุ 10\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่")->assertSet('sub', 3)
         ->set('childAges', [9])->call('next')->assertHasNoErrors()->assertSet('sub', 4);
 });
 
