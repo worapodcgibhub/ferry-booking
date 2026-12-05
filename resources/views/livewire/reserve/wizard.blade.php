@@ -120,8 +120,13 @@
                     {{-- หมดเวลา: ปุ่มที่กดไม่ได้เป็นคนละ node และไม่มี wire:loading (ไม่งั้นจะลบ disabled หลัง morph) ต้องกดต่อเวลาก่อน --}}
                     <x-ui.button type="button" class="flex-[2]" wire:key="nav-pay-expired" disabled>ชำระเงิน</x-ui.button>
                 @elseif ($step === 5)
-                    {{-- กันกดซ้ำฝั่งเบราว์เซอร์ (ปิดปุ่มระหว่างส่ง) ฝั่งเซิร์ฟเวอร์กันด้วย idempotency key ของการจอง --}}
-                    <x-ui.button type="button" class="flex-[2]" wire:key="nav-pay" wire:click="pay" wire:loading.attr="disabled" wire:target="pay">
+                    {{--
+                        กันกดซ้ำฝั่งเบราว์เซอร์: Alpine flag ตั้งทันทีที่กด (ก่อนคำขอออก) และปลดเมื่อคำขอจบ
+                        ถ้าพาไปหน้าการจอง flag ค้างไว้ ปุ่มจึงกดไม่ได้จนเปลี่ยนหน้า ฝั่งเซิร์ฟเวอร์กันด้วย idempotency key
+                    --}}
+                    <x-ui.button type="button" class="flex-[2]" wire:key="nav-pay"
+                                 x-data="{ busy: false }" x-on:click="if (busy) return; busy = true; $wire.pay().finally(() => busy = false)"
+                                 x-bind:disabled="busy" wire:loading.attr="disabled" wire:target="pay">
                         ชำระเงิน
                     </x-ui.button>
                 @else

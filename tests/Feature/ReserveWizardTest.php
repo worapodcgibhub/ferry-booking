@@ -252,7 +252,7 @@ it('หน้าสรุปใช้ปุ่มชำระเงินแย�
         ->assertHasNoErrors()->assertSet('step', 5);
 
     // wire:key ต่างจากปุ่มถัดไป เพื่อให้ Livewire เปลี่ยน node ไม่ใช้สถานะของปุ่มเดิมต่อ
-    expect($c->html())->toMatch('/<button type="button"[^>]*wire:key="nav-pay"[^>]*wire:click="pay"[^>]*wire:loading\.attr="disabled"/')
+    expect($c->html())->toMatch('/<button type="button"(?:[^>"]|"[^"]*")*wire:key="nav-pay"(?:[^>"]|"[^"]*")*x-on:click="[^"]*\$wire\.pay\(\)[^"]*"(?:[^>"]|"[^"]*")*wire:loading\.attr="disabled"/')
         ->not->toContain('wire:key="nav-next"');
 });
 

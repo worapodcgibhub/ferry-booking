@@ -187,10 +187,18 @@ it('กดชำระเงินหลังหมดเวลา: เซิ�
 });
 
 it('หน้าสรุปมีปุ่มชำระเงินที่กดได้ แทนปุ่มถัดไปที่ล็อกอยู่', function () {
-    smAtSummary()->assertSeeHtml('wire:click="pay"')->assertSee('ชำระเงิน')->assertDontSeeHtml('nav-next-locked');
+    smAtSummary()->assertSeeHtml('$wire.pay()')->assertSee('ชำระเงิน')->assertDontSeeHtml('nav-next-locked');
 });
 
 // ---------- A5 กดซ้ำ / เปิดสองแท็บ ไม่สร้างการจองซ้ำ ----------
+
+it('ปุ่มชำระเงินกันกดซ้ำฝั่งเบราว์เซอร์ทั้ง wire:loading และ Alpine flag ที่ค้างไว้จนคำขอจบ', function () {
+    preg_match('/<button(?:[^>"]|"[^"]*")*wire:key="nav-pay"(?:[^>"]|"[^"]*")*>/', smAtSummary()->html(), $m);
+    expect($m[0] ?? '')->toContain('x-data="{ busy: false }"')
+        ->toContain('x-on:click="if (busy) return; busy = true; $wire.pay().finally(() => busy = false)"')
+        ->toContain('x-bind:disabled="busy"')->toContain('wire:loading.attr="disabled"')->toContain('wire:target="pay"');
+});
+
 
 it('กดชำระเงินซ้ำสองครั้ง ได้การจองเดียว และที่นั่งถูกกันครั้งเดียว', function () {
     $out = smOutTrip();
@@ -243,7 +251,7 @@ it('หมดเวลา: แสดงข้อความชัดเจน�
     $html = $c->call('$refresh')->assertSee('หมดเวลากดชำระเงิน')->assertSeeHtml('wire:click="extend"')
         ->assertDontSeeHtml('data-seconds=')->html();
     expect($html)->toMatch('/<button[^>]*wire:key="nav-pay-expired"[^>]*\sdisabled/')
-        ->not->toContain('wire:click="pay"');
+        ->not->toContain('$wire.pay()');
 });
 
 it('ยังไม่หมดเวลา: ไม่มีปุ่มต่อเวลา', function () {
