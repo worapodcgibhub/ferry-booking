@@ -1,10 +1,11 @@
+@import './fonts.css';
 @import 'tailwindcss';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: 'Noto Sans Thai', 'Leelawadee UI', Tahoma, ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Prompt', 'Leelawadee UI', Tahoma, ui-sans-serif, system-ui, sans-serif;
     --color-navy: #0b1f4d;
     --color-sea: #14b8c4;
     --color-sea-50: #e8f9fb;
