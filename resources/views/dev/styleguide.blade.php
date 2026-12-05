@@ -96,6 +96,16 @@
             <x-ui.input label="อีเมล" name="sg_email" type="email" value="somchai@" error="รูปแบบอีเมลไม่ถูกต้อง" />
         </section>
 
+        <section aria-labelledby="sg-select" class="space-y-4">
+            <h2 id="sg-select" class="text-title">ช่องเลือกและวันที่</h2>
+            <x-ui.select label="ท่าเรือต้นทาง" name="sg_port" :options="[1 => 'ท่าเรือตราด', 2 => 'ท่าเรือแหลมงอบ']" :selected="1" />
+            <x-ui.date-field label="วันเดินทาง" name="sg_date" value="2023-07-20" hint="แสดงเป็น พ.ศ. ส่วนค่าที่ส่งเป็น ค.ศ." />
+            <x-ui.date-field label="วันกลับ" name="sg_date_bad" error="วันกลับต้องไม่ก่อนวันไป" />
+            <div class="-mx-4 border-t border-slate-100">
+                <x-ui.step-header :step="2" :total="5" tone="green" :tones="['blue', 'green', 'green', 'orange', 'purple']" title="เที่ยวเดียว: เลขเลื่อน สีตามหน้าจอ" />
+            </div>
+        </section>
+
         <section aria-labelledby="sg-alert" class="space-y-3">
             <h2 id="sg-alert" class="text-title">กล่องเตือนและนับถอยหลัง</h2>
             <x-ui.alert title="ตรวจชื่อก่อนชำระเงิน">ชื่อผู้โดยสารต้องตรงกับบัตรที่ใช้แสดงตอนขึ้นเรือ</x-ui.alert>

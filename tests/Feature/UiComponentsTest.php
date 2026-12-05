@@ -29,6 +29,46 @@ it('renders the step header with n/6 and the colour of each step', function (int
     'step 6 purple' => [6, 'bg-step-6'],
 ]);
 
+it('colours the step badge by screen tone while the number follows the position', function () {
+    // เที่ยวเดียว: ขั้นที่ 2 จาก 5 เป็นหน้ารอบเรือ (เขียว) แถบความคืบหน้าใช้สีของหน้าจอแต่ละตำแหน่ง
+    $html = ui('<x-ui.step-header :step="2" :total="5" tone="green" :tones="$t" title="รอบเรือขาไป" />',
+        ['t' => ['blue', 'green', 'green', 'orange', 'purple']]);
+
+    expect($html)->toContain('2/5')->toContain('data-tone="green"')
+        ->toMatch('/data-step="2"[^>]*class="bg-green /');
+    preg_match_all('/<li class="h-1\.5 rounded-full ([a-z0-9-]+)"/', $html, $m);
+    expect($m[1])->toBe(['bg-primary', 'bg-green', 'bg-slate-200', 'bg-slate-200', 'bg-slate-200']);
+
+    // ขั้นสรุปของเที่ยวเดียวอยู่ตำแหน่ง 4 แต่ยังเป็นสีส้ม
+    expect(ui('<x-ui.step-header :step="4" :total="5" tone="orange" title="สรุป" />'))
+        ->toContain('4/5')->toMatch('/data-step="4"[^>]*class="bg-orange /');
+});
+
+it('renders a select with label, options and error wired for screen readers', function () {
+    $ok = ui('<x-ui.select label="ท่าเรือต้นทาง" name="outPortId" wire:model.live="outPortId" :options="$o" :selected="2" />',
+        ['o' => [1 => 'ท่าเรือตราด', 2 => 'ท่าเรือแหลมงอบ']]);
+    $bad = ui('<x-ui.select label="ท่าเรือปลายทาง" name="retPortId" :options="[]" placeholder="ไม่มีท่าให้เลือก" error="ยังไม่มีเรือ" />');
+
+    expect($ok)->toContain('<select')->toContain('for="f-outPortId"')->toContain('id="f-outPortId"')
+        ->toContain('wire:model.live="outPortId"')->toContain('ท่าเรือตราด')
+        ->toMatch('/<option value="2" selected>ท่าเรือแหลมงอบ<\/option>/')->not->toContain('aria-invalid');
+    expect($bad)->toContain('aria-invalid="true"')->toContain('aria-describedby="f-retPortId-error"')
+        ->toContain('ยังไม่มีเรือ')->toContain('ไม่มีท่าให้เลือก')->toContain('border-danger');
+});
+
+it('renders a date field that shows a short Buddhist-era date over an ISO date input', function () {
+    $html = ui('<x-ui.date-field label="วันเดินทางขาไป" name="outDate" value="2023-07-20" min="2023-07-01" max="2023-08-15" wire:model.live="outDate" />');
+
+    expect($html)->toContain('20 ก.ค. 2566')
+        ->toContain('type="date"')->toContain('value="2023-07-20"')
+        ->toContain('min="2023-07-01"')->toContain('max="2023-08-15"')
+        ->toContain('wire:model.live="outDate"')->toContain('for="f-outDate"')->toContain('id="f-outDate"');
+
+    expect(ui('<x-ui.date-field label="วันกลับ" name="retDate" />'))->toContain('เลือกวันที่');
+    expect(ui('<x-ui.date-field label="วันกลับ" name="retDate" value="ไม่ใช่วันที่" error="วันกลับต้องไม่ก่อนวันไป" />'))
+        ->toContain('เลือกวันที่')->toContain('aria-invalid="true"')->toContain('วันกลับต้องไม่ก่อนวันไป');
+});
+
 it('maps step colours to the CI palette in the theme', function () {
     $css = file_get_contents(resource_path('css/app.css'));
 
@@ -139,7 +179,7 @@ it('shows every component on the style guide in the local environment', function
 
     $this->get('/dev/styleguide')->assertOk()->assertSeeInOrder([
         'สี', 'ตัวอักษร Prompt', 'ส่วนหัวขั้นตอน', '1/6', '6/6', 'ปุ่ม', 'ปุ่มเวลา', 'ตัวนับจำนวน',
-        'ตัวเลือกแบบการ์ด', 'ช่องกรอก', 'กล่องเตือนและนับถอยหลัง', 'role="timer"', 'แถบเมนูล่าง', 'aria-label="เมนูหลัก"',
+        'ตัวเลือกแบบการ์ด', 'ช่องกรอก', 'ช่องเลือกและวันที่', '<select', 'type="date"', 'กล่องเตือนและนับถอยหลัง', 'role="timer"', 'แถบเมนูล่าง', 'aria-label="เมนูหลัก"',
     ], false);
 });
 
