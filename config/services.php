@@ -14,6 +14,15 @@ return [
     |
     */
 
+    // Omise (ชำระเงินออนไลน์) ค่าทั้งหมดตั้งใน .env เท่านั้น ห้ามใส่ค่าจริงในไฟล์นี้ ไม่มี OMISE_SECRET_KEY = ปิดช่องทางออนไลน์
+    'omise' => [
+        'public_key' => env('OMISE_PUBLIC_KEY'),
+        'secret_key' => env('OMISE_SECRET_KEY'),
+        'api_version' => env('OMISE_API_VERSION') ?: '2019-05-29',
+        'webhook_secret' => env('OMISE_WEBHOOK_SECRET'),
+        'base_url' => 'https://api.omise.co',
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
