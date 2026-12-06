@@ -102,7 +102,10 @@ it('ส่งอีเมลสำเร็จ: ไม่มีคำเตื�
 });
 
 it('SMTP มี timeout เพื่อไม่ให้หน้าเว็บค้างจนถูกตัดก่อนดักข้อผิดพลาดได้', function () {
-    expect(config('mail.mailers.smtp.timeout'))->toBe(10);
+    // ค่าเริ่มต้น 5 วินาที (ลูกค้าไม่ต้องรอนานตอนกดชำระ) ยังตั้งทับได้ด้วย MAIL_TIMEOUT ใน env
+    expect(file_get_contents(base_path('config/mail.php')))->toContain("env('MAIL_TIMEOUT', 5)")
+        ->and(file_get_contents(base_path('.env.example')))->toContain('MAIL_TIMEOUT=5')
+        ->and(config('mail.mailers.smtp.timeout'))->toBe((int) (env('MAIL_TIMEOUT') ?? 5));
 });
 
 it('error อีเมลถูกเขียนลงไฟล์ log จริง พร้อมเลขจอง และไม่มีอีเมลลูกค้า', function () {

@@ -46,7 +46,7 @@ return [
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
             // อีเมลส่งแบบ sync ในคำขอเว็บ: ต้องหมดเวลาเร็วพอที่จะดักข้อผิดพลาดได้ก่อน PHP/เว็บเซิร์ฟเวอร์ตัดคำขอ
-            'timeout' => (int) env('MAIL_TIMEOUT', 10),
+            'timeout' => (int) env('MAIL_TIMEOUT', 5),
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
