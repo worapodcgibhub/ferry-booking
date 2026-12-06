@@ -15,6 +15,7 @@
     @livewireStyles
 </head>
 <body class="min-h-dvh bg-slate-100 text-body text-navy">
+    <div class="mx-auto w-full max-w-[480px]"><x-demo-banner /></div>
     <div {{ $attributes->class(['mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-white shadow-sm', 'pb-20' => isset($bottomNav)]) }}>
         {{ $header ?? '' }}
         <main class="flex-1">{{ $slot }}</main>
