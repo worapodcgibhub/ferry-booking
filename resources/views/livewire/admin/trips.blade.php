@@ -56,5 +56,5 @@
             </tbody>
         </table>
     </div>
-    <div class="mt-3">{{ $trips->links() }}</div>
+    <div class="mt-3">{{ $trips->links('pagination.admin') }}</div>
 </div>

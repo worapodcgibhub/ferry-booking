@@ -1,0 +1,16 @@
+{
+    "Showing": "แสดง",
+    "to": "ถึง",
+    "of": "จาก",
+    "results": "รายการ",
+    "Pagination Navigation": "การแบ่งหน้า",
+    "Go to page :page": "ไปหน้า :page",
+    "Go to next page": "ไปหน้าถัดไป",
+    "Go to previous page": "ไปหน้าก่อนหน้า",
+    "Page Expired": "หน้านี้หมดอายุ",
+    "Too Many Requests": "คำขอมากเกินไป",
+    "Server Error": "เซิร์ฟเวอร์ขัดข้อง",
+    "Service Unavailable": "ปิดปรับปรุงชั่วคราว",
+    "Not Found": "ไม่พบหน้านี้",
+    "Forbidden": "ไม่มีสิทธิ์เข้าถึง"
+}

@@ -31,5 +31,5 @@
             </tbody>
         </table>
     </div>
-    <div class="mt-3">{{ $bookings->links() }}</div>
+    <div class="mt-3">{{ $bookings->links('pagination.admin') }}</div>
 </div>
