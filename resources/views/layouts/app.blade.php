@@ -15,6 +15,7 @@
             </a>
             <nav class="hidden gap-6 text-sm font-semibold md:flex">
                 <a href="{{ route('home') }}" class="border-b-2 border-primary pb-1 text-primary">หน้าแรก</a>
+                <a href="{{ route('reserve') }}" class="hover:text-primary">จองตั๋ว</a>
                 <a href="{{ route('home') }}#schedule" class="hover:text-primary">ตารางเรือ</a>
                 <a href="{{ route('home') }}#ports" class="hover:text-primary">ข้อมูลท่าเรือ</a>
                 <a href="{{ route('booking.lookup') }}" class="hover:text-primary">ตรวจสอบการจอง / แจ้งโอนเงิน</a>
@@ -26,6 +27,7 @@
         </div>
         <nav x-show="open" x-cloak class="flex flex-col gap-3 border-t px-4 py-3 text-sm font-semibold md:hidden">
             <a href="{{ route('home') }}">หน้าแรก</a>
+            <a href="{{ route('reserve') }}">จองตั๋ว</a>
             <a href="{{ route('home') }}#schedule">ตารางเรือ</a>
             <a href="{{ route('home') }}#ports">ข้อมูลท่าเรือ</a>
             <a href="{{ route('booking.lookup') }}">ตรวจสอบการจอง / แจ้งโอนเงิน</a>

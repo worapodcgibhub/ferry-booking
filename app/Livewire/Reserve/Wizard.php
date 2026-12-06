@@ -141,6 +141,42 @@ class Wizard extends Component
         $this->syncOutIsland();
         $this->outDate = today()->toDateString();
         $this->retDate = $this->outDate;
+        $this->prefill(request()->query());
+    }
+
+    /**
+     * ค่าตั้งต้นจาก URL (ฟอร์มค้นหาหน้าแรก): origin, dest (id ท่า), type, date, ret (Y-m-d), pax
+     * ใช้ตอนเปิดหน้าครั้งเดียว ค่าที่ไม่ส่งหรือใช้ไม่ได้ถูกเมิน (คงค่าตั้งต้นเดิม) การตรวจแต่ละขั้นยังทำตามปกติ
+     */
+    private function prefill(array $query): void
+    {
+        $text = fn (string $key) => is_string($query[$key] ?? null) ? $query[$key] : '';
+        $number = fn (string $key) => ctype_digit($text($key)) ? (int) $text($key) : 0;
+        $dateFrom = function (string $key, Carbon $min) use ($text): ?string {
+            $date = $this->parseDate($text($key));
+
+            return $date && $date->betweenIncluded($min, $this->maxDate()) ? $date->toDateString() : null;
+        };
+
+        if (in_array($text('type'), ['oneway', 'round'], true)) {
+            $this->tripType = $text('type');
+        }
+        if ($route = $this->opts()->offeredOutbound($number('origin'), $number('dest'))) {
+            $this->outPortId = $route->origin_port_id;
+            $this->outIslandId = $route->destination->island_id;
+            $this->syncReturnFromOutbound();
+        }
+        if ($date = $dateFrom('date', today())) {
+            $this->outDate = $this->retDate = $date;
+        }
+        if ($date = $dateFrom('ret', $this->parseDate($this->outDate))) {
+            $this->retDate = $date;
+            $this->retDateTouched = true;
+        }
+        $pax = $number('pax');
+        if ($pax >= 1 && $pax <= $this->maxPax()) {
+            $this->adults = $this->totalPax = $pax;
+        }
     }
 
     // ---------- ขั้น 1: ตัวเลือกต้องตรงกับเส้นทางจริง ----------

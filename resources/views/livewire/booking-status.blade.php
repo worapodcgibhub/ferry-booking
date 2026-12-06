@@ -77,7 +77,7 @@
                 @else
                     <p>การจองนี้ถูกยกเลิกและคืนที่นั่งแล้ว</p>
                 @endif
-                <x-ui.button :href="route('home')" block class="mt-3">จองใหม่</x-ui.button>
+                <x-ui.button :href="route('reserve')" block class="mt-3">จองใหม่</x-ui.button>
             </div>
         @elseif ($payment === 'submitted')
             <p class="rounded-card bg-primary-50 p-4" role="status">เรารับสลิปแล้ว ขณะนี้รอทีมงานตรวจยอด เมื่อยืนยันแล้วจะส่งอีเมลไปที่ <span class="font-semibold break-all">{{ $booking->contact_email }}</span></p>

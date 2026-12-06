@@ -54,6 +54,14 @@ class WizardOptions
         return Port::whereIn('id', $ids)->orderBy('id')->get();
     }
 
+    /** เส้นทางขาไปของคู่ท่าต้นทาง → ท่าปลายทาง เฉพาะเมื่อ wizard เลือกเส้นทางนี้ได้จริง (เลือกด้วยท่าบนฝั่ง + เกาะ) */
+    public function offeredOutbound(int $originPortId, int $destinationPortId): ?Route
+    {
+        $route = $this->outboundRoute($originPortId, Port::find($destinationPortId)?->island_id);
+
+        return $route?->destination_port_id === $destinationPortId ? $route : null;
+    }
+
     /** เส้นทางขาไปของคู่ ท่าบนฝั่ง → เกาะ (ถ้ามีหลายเส้นทาง ใช้ id ต่ำสุด) */
     public function outboundRoute(?int $portId, ?int $islandId): ?Route
     {
