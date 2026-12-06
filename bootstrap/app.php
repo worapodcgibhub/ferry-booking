@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['owner' => \App\Http\Middleware\EnsureOwner::class]);
+        // header ความปลอดภัยพื้นฐานทุกคำตอบ (nosniff, SAMEORIGIN, Referrer-Policy, Permissions-Policy) ไม่มี CSP/HSTS ตั้งใจ
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('admin.dashboard'));
     })
