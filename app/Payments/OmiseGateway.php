@@ -106,7 +106,8 @@ class OmiseGateway implements PaymentGateway
             metadata: is_array($j['metadata'] ?? null) ? $j['metadata'] : [],
             authorizeUri: is_string($j['authorize_uri'] ?? null) ? $j['authorize_uri'] : null,
             qrDownloadUri: data_get($j, 'source.scannable_code.image.download_uri'),
-            expiresAt: is_string($expires) ? CarbonImmutable::parse($expires) : null,
+            // Omise ส่งเวลาเป็น UTC (ลงท้าย Z) แปลงเป็นเขตเวลาของแอปก่อนเก็บ/แสดง ไม่งั้น datetime ที่เก็บจะเพี้ยน 7 ชั่วโมง
+            expiresAt: is_string($expires) ? CarbonImmutable::parse($expires)->setTimezone((string) config('app.timezone')) : null,
             failureCode: is_string($j['failure_code'] ?? null) ? $j['failure_code'] : null,
         );
     }
