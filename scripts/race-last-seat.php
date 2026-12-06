@@ -124,6 +124,10 @@ if (isset($opts['child'])) {
                     $res['r'] = 'OK';
                     $res['n'] = $svc->expireDue();
                     break;
+                case 'expire_throttled':
+                    $res['r'] = 'OK';
+                    $res['n'] = $svc->expireDueThrottled();
+                    break;
             }
         } catch (BookingException) {
             $res['r'] = 'REJECT'; // ที่นั่งเต็ม/ทำรายการไม่ได้ตามกติกา (ปฏิเสธอย่างสุภาพ)
@@ -149,8 +153,8 @@ $scenario = (string) ($opts['scenario'] ?? 'all');
 $driver = DB::connection()->getDriverName();
 $database = (string) DB::connection()->getDatabaseName();
 
-if (! in_array($scenario, ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay', 'all'], true)) {
-    fwrite(STDERR, "scenario ต้องเป็น single | roundtrip | mixed | refnew | refsame | dupkey | duppay | all\n");
+if (! in_array($scenario, ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay', 'expirenew', 'all'], true)) {
+    fwrite(STDERR, "scenario ต้องเป็น single | roundtrip | mixed | refnew | refsame | dupkey | duppay | expirenew | all\n");
     exit(2);
 }
 if (app()->environment('production') || ! in_array($driver, ['mariadb', 'mysql'], true) || ! str_ends_with($database, '_test')) {
@@ -478,11 +482,54 @@ function runDuplicate(string $kind, int $round, int $processes, Route $r1, int $
     return [$pass, $t, $note];
 }
 
+// -------------------- คืนที่นั่งหมดเวลา พร้อมการจองใหม่ --------------------
+/**
+ * รอบเรือเต็มด้วยการจองที่หมดเวลาแล้ว E รายการ (ยังไม่คืน) → โปรเซสครึ่งหนึ่งจองใหม่ 1 ที่นั่งต่อคน ที่เหลือสั่งคืนที่นั่งพร้อมกัน
+ * (สลับระหว่าง expireDue ตรงๆ กับ expireDueThrottled) ต้องไม่มี error/deadlock ผู้จองใหม่ได้ที่นั่งครบ (create คืนที่หมดเวลาก่อนเสมอ)
+ * และหลังจบ: การจองเดิมทุกรายการ expired + คืนครั้งเดียว (seats_taken = จำนวนผู้จองใหม่ ไม่ติดลบ ไม่เกินโควตา)
+ */
+function runExpireNew(int $round, int $processes, Route $r1, int $staffId): array
+{
+    $expired = max(2, intdiv($processes, 2));
+    $trip = makeTrip($r1, now()->addDays(7)->startOfDay()->addHours(5)->addMinutes($round), $expired);
+    $svc = app(BookingService::class);
+    $old = [];
+    for ($i = 1; $i <= $expired; $i++) {
+        $old[] = $svc->create(['outbound_trip_id' => $trip->id, 'passengers' => 1, 'contact_name' => 'old', 'contact_phone' => '0811111111',
+            'contact_email' => 'old@example.test', 'idempotency_key' => "expirenew-old-{$round}-{$i}"])->id;
+    }
+    Booking::whereIn('id', $old)->update(['expires_at' => now()->subMinutes(5)]);
+
+    $jobs = [];
+    $creators = 0;
+    for ($i = 1; $i <= $processes; $i++) {
+        if ($i % 2 === 1 && $creators < $expired) {
+            $creators++;
+            $jobs[] = ['ops' => [['type' => 'create', 'out' => $trip->id, 'ret' => null, 'pax' => 1, 'key' => "expirenew-new-{$round}-{$i}"]]];
+        } else {
+            $jobs[] = ['ops' => [['type' => $i % 4 === 0 ? 'expire_throttled' : 'expire']]];
+        }
+    }
+    $t = tally(spawnAll($jobs, $staffId));
+    $seats = (int) Trip::find($trip->id)->seats_taken;
+    $released = Booking::whereIn('id', $old)->where('booking_status', 'expired')->whereNotNull('seats_released_at')->count();
+    $legs = BookingLeg::where('trip_id', $trip->id)->count();
+    $active = Booking::whereIn('id', BookingLeg::where('trip_id', $trip->id)->pluck('booking_id'))->whereNull('seats_released_at')->count();
+    $expireOps = $processes - $creators;
+
+    $pass = $t['ok'] === $creators + $expireOps && $t['reject'] === 0 && $t['error'] === 0 && ! $t['crashed']
+        && $released === $expired && $seats === $creators && $active === $creators && $legs === $expired + $creators;
+    $note = "ok={$t['ok']} reject={$t['reject']} error={$t['error']} คืนแล้ว={$released}/{$expired} seats_taken={$seats}/{$creators} active={$active} legs={$legs} ".implode(' | ', array_merge($t['errors'], $t['crashed']));
+
+    return [$pass, $t, $note];
+}
+
 // ---------------------------------- วนรอบ -----------------------------------
-$scenarios = $scenario === 'all' ? ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay'] : [$scenario];
+$scenarios = $scenario === 'all' ? ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay', 'expirenew'] : [$scenario];
 $titles = ['single' => 'เที่ยวเดียวแย่งที่นั่งสุดท้าย', 'roundtrip' => '(ก) ไป–กลับพร้อมกัน ที่นั่งสุดท้ายของอีกขา', 'mixed' => '(ข) งานผสม ล็อกสลับลำดับ จอง/ยกเลิก/คืนที่นั่ง',
     'refnew' => 'เลขจอง (ก) คนละรอบ แถวตัวนับของวันยังไม่มี', 'refsame' => 'เลขจอง (ข) รอบเดียวกัน ที่นั่งไม่พอบางส่วน',
-    'dupkey' => 'คำขอซ้ำพร้อมกัน key เดียวกัน (service)', 'duppay' => 'กดจ่ายซ้ำพร้อมกัน (Wizard::pay)'];
+    'dupkey' => 'คำขอซ้ำพร้อมกัน key เดียวกัน (service)', 'duppay' => 'กดจ่ายซ้ำพร้อมกัน (Wizard::pay)',
+    'expirenew' => 'คืนที่นั่งการจองหมดเวลาพร้อมกับการจองใหม่ (รอบเต็ม)'];
 $started = microtime(true);
 
 foreach ($scenarios as $name) {
@@ -496,6 +543,7 @@ foreach ($scenarios as $name) {
             'refnew' => runRefNew($round, $processes, $r1, $staff->id),
             'refsame' => runRefSame($round, $processes, $r1, $staff->id),
             'dupkey', 'duppay' => runDuplicate($name, $round, $processes, $r1, $staff->id),
+            'expirenew' => runExpireNew($round, $processes, $r1, $staff->id),
         };
         $agg[$pass ? 'pass' : 'fail']++;
         foreach (['ok', 'reject', 'error', 'retries', 'deadlock'] as $k) {

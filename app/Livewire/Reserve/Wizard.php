@@ -1090,6 +1090,8 @@ class Wizard extends Component
 
     public function render()
     {
+        // ที่นั่งของการจองที่หมดเวลาถูกคืนก่อนแสดงจำนวนที่นั่ง (ไม่เกิน 1 ครั้ง/นาที ไม่ต้องรอ cron)
+        app(\App\Services\BookingService::class)->expireDueThrottled();
         $screens = self::SCREENS[$this->tripType];
         $screen = self::STEP_SCREEN[$this->step];
 

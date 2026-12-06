@@ -571,7 +571,7 @@ it('ข้อมูลเปลี่ยนหลังตรวจสอบเ�
     expect(smAlertVariant(smAtSummary()->set('contactName', 'คนอื่น')->call('pay')->html(), 'ข้อมูลการจองมีการเปลี่ยนแปลง'))->toBe('warning');
 
     $c = smAtSummary();
-    $this->mock(BookingService::class)->shouldReceive('create')->andThrow(new BookingException('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร'));
+    $this->partialMock(BookingService::class)->shouldReceive('create')->andThrow(new BookingException('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร'));
     expect(smAlertVariant($c->call('pay')->html(), 'จองไม่สำเร็จ'))->toBe('danger');
 });
 
@@ -588,7 +588,7 @@ it('ที่นั่งไม่พอและ error ของฟอร์ม
 
 it('BookingService ปฏิเสธเรื่องที่นั่งของขาใด: แจ้งข้อความไทยแล้วพาไปเลือกรอบของขานั้นใหม่ ข้อมูลไม่หาย', function (string $direction, int $step, string $cleared) {
     $c = smAtSummary('round');
-    $this->mock(BookingService::class)->shouldReceive('create')
+    $this->partialMock(BookingService::class)->shouldReceive('create')
         ->andThrow(new BookingException('รอบเรือที่นั่งไม่เพียงพอหรือปิดจองแล้ว กรุณาเลือกรอบใหม่', $direction));
 
     $c->call('pay')->assertNoRedirect()->assertSet('step', $step)->assertSet($cleared, null)
@@ -599,7 +599,7 @@ it('BookingService ปฏิเสธเรื่องที่นั่งข�
 
 it('BookingService ปฏิเสธเรื่องอื่น: อยู่หน้าสรุป แสดงข้อความไทยในกล่องแจ้งเตือน', function () {
     $c = smAtSummary();
-    $this->mock(BookingService::class)->shouldReceive('create')->andThrow(new BookingException('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร'));
+    $this->partialMock(BookingService::class)->shouldReceive('create')->andThrow(new BookingException('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร'));
 
     $c->call('pay')->assertNoRedirect()->assertSet('step', 5)
         ->assertSee('จองไม่สำเร็จ')->assertSee('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร')->assertSeeHtml('role="alert"');

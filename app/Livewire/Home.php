@@ -156,6 +156,8 @@ class Home extends Component
 
     public function render()
     {
+        // ที่นั่งของการจองที่หมดเวลาถูกคืนก่อนแสดงจำนวนที่นั่ง (ไม่เกิน 1 ครั้ง/นาที ไม่ต้องรอ cron)
+        app(\App\Services\BookingService::class)->expireDueThrottled();
         $island = $this->island();
         $routes = $this->routesFor($island);
 

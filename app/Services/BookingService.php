@@ -14,6 +14,7 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -280,6 +281,31 @@ class BookingService
 
             return true;
         }, 3);
+    }
+
+    /** คีย์กันเรียกคืนที่นั่งถี่เกินไป และความถี่สูงสุด (วินาที) */
+    public const EXPIRE_THROTTLE_KEY = 'ferry:expire-due-throttle';
+
+    public const EXPIRE_THROTTLE_SECONDS = 60;
+
+    /**
+     * คืนที่นั่งของรายการที่หมดเวลาแล้ว แต่ไม่เกิน 1 ครั้งต่อนาที (ไว้เรียกตอนแสดงหน้าที่มีตัวเลขที่นั่ง เพื่อไม่ต้องรอ cron)
+     * Cache::add เป็น atomic (file/database/redis) คำขอที่แพ้จะข้ามทันที (ไม่ query เพิ่ม) การคืนซ้ำปลอดภัยอยู่แล้วเพราะ
+     * release() ยึดสถานะด้วย seats_released_at ภายในธุรกรรม ถ้า cache ใช้ไม่ได้หรือคืนไม่สำเร็จ หน้าเว็บต้องไม่พัง
+     */
+    public function expireDueThrottled(): int
+    {
+        try {
+            if (! Cache::add(self::EXPIRE_THROTTLE_KEY, 1, self::EXPIRE_THROTTLE_SECONDS)) {
+                return 0;
+            }
+
+            return $this->expireDue();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return 0;
+        }
     }
 
     /** ปล่อยที่นั่งของรายการที่เลยเวลาโดยยังไม่แจ้งโอน (รายการที่แนบสลิปแล้วไม่ถูกหมดเวลา) */
