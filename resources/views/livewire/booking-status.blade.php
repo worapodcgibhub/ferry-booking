@@ -88,9 +88,9 @@
         @endif
 
         @if ($status === 'confirmed' && $paidOnline)
-            <p class="rounded-card bg-green-50 p-4">ได้รับชำระเงินออนไลน์แล้ว การจองยืนยันเรียบร้อย เราส่งอีเมลยืนยันพร้อมเลขจองไปที่ <span class="font-semibold break-all">{{ $booking->contact_email }}</span></p>
+            <p class="rounded-card bg-green-50 p-4">ได้รับชำระเงินออนไลน์แล้ว การจองยืนยันเรียบร้อย เราส่งอีเมลยืนยันพร้อมเลขจองไปที่ <span class="font-semibold break-words" data-email>{{ email_wbr($booking->contact_email) }}</span></p>
         @elseif ($status === 'confirmed')
-            <p class="rounded-card bg-green-50 p-4">ทีมงานตรวจยอดและยืนยันแล้ว เราส่งอีเมลยืนยันพร้อมเลขจองไปที่ <span class="font-semibold break-all">{{ $booking->contact_email }}</span></p>
+            <p class="rounded-card bg-green-50 p-4">ทีมงานตรวจยอดและยืนยันแล้ว เราส่งอีเมลยืนยันพร้อมเลขจองไปที่ <span class="font-semibold break-words" data-email>{{ email_wbr($booking->contact_email) }}</span></p>
         @elseif ($status !== 'pending')
             <div class="rounded-card bg-slate-100 p-4">
                 @if ($status === 'expired')
@@ -101,7 +101,7 @@
                 <x-ui.button :href="route('reserve')" block class="mt-3">จองใหม่</x-ui.button>
             </div>
         @elseif ($payment === 'submitted')
-            <p class="rounded-card bg-primary-50 p-4" role="status">เรารับสลิปแล้ว ขณะนี้รอทีมงานตรวจยอด เมื่อยืนยันแล้วจะส่งอีเมลไปที่ <span class="font-semibold break-all">{{ $booking->contact_email }}</span></p>
+            <p class="rounded-card bg-primary-50 p-4" role="status">เรารับสลิปแล้ว ขณะนี้รอทีมงานตรวจยอด เมื่อยืนยันแล้วจะส่งอีเมลไปที่ <span class="font-semibold break-words" data-email>{{ email_wbr($booking->contact_email) }}</span></p>
         @else
             @if ($payment === 'rejected')
                 @php($last = $booking->payments->first())

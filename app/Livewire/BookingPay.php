@@ -33,7 +33,7 @@ class BookingPay extends Component
 
     private function booking(): Booking
     {
-        return Booking::with('onlinePayments')->where('access_token', $this->token)->firstOrFail();
+        return Booking::with(['onlinePayments', 'legs.trip.route.origin', 'legs.trip.route.destination'])->where('access_token', $this->token)->firstOrFail();
     }
 
     /** เลือกวิธีจ่าย → สร้าง charge ฝั่งเซิร์ฟเวอร์ (ใบเดิมที่ยังใช้ได้จะถูกใช้ต่อ ไม่สร้างซ้ำ) */

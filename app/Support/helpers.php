@@ -24,3 +24,11 @@ if (! function_exists('thai_datetime')) {
         return $d ? thai_date($d).' '.Carbon::parse($d)->format('H:i') : '-';
     }
 }
+
+if (! function_exists('email_wbr')) {
+    /** อีเมลที่ตัดบรรทัดได้หลัง @ (ไม่ตัดกลางชื่อโดเมน เช่น "example.co / m") ผ่าน e() แล้ว ปลอดภัยต่อ XSS */
+    function email_wbr(?string $email): \Illuminate\Support\HtmlString
+    {
+        return new \Illuminate\Support\HtmlString(str_replace('@', '@<wbr>', e((string) $email)));
+    }
+}
