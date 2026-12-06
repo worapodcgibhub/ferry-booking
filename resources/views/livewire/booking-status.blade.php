@@ -68,10 +68,8 @@
 
         @include('livewire.partials.booking-ticket', ['booking' => $booking])
 
-        @php
-            $paidOnline = $booking->onlinePayments->first(fn ($p) => $p->status === 'verified');
-            $refundDue = $booking->onlinePayments->first(fn ($p) => in_array($p->status, ['refund_required', 'refunded'], true));
-        @endphp
+        @php($paidOnline = $booking->onlinePayments->first(fn ($p) => $p->status === 'verified'))
+        @php($refundDue = $booking->onlinePayments->first(fn ($p) => in_array($p->status, ['refund_required', 'refunded'], true)))
         @if ($refundDue)
             <div class="rounded-card border border-danger bg-danger-50 p-4" role="alert" data-refund-notice>
                 <p class="font-bold text-danger">ได้รับเงิน {{ number_format($refundDue->amount_baht) }} บาท แล้ว แต่ยืนยันการจองนี้ไม่ได้</p>
