@@ -398,3 +398,64 @@ it('ข้อ 11: production ไม่ตั้ง OMISE_WEBHOOK_SECRET → webh
     app()['env'] = $env;
     $post()->assertOk();
 });
+
+// ---------- หน้าตา (ขั้น 10.1) ----------
+
+it('หน้าจ่ายเงิน: มีสรุปเส้นทาง/วัน/เวลาทุกขา, ปุ่มจัดกลุ่ม "แอปธนาคาร" กับ "สแกน QR / โอนเงิน", ปุ่มบันทึกภาพ QR เมื่อมี QR', function () {
+    $out = Trip::where('departs_at', '>', now()->addDays(2))->orderBy('departs_at')->firstOrFail();
+    $ret = Trip::where('route_id', '!=', $out->route_id)->where('departs_at', '>', $out->arrives_at)->orderBy('departs_at')->first();
+    $b = app(BookingService::class)->create(['outbound_trip_id' => $out->id, 'return_trip_id' => $ret?->id, 'passengers' => 2, 'contact_name' => 'ก', 'contact_phone' => '0812345678',
+        'contact_email' => 'ui@example.test', 'idempotency_key' => bin2hex(random_bytes(8))]);
+
+    $html = $this->get(route('booking.pay', $b->access_token))->assertOk()->assertSee('ค่าโดยสารเรือ')->assertSee($out->route->label)
+        ->assertSee($out->departs_at->format('H:i').' น.')->assertSee('แอปธนาคาร')->assertSee('สแกน QR / โอนเงิน')->assertDontSee('data-save-qr', false)->getContent();
+    expect(strpos($html, 'data-group="bank"'))->toBeLessThan(strpos($html, 'data-group="qr"'));
+    if ($ret) {
+        expect($b->legs)->toHaveCount(2);
+        $this->get(route('booking.pay', $b->access_token))->assertSee($ret->route->label);
+    }
+
+    app(OnlinePaymentService::class)->start($b, 'promptpay');
+    $this->get(route('booking.pay', $b->access_token))->assertSee('data-save-qr', false)->assertSee('บันทึกภาพ QR')->assertSee('ใช้โทรศัพท์เครื่องนี้ชำระ');
+});
+
+it('หน้าสำเร็จ: อีเมลตัดบรรทัดหลัง @ (มี <wbr> ไม่ใช่ break-all) และ escape ปลอดภัย', function () {
+    $b = hBooking();
+    $p = app(OnlinePaymentService::class)->start($b, 'mobile_banking_scb');
+    $this->gw->settle($p->charge_id);
+    app(PaymentConfirmer::class)->sync($p);
+
+    $this->get(route('booking.pay', $b->access_token))->assertSee('h@<wbr>example.test', false)->assertDontSee('break-all', false);
+    expect((string) email_wbr('<b>x@y.z'))->toBe('&lt;b&gt;x@<wbr>y.z');
+});
+
+it('แอดมิน: จ่ายออนไลน์แล้ว ไม่ขึ้น "ลูกค้ายังไม่แจ้งโอน" (ขึ้น "ชำระออนไลน์" แทน) และไม่มีป้ายโหมดทดสอบซ้ำในหน้า', function () {
+    $b = hBooking();
+    $p = app(OnlinePaymentService::class)->start($b, 'promptpay');
+    $this->gw->settle($p->charge_id);
+    app(PaymentConfirmer::class)->sync($p);
+    $this->actingAs(hStaff());
+
+    $html = $this->get(route('admin.bookings.show', $b))->assertOk()->assertDontSee('ลูกค้ายังไม่แจ้งโอน')->assertSee('ชำระออนไลน์ (PromptPay QR)')->getContent();
+    expect(substr_count($html, 'data-test-mode'))->toBe(1);
+
+    // การจองที่ยังไม่จ่ายเลยยังขึ้นข้อความเดิม
+    $this->get(route('admin.bookings.show', hBooking(null, 1)))->assertSee('ลูกค้ายังไม่แจ้งโอน');
+});
+
+it('ข้อ 9: duplicate → อีเมลและหน้าสถานะบอกว่าการจองยืนยันแล้ว รายการชำระซ้ำจะได้รับเงินคืน (ไม่ขึ้น "ยืนยันไม่ได้")', function () {
+    $b = hBooking();
+    $p1 = app(OnlinePaymentService::class)->start($b, 'promptpay');
+    $p2 = app(OnlinePaymentService::class)->start($b, 'mobile_banking_scb');
+    $this->gw->settle($p1->charge_id);
+    $this->gw->settle($p2->charge_id);
+    app(PaymentConfirmer::class)->sync($p1);
+    app(PaymentConfirmer::class)->sync($p2);
+
+    $this->get(route('booking.show', $b->access_token))->assertSee('การจองยืนยันแล้ว รายการชำระซ้ำ')->assertDontSee('แต่ยืนยันการจองนี้ไม่ได้');
+    Mail::assertSent(PaymentRefundMail::class, function ($m) {
+        $html = $m->render();
+
+        return $m->reason === 'duplicate' && str_contains($html, 'การจองยืนยันแล้ว') && ! str_contains($html, 'แต่ยืนยันการจองนี้ไม่ได้') && str_contains($m->envelope()->subject, 'การจองยืนยันแล้ว');
+    });
+});
