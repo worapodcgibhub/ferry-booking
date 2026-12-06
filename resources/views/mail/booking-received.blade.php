@@ -19,7 +19,7 @@
                 <div>เลขบัญชี: <strong style="font-size:19px;">{{ $bank['account_no'] }}</strong></div>
             </div>
         @else
-            <div style="margin-top:8px;">กรุณาสอบถามช่องทางโอนเงินกับทีมงานก่อนโอน</div>
+            <div style="margin-top:8px;">ติดต่อร้านเพื่อรับเลขบัญชีก่อนโอนเงิน</div>
         @endif
     </div>
 

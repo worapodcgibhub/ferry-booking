@@ -87,13 +87,13 @@ it('อีเมลรับคำขอจอง: เลขจอง เที�
         ->toContain('แนบสลิป')->toContain(thai_datetime($b->expires_at))->toContain('#F4720C');
 });
 
-it('อีเมลรับคำขอจอง: ไม่ได้ตั้งค่าบัญชี ไม่แสดงบัญชี บอกให้สอบถามก่อนโอน', function () {
+it('อีเมลรับคำขอจอง: ไม่ได้ตั้งค่าบัญชี ไม่แสดงบัญชี บอกให้ติดต่อร้านเพื่อรับเลขบัญชี', function () {
     config(['ferry.bank' => ['name' => '', 'account_name' => '', 'account_no' => '']]);
     $b = mailBooking();
     $html = sentHtml(BookingReceivedMail::class);
 
     expectBookingDetails($html, $b);
-    expect($html)->not->toContain('เลขบัญชี')->not->toContain('999-9-99999-9')->toContain('สอบถามช่องทางโอนเงิน');
+    expect($html)->not->toContain('เลขบัญชี:')->not->toContain('999-9-99999-9')->toContain('ติดต่อร้านเพื่อรับเลขบัญชี');
 });
 
 it('อีเมลยืนยันการจอง: เลขจอง เที่ยว ผู้จอง ยอดรวม และวิธีชำระที่ตรวจแล้ว', function () {

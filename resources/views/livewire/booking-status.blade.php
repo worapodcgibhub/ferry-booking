@@ -131,7 +131,7 @@
                     <x-copy-box class="mt-3" :text="$bank['account_no']" label="คัดลอกเลขบัญชี" btn-class="btn-line w-full" />
                 </section>
             @else
-                <p class="rounded-card border border-orange/30 bg-orange-50 p-4">หน้านี้ยังไม่แสดงบัญชีรับโอน กรุณาสอบถามช่องทางโอนเงินกับทีมงานก่อนโอน ยอดที่ต้องชำระ <span class="font-bold">{{ number_format($booking->total_amount) }} บาท</span></p>
+                <p class="rounded-card border border-orange/30 bg-orange-50 p-4">ติดต่อร้านเพื่อรับเลขบัญชีก่อนโอนเงิน ยอดที่ต้องชำระ <span class="font-bold">{{ number_format($booking->total_amount) }} บาท</span></p>
             @endif
 
             @if ($open)
