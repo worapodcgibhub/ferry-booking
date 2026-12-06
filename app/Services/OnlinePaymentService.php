@@ -63,10 +63,19 @@ class OnlinePaymentService
             throw new BookingException('สร้างรายการชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         }
 
-        $payment->update([
+        // บันทึกผลเฉพาะแถวที่ยังเป็น creating: ถ้าระหว่างรอ Omise แถวนี้ถูกตัดสินว่าล้มไปแล้ว (เกิน 30 วินาที แล้วมีคำขอใหม่) ห้ามเขียนทับกลับเป็น pending
+        // ไม่งั้นจะมี charge จ่ายได้สองใบ ใบนี้ไม่แสดงให้ลูกค้า แต่เก็บเป็น abandoned ให้ระบบตรวจต่อ (ถ้าเผลอจ่ายจะยืนยัน/ทำเครื่องหมายคืนเงินตามปกติ)
+        $saved = OnlinePayment::whereKey($payment->id)->where('status', 'creating')->update([
             'charge_id' => $charge->id, 'status' => 'pending', 'gateway_status' => $charge->status,
             'expires_at' => $charge->expiresAt ?? $expiresAt,
         ]);
+        if ($saved !== 1) {
+            OnlinePayment::whereKey($payment->id)->update([
+                'charge_id' => $charge->id, 'status' => 'abandoned', 'gateway_status' => $charge->status, 'failure_code' => null,
+                'expires_at' => $charge->expiresAt ?? $expiresAt,
+            ]);
+            throw new BookingException('ระบบกำลังสร้างรายการชำระเงินใหม่ กรุณารอสักครู่แล้วกดชำระเงินอีกครั้ง');
+        }
 
         return $payment->fresh();
     }

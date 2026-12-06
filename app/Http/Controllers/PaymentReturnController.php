@@ -11,9 +11,16 @@ use App\Services\PaymentConfirmer;
  */
 class PaymentReturnController extends Controller
 {
+    /** อายุของ return_token (ชั่วโมง นับจากสร้างรายการชำระเงิน) */
+    public const TOKEN_HOURS = 24;
+
     public function __invoke(string $returnToken, PaymentConfirmer $confirmer)
     {
         $payment = OnlinePayment::where('return_token', $returnToken)->with('booking')->firstOrFail();
+        // โทเคนนี้ถูกส่งให้ธนาคาร/Omise (อยู่ในประวัติแอปธนาคาร) จึงใช้ได้ช่วงสั้นๆ หลังสร้างเท่านั้น เลยแล้วไม่พาไปหน้าจองเต็ม
+        if ($payment->created_at->lt(now()->subHours(self::TOKEN_HOURS))) {
+            return response()->view('payment-return-expired')->header('Cache-Control', 'no-store, private');
+        }
         $confirmer->sync($payment);
 
         return redirect()->route('booking.pay', ['token' => $payment->booking->access_token]);

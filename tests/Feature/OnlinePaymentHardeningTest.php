@@ -336,3 +336,46 @@ it('ข้อ 3: schedule ของ payments:reconcile มี withoutOverlapping
     $event = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())->first(fn ($e) => str_contains($e->command, 'payments:reconcile'));
     expect($event)->not->toBeNull()->and($event->withoutOverlapping)->toBeTrue();
 });
+
+// ---------- ข้อ 5/7: charge ซ้ำจากแถว creating ที่ถูกตัดสินว่าล้ม / return token อายุสั้น ----------
+
+it('ข้อ 5: แถว creating ที่ถูกตัดสินว่าล้ม (เกิน 30 วิ) แล้วคำขอเดิมเสร็จทีหลัง → ไม่เขียนทับเป็น pending (charge ที่จ่ายได้เหลือใบเดียว)', function () {
+    $b = hBooking();
+    $gw = new class extends FakePaymentGateway {
+        public $hook = null;
+        public function createCharge(array $request): \App\Payments\Charge
+        {
+            if ($h = $this->hook) {
+                $this->hook = null;
+                $h();
+            }
+
+            return parent::createCharge($request);
+        }
+    };
+    $this->app->instance(PaymentGateway::class, $gw);
+    $gw->hook = function () use ($b) {
+        Carbon::setTestNow(now()->addSeconds(31)); // คำขอแรกช้า
+        app(OnlinePaymentService::class)->start($b->fresh(), 'mobile_banking_scb'); // แท็บที่สองกดระหว่างนั้น
+    };
+
+    expect(fn () => app(OnlinePaymentService::class)->start($b, 'promptpay'))->toThrow(\App\Exceptions\BookingException::class);
+    Carbon::setTestNow();
+
+    expect(OnlinePayment::where('booking_id', $b->id)->where('status', 'pending')->count())->toBe(1)
+        ->and(OnlinePayment::where('booking_id', $b->id)->where('status', 'abandoned')->count())->toBe(1); // ใบช้าถูกเก็บไว้ตรวจต่อ
+});
+
+it('ข้อ 7: return token ใช้ได้ภายใน 24 ชม. แต่หลังจากนั้นไม่ redirect ไปหน้าจองเต็ม (ขึ้นหน้ากลางๆ)', function () {
+    $b = hBooking();
+    $p = app(OnlinePaymentService::class)->start($b, 'mobile_banking_scb');
+    $this->gw->settle($p->charge_id);
+
+    $this->get('/pay/return/'.$p->return_token)->assertRedirect(route('booking.pay', $b->access_token));
+
+    Carbon::setTestNow(now()->addHours(25));
+    $before = $this->gw->retrieves;
+    $this->get('/pay/return/'.$p->return_token)->assertOk()->assertSee('ตรวจสถานะการจองจากอีเมล')->assertDontSee($b->access_token)
+        ->assertHeader('Cache-Control');
+    expect($this->gw->retrieves)->toBe($before);
+});
