@@ -29,9 +29,23 @@ class Home extends Component
     {
         $island = $this->island();
         $this->islandSlug = $island?->slug;
-        $this->departDate ??= now()->toDateString();
-        $this->returnDate ??= Carbon::parse($this->departDate)->addDay()->toDateString();
+        // วันตั้งต้น = วันแรกที่มีรอบเปิดขายและยังไม่ออกเดินทาง (ไม่มีรอบเลย = ว่าง ให้ลูกค้าเลือกเอง)
+        $this->departDate ??= $this->firstBookableDate($island);
+        $this->returnDate ??= $this->departDate ? Carbon::parse($this->departDate)->addDay()->toDateString() : null;
         $this->syncRoute(null, null);
+    }
+
+    /** วันที่ (Y-m-d) ของรอบเปิดขายที่ใกล้ที่สุดที่ยังไม่ออกเดินทางในเส้นทางที่เปิดของเกาะนี้ ไม่มี = null */
+    private function firstBookableDate(?Island $island): ?string
+    {
+        if (! $island) {
+            return null;
+        }
+        $next = Trip::where('status', 'open')->where('departs_at', '>', now())
+            ->whereHas('route', fn ($q) => $q->where('is_active', true)->where('island_id', $island->id))
+            ->min('departs_at');
+
+        return $next ? Carbon::parse($next)->toDateString() : null;
     }
 
     /** เกาะที่เลือกอยู่ (ถ้าไม่มีหรือปิดอยู่ ใช้เกาะแรกที่เปิดให้บริการ) */
