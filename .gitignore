@@ -3,6 +3,8 @@
 .env
 .env.*
 !.env.example
+!deploy/.env.production.example
+!.env.example
 .env.backup
 .env.production
 
