@@ -52,7 +52,7 @@ class BookingStatus extends Component
             'transferredAt.before_or_equal' => 'เวลาที่โอนต้องไม่เป็นอนาคต',
             'slip.required' => 'กรุณาแนบสลิปการโอน',
             'slip.mimes' => 'ไฟล์สลิปต้องเป็น JPG, PNG หรือ PDF',
-            'slip.max' => 'ไฟล์สลิปต้องไม่เกิน '.(config('ferry.slip_max_kb') / 1024).' MB',
+            'slip.max' => 'ไฟล์ใหญ่เกิน '.(config('ferry.slip_max_kb') / 1024).' MB — ลองถ่ายภาพหน้าจอสลิปแทน ไฟล์จะเล็กกว่า',
         ]);
 
         try {

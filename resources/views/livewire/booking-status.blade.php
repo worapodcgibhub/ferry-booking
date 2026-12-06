@@ -106,7 +106,9 @@
             @endif
 
             @if ($open)
-                <form wire:submit="submitPayment" id="pay" class="space-y-4 rounded-card border border-slate-200 p-4">
+                <form wire:submit="submitPayment" id="pay" class="space-y-4 rounded-card border border-slate-200 p-4"
+                      x-data="{ maxBytes: {{ (int) config('ferry.slip_max_kb') * 1024 }}, tooBig: false, failed: false }"
+                      x-on:livewire-upload-start="failed = false" x-on:livewire-upload-error="failed = true">
                     <h2 class="text-title">แจ้งโอนและแนบสลิป</h2>
                     @if ($message)<div class="rounded-control bg-danger-50 p-3 font-semibold text-danger" role="alert">{{ $message }}</div>@endif
                     <x-ui.input label="ยอดที่โอน (บาท)" name="amount" type="number" min="1" inputmode="numeric" wire:model="amount" />
@@ -114,10 +116,14 @@
                     <div>
                         <label class="mb-1.5 block font-semibold" for="slip">สลิปการโอน</label>
                         <input id="slip" type="file" wire:model="slip" accept=".jpg,.jpeg,.png,.pdf" aria-describedby="slip-hint"
+                               x-on:change="tooBig = ($event.target.files[0]?.size ?? 0) > maxBytes; failed = false"
                                class="block w-full rounded-control border border-dashed border-slate-300 p-3 text-sm file:mr-3 file:rounded-small file:border-0 file:bg-primary-50 file:px-3 file:py-2 file:font-semibold file:text-primary focus-visible:outline-2 focus-visible:outline-primary">
                         <p id="slip-hint" class="mt-1 text-sm text-slate-500">ไฟล์ JPG, PNG หรือ PDF ขนาดไม่เกิน {{ config('ferry.slip_max_kb') / 1024 }} MB</p>
                         <p wire:loading wire:target="slip" class="text-sm text-slate-500" role="status">กำลังอัปโหลดสลิป…</p>
-                        @error('slip')<p class="err">{{ $message }}</p>@enderror
+                        {{-- ไฟล์ที่ถูกปฏิเสธตอนอัปโหลดทำให้ค่า slip ว่าง ถ้าให้เซิร์ฟเวอร์ตอบหลังกดส่งจะกลายเป็น "กรุณาแนบสลิป" จึงคงข้อความขนาดไฟล์ไว้ฝั่งหน้าจอ --}}
+                        <p class="err" role="alert" data-slip-too-big x-show="tooBig" x-cloak>ไฟล์ใหญ่เกิน {{ config('ferry.slip_max_kb') / 1024 }} MB — ลองถ่ายภาพหน้าจอสลิปแทน ไฟล์จะเล็กกว่า แล้วเลือกใหม่</p>
+                        <p class="err" role="alert" data-slip-upload-failed x-show="failed && !tooBig" x-cloak>อัปโหลดสลิปไม่สำเร็จ (ไฟล์อาจใหญ่เกิน {{ config('ferry.slip_max_kb') / 1024 }} MB หรือสัญญาณไม่ดี) ลองถ่ายภาพหน้าจอสลิปแทน ไฟล์จะเล็กกว่า แล้วลองใหม่</p>
+                        @error('slip')<p class="err" x-show="!tooBig && !failed">{{ $message }}</p>@enderror
                     </div>
                     <x-ui.button type="submit" variant="orange" block wire:loading.attr="disabled" wire:target="submitPayment,slip">ส่งสลิปแจ้งโอน</x-ui.button>
                 </form>

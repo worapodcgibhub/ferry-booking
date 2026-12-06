@@ -160,6 +160,6 @@ it('ถ้าเลี่ยงกฎขั้นอัปโหลดได้ 
     Livewire::test(BookingStatus::class, ['token' => $b->access_token])
         ->set('amount', $b->total_amount)->set('transferredAt', now()->subMinute()->format('Y-m-d\TH:i'))
         ->set('slip', UploadedFile::fake()->create('big.jpg', 5000, 'image/jpeg'))->assertHasNoErrors()
-        ->call('submitPayment')->assertHasErrors('slip')->assertSee('ไฟล์สลิปต้องไม่เกิน 4 MB');
+        ->call('submitPayment')->assertHasErrors('slip')->assertSee('ไฟล์ใหญ่เกิน 4 MB');
     expect($b->fresh()->payment_status)->toBe('unpaid')->and($b->payments()->count())->toBe(0);
 });
