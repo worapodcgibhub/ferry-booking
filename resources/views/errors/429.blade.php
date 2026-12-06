@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => 429, 'title' => 'ทำรายการถี่เกินไป', 'message' => 'มีการส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่'.(($s = (int) ($exception->getHeaders()['Retry-After'] ?? 0)) > 0 ? ' (ประมาณ '.($s >= 60 ? ceil($s / 60).' นาที' : $s.' วินาที').')' : ''), 'primary' => ['กลับหน้าแรก', url('/')], 'secondary' => null])

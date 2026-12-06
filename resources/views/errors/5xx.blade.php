@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => $exception->getStatusCode(), 'title' => 'ระบบขัดข้องชั่วคราว', 'message' => 'ขออภัย เกิดข้อผิดพลาดที่ฝั่งระบบ กรุณาลองใหม่อีกครั้งในอีกสักครู่', 'primary' => ['กลับหน้าแรก', url('/')], 'secondary' => null])

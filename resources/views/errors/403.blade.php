@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => 403, 'title' => 'ไม่มีสิทธิ์เข้าถึงหน้านี้', 'message' => ($m = trim((string) ($exception->getMessage() ?? ''))) !== '' && preg_match('/[ก-๙]/u', $m) ? $m : 'บัญชีของคุณไม่มีสิทธิ์เปิดหน้านี้', 'primary' => ['กลับหน้าแรก', url('/')], 'secondary' => null])

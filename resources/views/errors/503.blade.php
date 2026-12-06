@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => 503, 'title' => 'ปิดปรับปรุงระบบชั่วคราว', 'message' => 'ขณะนี้ระบบกำลังปรับปรุง กรุณากลับมาใหม่ในอีกสักครู่', 'primary' => ['โหลดหน้าใหม่', url()->current()], 'secondary' => null])

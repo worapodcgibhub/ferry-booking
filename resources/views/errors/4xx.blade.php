@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => $exception->getStatusCode(), 'title' => 'ทำรายการไม่สำเร็จ', 'message' => 'คำขอนี้ไม่สามารถดำเนินการได้ กรุณากลับหน้าแรกแล้วลองใหม่', 'primary' => ['กลับหน้าแรก', url('/')], 'secondary' => null])
