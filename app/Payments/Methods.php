@@ -10,6 +10,11 @@ final class Methods
 {
     public const ALL = [
         'mobile_banking_scb' => ['label' => 'แอป SCB Easy', 'kind' => 'redirect', 'expires' => false],
+        // ชื่อ type ยืนยันจากหน้าเอกสาร Omise แต่ละธนาคาร (KTB รับ expires_at แค่ 60 วินาที–30 นาทีจึงไม่ส่ง ใช้ค่าเริ่มต้นของ Omise)
+        'mobile_banking_kbank' => ['label' => 'แอป K PLUS (กสิกรไทย)', 'kind' => 'redirect', 'expires' => false],
+        'mobile_banking_bay' => ['label' => 'แอป KMA (กรุงศรี)', 'kind' => 'redirect', 'expires' => false],
+        'mobile_banking_bbl' => ['label' => 'แอป Bualuang mBanking (กรุงเทพ)', 'kind' => 'redirect', 'expires' => false],
+        'mobile_banking_ktb' => ['label' => 'แอป KTB NEXT (กรุงไทย)', 'kind' => 'redirect', 'expires' => false],
         'promptpay' => ['label' => 'PromptPay QR', 'kind' => 'qr', 'expires' => true],
     ];
 

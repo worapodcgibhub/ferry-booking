@@ -73,6 +73,14 @@ function summaryWizard(array $op): Wizard
 if (isset($opts['child'])) {
     $job = json_decode(base64_decode($opts['job']), true);
     config(['mail.default' => 'array']); // สคริปต์นี้ไม่ส่งอีเมลจริงไม่ว่า .env ตั้งอะไรไว้
+    // สถานการณ์ชำระเงินออนไลน์: gateway ปลอม (ไม่เรียก Omise จริง) ที่ตอบว่า charge เหล่านี้ "จ่ายสำเร็จแล้ว"
+    if (! empty($job['charges'])) {
+        $fake = new Tests\Support\FakePaymentGateway;
+        foreach ($job['charges'] as $c) {
+            $fake->charges[$c['id']] = new App\Payments\Charge($c['id'], 'successful', true, $c['amount'], 'THB', $c['metadata']);
+        }
+        app()->instance(App\Payments\PaymentGateway::class, $fake);
+    }
     // กดจ่ายซ้ำ: เปิดหน้าสรุปให้เสร็จก่อนเวลาเริ่มร่วม (ตอนเริ่มจึงเหลือแค่ pay() ที่แข่งกัน)
     $wizards = [];
     foreach ($job['ops'] as $i => $op) {
@@ -124,6 +132,15 @@ if (isset($opts['child'])) {
                     $res['r'] = 'OK';
                     $res['n'] = $svc->expireDue();
                     break;
+                case 'sync': // polling / ปุ่มตรวจสอบ / reconcile
+                    app(App\Services\PaymentConfirmer::class)->sync($op['pid']);
+                    $res['r'] = 'OK';
+                    break;
+                case 'return': // หน้ากลับจาก Omise (controller จริง)
+                    $resp = app(Illuminate\Contracts\Http\Kernel::class)->handle(Illuminate\Http\Request::create('/pay/return/'.$op['token']));
+                    $res['r'] = $resp->getStatusCode() === 302 ? 'OK' : 'ERROR';
+                    $res['m'] = 'status '.$resp->getStatusCode();
+                    break;
                 case 'expire_throttled':
                     $res['r'] = 'OK';
                     $res['n'] = $svc->expireDueThrottled();
@@ -153,8 +170,8 @@ $scenario = (string) ($opts['scenario'] ?? 'all');
 $driver = DB::connection()->getDriverName();
 $database = (string) DB::connection()->getDatabaseName();
 
-if (! in_array($scenario, ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay', 'expirenew', 'all'], true)) {
-    fwrite(STDERR, "scenario ต้องเป็น single | roundtrip | mixed | refnew | refsame | dupkey | duppay | expirenew | all\n");
+if (! in_array($scenario, ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay', 'expirenew', 'paidrace', 'paidlate', 'paidmulti', 'all'], true)) {
+    fwrite(STDERR, "scenario ต้องเป็น single | roundtrip | mixed | refnew | refsame | dupkey | duppay | expirenew | paidrace | paidlate | paidmulti | all\n");
     exit(2);
 }
 if (app()->environment('production') || ! in_array($driver, ['mariadb', 'mysql'], true) || ! str_ends_with($database, '_test')) {
@@ -524,12 +541,91 @@ function runExpireNew(int $round, int $processes, Route $r1, int $staffId): arra
     return [$pass, $t, $note];
 }
 
+// ------------------------ ชำระเงินออนไลน์ (Omise ปลอม) ------------------------
+/**
+ * paidrace  จ่ายสำเร็จ 1 charge: โปรเซสสลับ sync (polling/ปุ่ม/reconcile) กับหน้า return พร้อมกัน → ยืนยันครั้งเดียว ที่นั่งไม่เปลี่ยน ไม่มี error/ต้องคืนเงิน
+ * paidlate  การจองหมดเวลาและคืนที่นั่งแล้ว (รอบเหลือพอดีที่นั่งของการจองนี้) จ่ายสำเร็จพร้อมกับ "การจองใหม่" ที่แย่งที่นั่งเดียวกัน
+ *           → ผู้ชนะมีคนเดียว: ยืนยันการจองเดิม (การจองใหม่ถูกปฏิเสธ) หรือการจองใหม่ได้ที่ (การจองเดิม refund_required/no_seats) ห้ามเกินโควตา ห้ามเงียบ
+ * paidmulti จ่ายสำเร็จ 2 charge ของการจองเดียวพร้อมกัน → ยืนยันด้วยใบเดียว อีกใบ refund_required/duplicate ที่นั่งไม่เปลี่ยน
+ */
+function runPaid(string $kind, int $round, int $processes, Route $r1, int $staffId): array
+{
+    config(['services.omise.secret_key' => 'skey_test_race_not_a_real_key']);
+    $gw = new Tests\Support\FakePaymentGateway;
+    app()->forgetInstance(App\Services\PaymentConfirmer::class); // สร้างใหม่ด้วย gateway ปลอมด้านล่าง
+    app()->instance(App\Payments\PaymentGateway::class, $gw);
+
+    $pax = 2;
+    $day = ['paidrace' => 9, 'paidlate' => 10, 'paidmulti' => 11][$kind];
+    $capacity = $kind === 'paidlate' ? $pax : $pax * 4;
+    $trip = makeTrip($r1, now()->addDays($day)->startOfDay()->addHours(5)->addMinutes($round), $capacity);
+    $svc = app(BookingService::class);
+    $booking = $svc->create(['outbound_trip_id' => $trip->id, 'passengers' => $pax, 'contact_name' => 'paid', 'contact_phone' => '0811111111',
+        'contact_email' => 'paid@example.test', 'idempotency_key' => "{$kind}-{$round}-".bin2hex(random_bytes(4))]);
+
+    $pay = app(App\Services\OnlinePaymentService::class);
+    $payments = [$pay->start($booking, 'promptpay')];
+    if ($kind === 'paidmulti') {
+        $payments[] = $pay->start($booking, 'mobile_banking_scb'); // เปลี่ยนวิธี: ใบแรก abandoned แต่ยังถูก sync
+    }
+    $charges = array_map(fn ($p) => ['id' => $p->charge_id, 'amount' => (int) $p->amount_satang,
+        'metadata' => ['booking_id' => (string) $booking->id, 'payment_id' => (string) $p->id]], $payments);
+
+    if ($kind === 'paidlate') {
+        Booking::whereKey($booking->id)->update(['expires_at' => now()->subMinutes(5)]);
+        $svc->expireDue(); // คืนที่นั่งแล้ว รอบเหลือ $pax ที่พอดี
+    }
+
+    $jobs = [];
+    $competitors = 0;
+    for ($i = 1; $i <= $processes; $i++) {
+        $p = $payments[$i % count($payments)];
+        if ($kind === 'paidlate' && $i % 4 === 0) {
+            $competitors++;
+            $ops = [['type' => 'create', 'out' => $trip->id, 'ret' => null, 'pax' => $pax, 'key' => "paidlate-new-{$round}-{$i}"]];
+        } else {
+            $ops = [$i % 3 === 0 ? ['type' => 'return', 'token' => $p->return_token] : ['type' => 'sync', 'pid' => $p->id]];
+        }
+        $jobs[] = ['ops' => $ops, 'charges' => $charges];
+    }
+    $t = tally(spawnAll($jobs, $staffId));
+
+    $seats = (int) Trip::find($trip->id)->seats_taken;
+    $b = Booking::find($booking->id);
+    $rows = App\Models\OnlinePayment::whereIn('id', array_map(fn ($p) => $p->id, $payments))->get();
+    $verified = $rows->where('status', 'verified')->count();
+    $refund = $rows->where('status', 'refund_required');
+    $newBookings = Booking::where('id', '!=', $booking->id)->whereIn('id', BookingLeg::where('trip_id', $trip->id)->pluck('booking_id'))->whereNull('seats_released_at')->count();
+    $okState = false;
+    $why = '';
+    if ($kind === 'paidrace') {
+        $okState = $b->booking_status === 'confirmed' && $verified === 1 && $refund->count() === 0 && $seats === $pax;
+    } elseif ($kind === 'paidmulti') {
+        $okState = $b->booking_status === 'confirmed' && $verified === 1 && $refund->count() === 1 && $refund->first()->refund_reason === 'duplicate' && $seats === $pax;
+    } else { // paidlate: ผู้ชนะมีคนเดียว
+        $paidWins = $b->booking_status === 'confirmed' && $verified === 1 && $refund->count() === 0 && $newBookings === 0 && $seats === $pax;
+        $newWins = $b->booking_status === 'expired' && $verified === 0 && $refund->count() === 1 && $refund->first()->refund_reason === 'no_seats' && $newBookings === 1 && $seats === $pax;
+        $okState = $paidWins || $newWins;
+        $why = $paidWins ? 'จ่ายชนะ' : ($newWins ? 'จองใหม่ชนะ (ต้องคืนเงิน)' : '');
+    }
+    // error/ถูกปฏิเสธ: create ของ paidlate ถูกปฏิเสธได้ตามปกติ นอกนั้นต้องไม่มี error
+    $okReject = $kind === 'paidlate' ? $t['reject'] <= $competitors : $t['reject'] === 0;
+    $pass = $okState && $okReject && $t['error'] === 0 && ! $t['crashed'];
+    $note = $pass ? $why : sprintf('booking=%s verified=%d refund=%d(%s) newBookings=%d seats_taken=%d/%d ok=%d reject=%d error=%d %s', $b->booking_status, $verified,
+        $refund->count(), $refund->pluck('refund_reason')->implode(','), $newBookings, $seats, $pax, $t['ok'], $t['reject'], $t['error'], implode(' | ', array_merge($t['errors'], $t['crashed'])));
+
+    return [$pass, $t, $note];
+}
+
 // ---------------------------------- วนรอบ -----------------------------------
-$scenarios = $scenario === 'all' ? ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay', 'expirenew'] : [$scenario];
+$scenarios = $scenario === 'all' ? ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay', 'expirenew', 'paidrace', 'paidlate', 'paidmulti'] : [$scenario];
 $titles = ['single' => 'เที่ยวเดียวแย่งที่นั่งสุดท้าย', 'roundtrip' => '(ก) ไป–กลับพร้อมกัน ที่นั่งสุดท้ายของอีกขา', 'mixed' => '(ข) งานผสม ล็อกสลับลำดับ จอง/ยกเลิก/คืนที่นั่ง',
     'refnew' => 'เลขจอง (ก) คนละรอบ แถวตัวนับของวันยังไม่มี', 'refsame' => 'เลขจอง (ข) รอบเดียวกัน ที่นั่งไม่พอบางส่วน',
     'dupkey' => 'คำขอซ้ำพร้อมกัน key เดียวกัน (service)', 'duppay' => 'กดจ่ายซ้ำพร้อมกัน (Wizard::pay)',
-    'expirenew' => 'คืนที่นั่งการจองหมดเวลาพร้อมกับการจองใหม่ (รอบเต็ม)'];
+    'expirenew' => 'คืนที่นั่งการจองหมดเวลาพร้อมกับการจองใหม่ (รอบเต็ม)',
+    'paidrace' => 'จ่ายออนไลน์สำเร็จ: webhook/polling/หน้า return พร้อมกัน',
+    'paidlate' => 'จ่ายสำเร็จหลังหมดเวลา แย่งที่นั่งสุดท้ายกับการจองใหม่',
+    'paidmulti' => 'จ่ายสำเร็จสอง charge ของการจองเดียว (จ่ายซ้ำ)'];
 $started = microtime(true);
 
 foreach ($scenarios as $name) {
@@ -544,6 +640,7 @@ foreach ($scenarios as $name) {
             'refsame' => runRefSame($round, $processes, $r1, $staff->id),
             'dupkey', 'duppay' => runDuplicate($name, $round, $processes, $r1, $staff->id),
             'expirenew' => runExpireNew($round, $processes, $r1, $staff->id),
+            'paidrace', 'paidlate', 'paidmulti' => runPaid($name, $round, $processes, $r1, $staff->id),
         };
         $agg[$pass ? 'pass' : 'fail']++;
         foreach (['ok', 'reject', 'error', 'retries', 'deadlock'] as $k) {
