@@ -14,8 +14,19 @@ function day(int $n): string
     return now()->addDays($n)->toDateString();
 }
 
+/** วันตั้งต้นของหน้าแรก = วันแรกที่มีรอบเปิดขายและยังไม่ออกเดินทาง (ดู HomeDefaultDateTest) */
+function firstSaleDay(): string
+{
+    return substr((string) \App\Models\Trip::where('status', 'open')->where('departs_at', '>', now())->min('departs_at'), 0, 10);
+}
+
+function dayAfter(string $date, int $n = 1): string
+{
+    return \Illuminate\Support\Carbon::parse($date)->addDays($n)->toDateString();
+}
+
 it('ค่าเริ่มต้นตอนโหลดหน้า: วันกลับ = วันไป+1 และยังไม่ถือว่าผู้ใช้แตะ', function () {
-    Livewire::test(Home::class)->assertSet('departDate', day(0))->assertSet('returnDate', day(1))->assertSet('returnTouched', false);
+    Livewire::test(Home::class)->assertSet('departDate', firstSaleDay())->assertSet('returnDate', dayAfter(firstSaleDay()))->assertSet('returnTouched', false);
 });
 
 it('ช่องวันกลับมี min เท่ากับวันไป และเปลี่ยนตามเมื่อเลือกวันไปใหม่', function () {
@@ -54,7 +65,7 @@ it('ยังอนุญาตให้กลับวันเดียวก�
 
 it('สลับเที่ยวเดียว→ไป-กลับ ตอนยังไม่แตะวันกลับ: วันกลับ = วันไป+1', function () {
     Livewire::test(Home::class)->set('tripType', 'oneway')->set('departDate', day(30))
-        ->assertSet('returnDate', day(1))                                // โหมดเที่ยวเดียวไม่แตะวันกลับ
+        ->assertSet('returnDate', dayAfter(firstSaleDay()))              // โหมดเที่ยวเดียวไม่แตะวันกลับ
         ->set('tripType', 'round')->assertSet('returnDate', day(31));
 });
 
