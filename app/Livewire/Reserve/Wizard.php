@@ -870,7 +870,10 @@ class Wizard extends Component
 
     private function showBooking(Booking $booking)
     {
-        return $this->redirectRoute('booking.show', ['token' => $booking->access_token]);
+        // เปิดชำระออนไลน์ (มีคีย์ Omise) → หน้าเลือกวิธีจ่าย ไม่เปิด → หน้าสถานะเดิม (โอน+สลิป) การจองถูกสร้างและกันที่นั่งเสร็จแล้วก่อนถึงตรงนี้
+        $route = \App\Payments\Methods::enabled() && $booking->isOpenForPayment() ? 'booking.pay' : 'booking.show';
+
+        return $this->redirectRoute($route, ['token' => $booking->access_token]);
     }
 
     /**

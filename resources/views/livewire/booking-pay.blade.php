@@ -1,0 +1,108 @@
+@php
+    $status = $booking->booking_status;
+    $payable = $booking->isOpenForPayment();
+    $failure = fn ($p) => match (true) {
+        $p->status === 'expired' => 'รายการชำระเงินหมดอายุแล้ว',
+        $p->failure_code === 'insufficient_balance' => 'ยอดเงินไม่พอหรือเกินวงเงินของช่องทางนี้',
+        $p->failure_code === 'payment_cancelled' => 'การชำระเงินถูกยกเลิก',
+        $p->failure_code === 'timeout' => 'หมดเวลารออนุมัติการชำระเงิน',
+        default => 'ชำระเงินไม่สำเร็จ',
+    };
+    $left = $booking->expires_at ? max(0, (int) now()->diffInSeconds($booking->expires_at, false)) : 0;
+    $qrLeft = $active?->expires_at ? max(0, (int) now()->diffInSeconds($active->expires_at, false)) : $left;
+@endphp
+<div class="flex min-h-dvh flex-col" @if ($active) wire:poll.4s="refresh" @endif>
+    <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+        <a href="{{ route('home') }}" class="flex items-center gap-2 rounded-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            <x-ship-logo class="size-8" />
+            <span class="text-title">เรือไปเกาะ</span>
+        </a>
+        <a href="{{ route('booking.show', $booking->access_token) }}" class="rounded-small text-sm font-semibold text-primary underline focus-visible:outline-2 focus-visible:outline-primary">สถานะการจอง</a>
+    </header>
+
+    @if ($testMode)
+        <div data-test-mode-badge class="bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-800" role="note">โหมดทดสอบ ไม่มีการตัดเงินจริง</div>
+    @endif
+
+    <div class="flex-1 space-y-4 px-4 py-5">
+        @if ($status === 'confirmed')
+            <h1 class="text-2xl font-bold text-green">ชำระเงินสำเร็จ ยืนยันการจองแล้ว</h1>
+            <p class="rounded-card bg-green-50 p-4" role="status">เรารับชำระเงินของเลขจอง <span class="font-bold">{{ $booking->reference }}</span> แล้ว และส่งอีเมลยืนยันไปที่ <span class="font-semibold break-all">{{ $booking->contact_email }}</span> มาถึงท่าก่อนเรือออกอย่างน้อย 30 นาที</p>
+            <x-ui.button :href="route('booking.show', $booking->access_token)" block>ดูรายละเอียดการจอง</x-ui.button>
+        @elseif ($refund)
+            <h1 class="text-2xl font-bold text-danger">ได้รับเงินแล้ว แต่ยืนยันการจองไม่ได้</h1>
+            <div class="rounded-card border border-danger bg-danger-50 p-4" role="alert" data-refund-notice>
+                <p class="font-semibold">{{ \App\Models\OnlinePayment::REFUND_REASONS[$refund->refund_reason] ?? 'ต้องตรวจสอบการชำระเงิน' }}</p>
+                @if ($refund->status === 'refunded')
+                    <p class="mt-1">ทีมงานคืนเงิน {{ number_format($refund->amount_baht) }} บาท ให้คุณแล้วเมื่อ {{ thai_datetime($refund->refunded_at) }} น.</p>
+                @else
+                    <p class="mt-1">ทีมงานจะคืนเงิน {{ number_format($refund->amount_baht) }} บาท ให้คุณเต็มจำนวน ไม่ต้องจ่ายซ้ำ เรากำลังส่งอีเมลแจ้งไปที่ <span class="break-all">{{ $booking->contact_email }}</span></p>
+                @endif
+            </div>
+            <x-ui.button :href="route('reserve')" block>จองใหม่</x-ui.button>
+        @elseif ($status !== 'pending')
+            <h1 class="text-2xl font-bold">{{ $status === 'expired' ? 'หมดเวลาการจอง' : 'การจองถูกยกเลิก' }}</h1>
+            <p class="rounded-card bg-slate-100 p-4">{{ $status === 'expired' ? 'การจองนี้หมดเวลาและระบบคืนที่นั่งแล้ว' : 'การจองนี้ถูกยกเลิกแล้ว' }} หากคุณเพิ่งชำระเงินไปแล้ว ระบบจะตรวจสอบและแจ้งผลทางอีเมล</p>
+            <x-ui.button :href="route('reserve')" block>จองใหม่</x-ui.button>
+        @elseif ($booking->payment_status === 'submitted')
+            <h1 class="text-2xl font-bold">แจ้งโอนแล้ว รอตรวจยอด</h1>
+            <p class="rounded-card bg-primary-50 p-4">คุณส่งสลิปการโอนไว้แล้ว ทีมงานกำลังตรวจยอด</p>
+            <x-ui.button :href="route('booking.show', $booking->access_token)" block>ดูสถานะการจอง</x-ui.button>
+        @else
+            <div>
+                <h1 class="text-2xl font-bold">ชำระเงิน</h1>
+                <p class="mt-1 text-slate-600">เลขจอง <span class="font-semibold text-navy">{{ $booking->reference }}</span> · {{ $booking->passengers }} คน</p>
+                <p class="mt-2 text-3xl font-bold text-primary tabular-nums" data-amount>{{ number_format($booking->total_amount) }} บาท</p>
+            </div>
+
+            @if ($error)<div class="rounded-control bg-danger-50 p-3 font-semibold text-danger" role="alert" data-pay-error>{{ $error }}</div>@endif
+            @if ($info)<div class="rounded-control bg-primary-50 p-3" role="status">{{ $info }}</div>@endif
+
+            @if ($active)
+                @if ($active->method === 'promptpay')
+                    <section class="space-y-3 rounded-card border-2 border-primary p-4 text-center" data-promptpay>
+                        <h2 class="text-title">สแกน QR ด้วยแอปธนาคาร</h2>
+                        <img src="{{ route('booking.pay.qr', ['token' => $booking->access_token, 'payment' => $active->id]) }}" alt="QR PromptPay สำหรับชำระ {{ number_format($booking->total_amount) }} บาท" width="240" height="240" class="mx-auto size-60 rounded-control border border-slate-200 bg-white p-2">
+                        <x-ui.countdown :seconds="$qrLeft" label="QR หมดอายุใน" note="ชำระแล้วหน้านี้จะอัปเดตเอง ไม่ต้องกดอะไร" />
+                    </section>
+                @else
+                    <section class="space-y-3 rounded-card border-2 border-primary p-4" data-mobile-banking>
+                        <h2 class="text-title">{{ $active->method_label }}</h2>
+                        <p>กดปุ่มด้านล่างเพื่อไปอนุมัติการชำระเงินในแอปธนาคาร เสร็จแล้วระบบจะพากลับมาที่หน้านี้</p>
+                        <x-ui.button variant="orange" block wire:click="goToBank({{ $active->id }})" wire:loading.attr="disabled">ไปอนุมัติที่แอปธนาคาร</x-ui.button>
+                        <x-ui.countdown :seconds="$left" label="ถือที่นั่งไว้ให้อีก" note="ถ้าชำระไม่ทัน ที่นั่งอาจถูกคืนและต้องจองใหม่" />
+                    </section>
+                @endif
+                <x-ui.button variant="outline" block wire:click="check" wire:loading.attr="disabled">ตรวจสอบสถานะ</x-ui.button>
+                <p class="text-center text-sm text-slate-500">ปิดหน้านี้แล้วกลับมาทีหลังได้ ที่ลิงก์เดิมในอีเมล</p>
+            @endif
+
+            @if ($last && ! $active)
+                <div class="rounded-card border border-danger bg-danger-50 p-4" role="alert" data-pay-failed>
+                    <p class="font-bold text-danger">{{ $failure($last) }}</p>
+                    <p class="mt-1 text-sm">ลองใหม่หรือเลือกวิธีอื่นได้ ไม่ต้องจองใหม่ ที่นั่งยังถูกกันไว้ให้</p>
+                </div>
+            @endif
+
+            @if ($payable)
+                <section class="space-y-3" aria-label="เลือกวิธีชำระเงิน">
+                    <h2 class="text-title">{{ $active ? 'เปลี่ยนวิธีชำระเงิน' : 'เลือกวิธีชำระเงิน' }}</h2>
+                    @foreach ($methods as $key => $m)
+                        @continue($active && $active->method === $key)
+                        <x-ui.button :variant="$active ? 'outline' : 'primary'" block wire:click="choose('{{ $key }}')" wire:loading.attr="disabled" data-method="{{ $key }}">{{ $m['label'] }}</x-ui.button>
+                    @endforeach
+                    @if (! $methods)
+                        <p class="rounded-card bg-slate-100 p-4">ขณะนี้ยังไม่เปิดชำระเงินออนไลน์ กรุณาโอนเงินและแนบสลิป</p>
+                    @endif
+                    <x-ui.button :href="route('booking.show', $booking->access_token).'#pay'" variant="outline" block data-method="transfer">โอนเงินและแนบสลิป</x-ui.button>
+                </section>
+                @if (! $active)
+                    <x-ui.countdown :seconds="$left" label="ถือที่นั่งไว้ให้อีก" note="ถ้าไม่ชำระภายในเวลานี้ ระบบจะคืนที่นั่ง" />
+                @endif
+            @endif
+        @endif
+
+        <x-contact-line />
+        <p class="text-center text-sm text-slate-500">ลิงก์หน้านี้เป็นของคุณคนเดียว อย่าแชร์ให้ผู้อื่น</p>
+    </div>
+</div>

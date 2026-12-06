@@ -34,7 +34,7 @@ class BookingStatus extends Component
     /** เข้าถึงด้วยลิงก์เฉพาะรายการ (token ยาวสุ่ม) เท่านั้น เลขจองอย่างเดียวเปิดไม่ได้ */
     private function booking(): Booking
     {
-        return Booking::with(['legs.trip.route.origin', 'legs.trip.route.destination', 'payments'])
+        return Booking::with(['legs.trip.route.origin', 'legs.trip.route.destination', 'payments', 'onlinePayments'])
             ->where('access_token', $this->token)->firstOrFail();
     }
 

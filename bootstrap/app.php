@@ -12,7 +12,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['owner' => \App\Http\Middleware\EnsureOwner::class]);
+        $middleware->alias(['owner' => \App\Http\Middleware\EnsureOwner::class, 'nostore' => \App\Http\Middleware\NoStore::class]);
+        // webhook ของ Omise ไม่มี CSRF token (ไม่เชื่อ payload อยู่แล้ว ดู OmiseWebhookController)
+        $middleware->validateCsrfTokens(except: ['webhooks/omise']);
         // header ความปลอดภัยพื้นฐานทุกคำตอบ (nosniff, SAMEORIGIN, Referrer-Policy, Permissions-Policy) ไม่มี CSP/HSTS ตั้งใจ
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
         $middleware->redirectGuestsTo(fn () => route('login'));

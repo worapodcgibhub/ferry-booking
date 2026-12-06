@@ -9,7 +9,7 @@ use Illuminate\Mail\Mailables\Envelope;
 
 class BookingConfirmedMail extends Mailable
 {
-    public function __construct(public Booking $booking) {}
+    public function __construct(public Booking $booking, public bool $online = false) {}
 
     public function envelope(): Envelope
     {

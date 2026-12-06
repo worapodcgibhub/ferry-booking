@@ -68,7 +68,21 @@
 
         @include('livewire.partials.booking-ticket', ['booking' => $booking])
 
-        @if ($status === 'confirmed')
+        @php
+            $paidOnline = $booking->onlinePayments->first(fn ($p) => $p->status === 'verified');
+            $refundDue = $booking->onlinePayments->first(fn ($p) => in_array($p->status, ['refund_required', 'refunded'], true));
+        @endphp
+        @if ($refundDue)
+            <div class="rounded-card border border-danger bg-danger-50 p-4" role="alert" data-refund-notice>
+                <p class="font-bold text-danger">ได้รับเงิน {{ number_format($refundDue->amount_baht) }} บาท แล้ว แต่ยืนยันการจองนี้ไม่ได้</p>
+                <p class="mt-1">{{ \App\Models\OnlinePayment::REFUND_REASONS[$refundDue->refund_reason] ?? 'ต้องตรวจสอบการชำระเงิน' }}</p>
+                <p class="mt-1">{{ $refundDue->status === 'refunded' ? 'ทีมงานคืนเงินให้คุณแล้วเมื่อ '.thai_datetime($refundDue->refunded_at).' น.' : 'ทีมงานจะคืนเงินให้เต็มจำนวน ไม่ต้องจ่ายซ้ำ' }}</p>
+            </div>
+        @endif
+
+        @if ($status === 'confirmed' && $paidOnline)
+            <p class="rounded-card bg-green-50 p-4">ได้รับชำระเงินออนไลน์แล้ว การจองยืนยันเรียบร้อย เราส่งอีเมลยืนยันพร้อมเลขจองไปที่ <span class="font-semibold break-all">{{ $booking->contact_email }}</span></p>
+        @elseif ($status === 'confirmed')
             <p class="rounded-card bg-green-50 p-4">ทีมงานตรวจยอดและยืนยันแล้ว เราส่งอีเมลยืนยันพร้อมเลขจองไปที่ <span class="font-semibold break-all">{{ $booking->contact_email }}</span></p>
         @elseif ($status !== 'pending')
             <div class="rounded-card bg-slate-100 p-4">
@@ -88,6 +102,14 @@
                     <p class="font-bold text-danger">ทีมงานแจ้งว่ายอดไม่ตรง / ขอหลักฐานใหม่</p>
                     @if ($last?->review_note)<p class="mt-1">เหตุผล: {{ $last->review_note }}</p>@endif
                 </div>
+            @endif
+
+            @if ($open && \App\Payments\Methods::enabled())
+                <section class="rounded-card border-2 border-primary p-4" data-pay-online>
+                    <h2 class="text-title">ชำระเงินออนไลน์</h2>
+                    <p class="mt-1 text-slate-600">PromptPay หรือแอปธนาคาร ยืนยันการจองอัตโนมัติเมื่อชำระสำเร็จ</p>
+                    <x-ui.button :href="route('booking.pay', $booking->access_token)" variant="orange" block class="mt-3">ชำระเงินออนไลน์</x-ui.button>
+                </section>
             @endif
 
             @if ($bank)

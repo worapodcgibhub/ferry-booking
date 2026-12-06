@@ -3,8 +3,12 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\SlipController;
 use App\Livewire\Admin;
+use App\Http\Controllers\OmiseWebhookController;
+use App\Http\Controllers\PaymentQrController;
+use App\Http\Controllers\PaymentReturnController;
 use App\Livewire\BookingFlow;
 use App\Livewire\BookingLookup;
+use App\Livewire\BookingPay;
 use App\Livewire\BookingStatus;
 use App\Livewire\Home;
 use App\Livewire\Reserve;
@@ -17,6 +21,14 @@ Route::get('/book', BookingFlow::class)->name('book')->middleware(\App\Http\Midd
 Route::get('/booking-lookup', BookingLookup::class)->name('booking.lookup');
 Route::get('/booking/{token}', BookingStatus::class)->name('booking.show')->where('token', '[A-Za-z0-9]{48}');
 Route::get('/booking/{token}/slip', [SlipController::class, 'forCustomer'])->name('booking.slip')->where('token', '[A-Za-z0-9]{48}');
+
+// ---- ชำระเงินออนไลน์ (Omise) ---- หน้าจ่าย/ภาพ QR/หน้ากลับไม่แคช; webhook ยกเว้น CSRF (bootstrap/app.php) และมี rate limit
+Route::get('/booking/{token}/pay', BookingPay::class)->name('booking.pay')->where('token', '[A-Za-z0-9]{48}')->middleware('nostore');
+Route::get('/booking/{token}/pay/{payment}/qr', PaymentQrController::class)->name('booking.pay.qr')
+    ->where('token', '[A-Za-z0-9]{48}')->whereNumber('payment')->middleware(['nostore', 'throttle:60,1']);
+Route::get('/pay/return/{returnToken}', PaymentReturnController::class)->name('payment.return')
+    ->where('returnToken', '[A-Za-z0-9]{40}')->middleware(['nostore', 'throttle:60,1']);
+Route::post('/webhooks/omise', OmiseWebhookController::class)->name('webhooks.omise')->middleware('throttle:120,1');
 
 // Wizard จองเรือแบบใหม่ (mobile-first)
 Route::get('/reserve', Reserve\Wizard::class)->name('reserve');

@@ -35,6 +35,7 @@ class Booking extends Model
 
     public function legs() { return $this->hasMany(BookingLeg::class)->orderBy('id'); }
     public function payments() { return $this->hasMany(Payment::class)->latest('id'); }
+    public function onlinePayments() { return $this->hasMany(OnlinePayment::class)->latest('id'); }
 
     public function getBookingStatusLabelAttribute(): string { return self::BOOKING_LABELS[$this->booking_status] ?? $this->booking_status; }
     public function getPaymentStatusLabelAttribute(): string { return self::PAYMENT_LABELS[$this->payment_status] ?? $this->payment_status; }

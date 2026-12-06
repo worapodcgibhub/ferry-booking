@@ -188,13 +188,13 @@ class BookingService
      * ส่งแบบ sync หลัง commit แล้วเท่านั้น (ไม่พึ่ง queue worker) ถ้าส่งไม่สำเร็จ: report() จดลงหมายเหตุภายในของการจอง
      * ให้เจ้าหน้าที่เห็นในหลังบ้าน แล้วคืน false โดยไม่โยนต่อ การจอง/การยืนยันยังสำเร็จตามปกติ
      *
-     * @param  class-string<BookingReceivedMail|BookingConfirmedMail>  $mail
+     * @param  class-string  $mail  Mailable ที่รับ (Booking, ...$extra) public เพราะ PaymentConfirmer ส่งอีเมลหลังยืนยันด้วยการจ่ายออนไลน์
      */
-    private function sendMail(Booking $booking, string $mail, string $label): bool
+    public function sendMail(Booking $booking, string $mail, string $label, mixed ...$extra): bool
     {
         try {
             Mail::to($booking->contact_email)->send(new $mail(
-                $booking->fresh(['legs.trip.route.origin', 'legs.trip.route.destination'])
+                $booking->fresh(['legs.trip.route.origin', 'legs.trip.route.destination']), ...$extra
             ));
 
             return true;
@@ -253,6 +253,23 @@ class BookingService
             $label = $direction === 'return' ? 'ขากลับ' : 'ขาไป';
             throw new BookingException("รอบเรือ{$label}ที่นั่งไม่เพียงพอหรือปิดจองแล้ว กรุณาเลือกรอบใหม่", $direction);
         }
+    }
+
+    /**
+     * ใช้เฉพาะการจ่ายออนไลน์ที่สำเร็จ "หลังหมดเวลาถือที่นั่งเอง" (booking_status = expired): กันที่นั่งใหม่ทุกขาแบบ atomic เดียวกับตอนจอง
+     * ต้องเรียกในธุรกรรมที่ล็อกขาและรอบเรือไว้แล้ว (ลำดับเดียวกับ release) โยน BookingException ถ้ารอบเต็ม/ปิด/เส้นทางปิด
+     * ธุรกรรมย่อยย้อนกลับที่นั่งที่กันไปแล้วทั้งหมด ผู้เรียกเป็นคนตั้งสถานะการจองต่อเมื่อสำเร็จ
+     */
+    public function retakeSeatsForPaidBooking(Booking $booking): void
+    {
+        DB::transaction(function () use ($booking) {
+            $legs = BookingLeg::where('booking_id', $booking->id)->orderBy('trip_id')->get();
+            foreach ($legs as $leg) {
+                $trip = Trip::with('route')->findOrFail($leg->trip_id);
+                $this->assertRouteActive($trip, $leg->direction);
+                $this->takeSeats($trip, (int) $leg->passengers, $leg->direction);
+            }
+        });
     }
 
     /** คืนที่นั่งครบทุกขา "ครั้งเดียว" ไม่ว่าจะถูกเรียกซ้ำกี่ครั้ง */
