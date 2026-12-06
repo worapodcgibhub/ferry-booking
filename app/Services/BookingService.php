@@ -20,6 +20,9 @@ use Illuminate\Support\Str;
 
 class BookingService
 {
+    /** ข้อความในหมายเหตุภายในเมื่อส่งอีเมลไม่สำเร็จ หลังบ้านใช้ข้อความนี้ตัดสินว่าจะขึ้นคำเตือนหรือไม่ */
+    public const MAIL_FAILED = 'ส่งอีเมลไม่สำเร็จ ติดต่อลูกค้าเอง';
+
     public function __construct(private PriceCalculator $prices, private BookingReference $references) {}
 
     /**
@@ -118,7 +121,7 @@ class BookingService
                 return $booking->fresh('legs');
             }, 3); // ชนกันกับคำขออื่น (deadlock) ให้ลองใหม่ได้สูงสุด 3 ครั้ง
 
-            $this->sendReceivedMail($created);
+            $this->sendMail($created, BookingReceivedMail::class, 'อีเมลรับคำขอจอง');
 
             return $created;
         } catch (UniqueConstraintViolationException|BookingException $e) {
@@ -179,13 +182,35 @@ class BookingService
         return $out;
     }
 
-    /** ส่งหลัง commit แล้วเท่านั้น ถ้าส่งไม่สำเร็จให้บันทึก log และการจองยังสำเร็จตามปกติ */
-    private function sendReceivedMail(Booking $booking): void
+    /**
+     * ส่งแบบ sync หลัง commit แล้วเท่านั้น (ไม่พึ่ง queue worker) ถ้าส่งไม่สำเร็จ: report() จดลงหมายเหตุภายในของการจอง
+     * ให้เจ้าหน้าที่เห็นในหลังบ้าน แล้วคืน false โดยไม่โยนต่อ การจอง/การยืนยันยังสำเร็จตามปกติ
+     *
+     * @param  class-string<BookingReceivedMail|BookingConfirmedMail>  $mail
+     */
+    private function sendMail(Booking $booking, string $mail, string $label): bool
     {
         try {
-            Mail::to($booking->contact_email)->send(new BookingReceivedMail(
+            Mail::to($booking->contact_email)->send(new $mail(
                 $booking->fresh(['legs.trip.route.origin', 'legs.trip.route.destination'])
             ));
+
+            return true;
+        } catch (\Throwable $e) {
+            report($e);
+            $this->noteMailFailure($booking, $label);
+
+            return false;
+        }
+    }
+
+    /** ต่อท้ายหมายเหตุเดิม ถ้าจดไม่ได้ก็แค่ report() ห้ามทำให้คำขอล้ม */
+    private function noteMailFailure(Booking $booking, string $label): void
+    {
+        try {
+            $note = self::MAIL_FAILED." ({$label} ".thai_datetime(now()).' น.)';
+            $old = (string) Booking::whereKey($booking->id)->value('staff_note');
+            Booking::whereKey($booking->id)->update(['staff_note' => ltrim($old."\n".$note)]);
         } catch (\Throwable $e) {
             report($e);
         }
@@ -303,8 +328,11 @@ class BookingService
         });
     }
 
-    /** ทีมงานยืนยันหลังตรวจว่าเงินเข้าบัญชีแล้ว (ยืนยันได้แม้เลยเวลาโอน ถ้ามีสลิปส่งทัน) */
-    public function confirm(Booking $booking, User $by): void
+    /**
+     * ทีมงานยืนยันหลังตรวจว่าเงินเข้าบัญชีแล้ว (ยืนยันได้แม้เลยเวลาโอน ถ้ามีสลิปส่งทัน)
+     * คืน false เมื่อยืนยันแล้วแต่ส่งอีเมลยืนยันไม่สำเร็จ
+     */
+    public function confirm(Booking $booking, User $by): bool
     {
         DB::transaction(function () use ($booking, $by) {
             $claimed = Booking::where('id', $booking->id)
@@ -320,7 +348,7 @@ class BookingService
                 ->update(['status' => 'verified', 'reviewed_by' => $by->id, 'reviewed_at' => now()]);
         });
 
-        Mail::to($booking->contact_email)->send(new BookingConfirmedMail($booking->fresh(['legs.trip.route.origin', 'legs.trip.route.destination'])));
+        return $this->sendMail($booking, BookingConfirmedMail::class, 'อีเมลยืนยันการจอง');
     }
 
     /** ยอดไม่ตรง: บันทึกเหตุผลและเปิดให้ลูกค้าส่งหลักฐานใหม่ */

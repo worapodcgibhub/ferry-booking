@@ -8,6 +8,9 @@
 
     @if ($flash)<div class="mb-3 rounded-control bg-green-50 p-3 font-semibold text-green-800">{{ $flash }}</div>@endif
     @if ($error)<div class="mb-3 rounded-control bg-danger-50 p-3 font-semibold text-danger">{{ $error }}</div>@endif
+    @if (str_contains((string) $b->staff_note, \App\Services\BookingService::MAIL_FAILED))
+        <div role="alert" class="mb-3 rounded-control bg-amber-100 p-3 font-semibold text-amber-800">{{ \App\Services\BookingService::MAIL_FAILED }} (ดูว่าเป็นฉบับไหนในหมายเหตุทีมงาน)</div>
+    @endif
 
     <div class="grid gap-4 lg:grid-cols-2">
         <div class="card p-4">
@@ -23,7 +26,7 @@
                 </div>
             @endforeach
             <p class="mt-3 text-lg font-extrabold">ยอดรวม <span class="text-danger">{{ number_format($b->total_amount) }} บาท</span> ({{ $b->passengers }} คน)</p>
-            @if ($b->staff_note)<p class="mt-2 text-sm">หมายเหตุทีมงาน: {{ $b->staff_note }}</p>@endif
+            @if ($b->staff_note)<p class="mt-2 whitespace-pre-line text-sm">หมายเหตุทีมงาน: {{ $b->staff_note }}</p>@endif
         </div>
 
         <div class="card p-4">

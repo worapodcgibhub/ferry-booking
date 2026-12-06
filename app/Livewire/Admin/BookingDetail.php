@@ -34,8 +34,9 @@ class BookingDetail extends Component
     {
         $this->error = $this->flash = null;
         try {
-            $fn(app(BookingService::class), $this->booking());
-            $this->flash = $ok;
+            // ถ้า $fn คืนข้อความมา ใช้ข้อความนั้นแทน $ok
+            $message = $fn(app(BookingService::class), $this->booking());
+            $this->flash = is_string($message) ? $message : $ok;
             if ($clear) {
                 $this->{$clear} = '';
             }
@@ -46,7 +47,10 @@ class BookingDetail extends Component
 
     public function confirm(): void
     {
-        $this->run(fn ($s, $b) => $s->confirm($b, auth()->user()), 'ยืนยันการจองแล้ว และบันทึกอีเมลยืนยันลง log (โหมดทดสอบ)');
+        $this->run(
+            fn ($s, $b) => $s->confirm($b, auth()->user()) ? null : 'ยืนยันการจองแล้ว แต่ '.BookingService::MAIL_FAILED,
+            'ยืนยันการจองแล้ว และบันทึกอีเมลยืนยันลง log (โหมดทดสอบ)',
+        );
     }
 
     public function requestEvidence(): void
