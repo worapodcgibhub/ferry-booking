@@ -379,3 +379,22 @@ it('ข้อ 7: return token ใช้ได้ภายใน 24 ชม. แ�
         ->assertHeader('Cache-Control');
     expect($this->gw->retrieves)->toBe($before);
 });
+
+// ---------- ข้อ 11: webhook secret บน production ----------
+
+it('ข้อ 11: production ไม่ตั้ง OMISE_WEBHOOK_SECRET → webhook ตอบ 400 ไม่ถาม Omise; ตั้งแล้ว/ไม่ใช่ production ทำงานตามเดิม', function () {
+    $b = hBooking();
+    $p = app(OnlinePaymentService::class)->start($b, 'promptpay');
+    $this->gw->settle($p->charge_id);
+    $body = json_encode(['key' => 'charge.complete', 'data' => ['object' => 'charge', 'id' => $p->charge_id]]);
+    $post = fn () => $this->call('POST', '/webhooks/omise', [], [], [], ['CONTENT_TYPE' => 'application/json'], $body);
+
+    $env = app()['env'];
+    app()['env'] = 'production';
+    $before = $this->gw->retrieves;
+    $post()->assertStatus(400);
+    expect($this->gw->retrieves)->toBe($before);
+
+    app()['env'] = $env;
+    $post()->assertOk();
+});

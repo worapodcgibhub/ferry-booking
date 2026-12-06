@@ -6,6 +6,7 @@ use App\Models\OnlinePayment;
 use App\Payments\OmiseConfig;
 use App\Services\PaymentConfirmer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 /**
  * webhook ของ Omise (charge.complete): ไม่เชื่อ payload ใช้อ่านแค่รหัส charge เพื่อรู้ว่า "ไปถามแถวไหน" แล้วให้ PaymentConfirmer
@@ -20,6 +21,12 @@ class OmiseWebhookController extends Controller
     {
         $raw = $request->getContent();
         $secret = OmiseConfig::webhookSecret();
+        // production ต้องตั้ง secret: ไม่ตั้ง = ไม่รับ webhook (ตอบ 400 + log) ไม่งั้นใครก็ยิงให้ระบบไปถาม Omise ได้ polling/ปุ่ม/reconcile ยังชดเชยให้
+        if ($secret === '' && app()->isProduction()) {
+            Log::error('webhook Omise ถูกปฏิเสธ: ยังไม่ได้ตั้ง OMISE_WEBHOOK_SECRET บน production');
+
+            return response('webhook secret not configured', 400);
+        }
         if ($secret !== '' && ! $this->validSignature($request, $raw, $secret)) {
             return response('invalid signature', 400);
         }
