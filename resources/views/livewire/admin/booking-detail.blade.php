@@ -8,8 +8,19 @@
 
     @if ($flash)<div class="mb-3 rounded-control bg-green-50 p-3 font-semibold text-green-800">{{ $flash }}</div>@endif
     @if ($error)<div class="mb-3 rounded-control bg-danger-50 p-3 font-semibold text-danger">{{ $error }}</div>@endif
-    @if (str_contains((string) $b->staff_note, \App\Services\BookingService::MAIL_FAILED))
-        <div role="alert" class="mb-3 rounded-control bg-amber-100 p-3 font-semibold text-amber-800">{{ \App\Services\BookingService::MAIL_FAILED }} (ดูว่าเป็นฉบับไหนในหมายเหตุทีมงาน)</div>
+    @php
+        // บรรทัดหมายเหตุที่เกิดจากอีเมลล้ม แสดงรวมเป็นแถบเตือนเดียว ส่วนหมายเหตุอื่นแสดงในการ์ดตามปกติ
+        $mailFailed = \App\Services\BookingService::MAIL_FAILED;
+        $noteLines = preg_split('/\R/u', (string) $b->staff_note, -1, PREG_SPLIT_NO_EMPTY);
+        $mailLines = array_values(array_filter($noteLines, fn ($l) => str_starts_with($l, $mailFailed)));
+        $otherNote = trim(implode("
+", array_filter($noteLines, fn ($l) => ! str_starts_with($l, $mailFailed))));
+    @endphp
+    @if ($mailLines)
+        <div role="alert" class="mb-3 rounded-control bg-amber-100 p-3 font-semibold text-amber-800">
+            {{ $mailFailed }}
+            <ul class="mt-1 list-disc pl-5 text-sm font-normal">@foreach ($mailLines as $l)<li>{{ trim(substr($l, strlen($mailFailed)), ' ()') }}</li>@endforeach</ul>
+        </div>
     @endif
 
     <div class="grid gap-4 lg:grid-cols-2">
@@ -26,7 +37,7 @@
                 </div>
             @endforeach
             <p class="mt-3 text-lg font-extrabold">ยอดรวม <span class="text-danger">{{ number_format($b->total_amount) }} บาท</span> ({{ $b->passengers }} คน)</p>
-            @if ($b->staff_note)<p class="mt-2 whitespace-pre-line text-sm">หมายเหตุทีมงาน: {{ $b->staff_note }}</p>@endif
+            @if ($otherNote !== '')<p class="mt-2 whitespace-pre-line text-sm">หมายเหตุทีมงาน: {{ $otherNote }}</p>@endif
         </div>
 
         <div class="card p-4">

@@ -10,3 +10,6 @@ Artisan::command('bookings:expire', function () {
 })->purpose('คืนที่นั่งของรายการที่เลยเวลาแจ้งโอน');
 
 Schedule::command('bookings:expire')->everyMinute();
+
+// เติมเที่ยวล่วงหน้า 60 วันทุกชั่วโมง (ถูกมาก ไม่ทำอะไรถ้าครบแล้ว) (สร้างเฉพาะเที่ยวใหม่) ต้องมี cron เรียก `php artisan schedule:run` อย่างน้อยทุก 15 นาที
+Schedule::command('ferry:extend-trips')->hourly();

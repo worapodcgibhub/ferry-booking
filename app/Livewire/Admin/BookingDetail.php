@@ -48,8 +48,8 @@ class BookingDetail extends Component
     public function confirm(): void
     {
         $this->run(
-            fn ($s, $b) => $s->confirm($b, auth()->user()) ? null : 'ยืนยันการจองแล้ว แต่ '.BookingService::MAIL_FAILED,
-            'ยืนยันการจองแล้ว และบันทึกอีเมลยืนยันลง log (โหมดทดสอบ)',
+            fn ($s, $b) => $s->confirm($b, auth()->user()) ? null : 'ยืนยันการจองแล้ว',
+            'ยืนยันการจองแล้ว และส่งอีเมลยืนยันให้ลูกค้าแล้ว',
         );
     }
 

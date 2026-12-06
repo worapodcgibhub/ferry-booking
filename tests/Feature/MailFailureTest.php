@@ -46,7 +46,7 @@ it('ยืนยันการจองขณะ SMTP ล้ม: ไม่โ�
     $this->actingAs($this->staff);
 
     Livewire::test(BookingDetail::class, ['booking' => $b])->call('confirm')
-        ->assertSee('ยืนยันการจองแล้ว')->assertSee(MAIL_WARNING)->assertDontSee('บันทึกอีเมลยืนยันลง log');
+        ->assertSee('ยืนยันการจองแล้ว')->assertSee(MAIL_WARNING, false)->assertDontSee('ส่งอีเมลยืนยันให้ลูกค้าแล้ว');
 
     expect($b->fresh()->booking_status)->toBe('confirmed')->and($b->fresh()->payment_status)->toBe('verified');
     Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'smtp down');
@@ -124,4 +124,26 @@ it('error อีเมลถูกเขียนลงไฟล์ log จร�
 
     expect($log)->toContain('ส่งอีเมลไม่สำเร็จ: อีเมลรับคำขอจอง การจอง '.$b->reference)
         ->toContain('smtp down')->not->toContain('mf@example.test');
+});
+
+it('ข้อความเตือนอีเมลล้มขึ้นแถบเดียวต่อการจอง แม้ล้มสองฉบับ และระบุฉบับที่ล้ม', function () {
+    Exceptions::fake();
+    smtpDown();
+    $b = mailFailBooking();
+    $b->update(['payment_status' => 'submitted']);
+    app(BookingService::class)->confirm($b, $this->staff);
+    $b->update(['staff_note' => $b->fresh()->staff_note."\nลูกค้าขอเปลี่ยนเที่ยว"]);
+
+    $html = $this->actingAs($this->staff)->get(route('admin.bookings.show', $b))->assertOk()->getContent();
+
+    expect(substr_count($html, MAIL_WARNING))->toBe(1)
+        ->and($html)->toContain('อีเมลรับคำขอจอง')->toContain('อีเมลยืนยันการจอง')
+        ->and(substr_count($html, 'หมายเหตุทีมงาน:'))->toBe(1)->and($html)->toContain('ลูกค้าขอเปลี่ยนเที่ยว');
+
+    // ยืนยันผ่านหน้าแอดมิน: แถบเขียวไม่ซ้ำข้อความเตือน
+    $b2 = mailFailBooking();
+    $b2->update(['payment_status' => 'submitted']);
+    Livewire::test(BookingDetail::class, ['booking' => $b2])->call('confirm')->assertSee('ยืนยันการจองแล้ว');
+    $page = $this->get(route('admin.bookings.show', $b2))->getContent();
+    expect(substr_count($page, MAIL_WARNING))->toBe(1);
 });

@@ -8,7 +8,7 @@
             <div class="relative mx-auto max-w-6xl px-4 pt-8 md:pt-12">
                 <h1 class="hero-title text-5xl font-extrabold leading-tight text-navy md:text-7xl">{{ $island?->headline_text ?? 'จองเรือไปเกาะ' }}</h1>
                 <div class="mt-2 h-2 w-40 rounded-full bg-sea/80 md:w-64"></div>
-                @if ($island?->description)<p class="hero-desc mt-3 max-w-lg text-lg font-semibold text-navy/80 md:text-xl">{{ $island->description }}</p>@endif
+                @if ($island?->description)<p class="hero-desc mt-3 max-w-lg text-balance text-lg font-semibold text-navy/80 md:text-xl">{{ $island->description }}</p>@endif
                 <a href="{{ route('reserve') }}" class="btn-primary mt-4 min-h-12 px-8 text-lg">จองตั๋ว</a>
             </div>
         </div>
@@ -84,8 +84,8 @@
 
     {{-- ตัวอย่างตารางเรือ --}}
     <section id="schedule" class="mx-auto mt-10 max-w-6xl px-4">
-        <div class="mb-3 flex items-center justify-between">
-            <h2 class="text-2xl font-extrabold">ตารางเรือ {{ $island?->name }}</h2>
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h2 class="text-2xl font-extrabold">ตารางเรือ <span class="whitespace-nowrap">{{ $island?->name }}</span></h2>
             @if ($route)<span class="badge bg-sea-150 text-navy">{{ $route->label }}</span>@endif
         </div>
         <div class="card overflow-hidden">
