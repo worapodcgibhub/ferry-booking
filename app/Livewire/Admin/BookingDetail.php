@@ -61,8 +61,12 @@ class BookingDetail extends Component
     /** @var array<int,string> หมายเหตุ/เลขอ้างอิงการคืนเงิน ต่อรหัส online_payments */
     public array $refundNotes = [];
 
+    /** @var array<int,string> หมายเหตุการตรวจโอนซ้ำ ต่อรหัส payments (แยกจาก refundNotes กันรหัสชนกัน) */
+    public array $transferNotes = [];
+
     public function markRefunded(int $onlinePaymentId): void
     {
+        abort_unless(auth()->user()?->isOwner(), 403, 'เฉพาะเจ้าของระบบเท่านั้น');
         $this->error = $this->flash = null;
         try {
             $payment = \App\Models\OnlinePayment::where('booking_id', $this->bookingId)->findOrFail($onlinePaymentId);
@@ -72,6 +76,28 @@ class BookingDetail extends Component
         } catch (BookingException $e) {
             $this->error = $e->getMessage();
         }
+    }
+
+    /** เจ้าของบันทึกว่าตรวจเรื่องโอนซ้ำ (สลิปที่มากับการจ่ายออนไลน์) และคืนเงินแล้ว */
+    public function markTransferHandled(int $paymentId): void
+    {
+        abort_unless(auth()->user()?->isOwner(), 403, 'เฉพาะเจ้าของระบบเท่านั้น');
+        $this->error = $this->flash = null;
+        $note = trim((string) ($this->transferNotes[$paymentId] ?? ''));
+        if ($note === '' || mb_strlen($note) > 500) {
+            $this->error = 'กรุณาระบุเลขอ้างอิงหรือหมายเหตุการตรวจ/คืนเงิน (ไม่เกิน 500 ตัวอักษร)';
+
+            return;
+        }
+        $done = \App\Models\Payment::where('booking_id', $this->bookingId)->whereKey($paymentId)->where('status', 'duplicate_transfer')
+            ->update(['status' => 'transfer_refunded', 'reviewed_by' => auth()->id(), 'reviewed_at' => now(), 'review_note' => $note]);
+        if ($done !== 1) {
+            $this->error = 'รายการนี้ไม่อยู่ในสถานะโอนซ้ำที่ต้องตรวจ (อาจบันทึกไปแล้ว)';
+
+            return;
+        }
+        unset($this->transferNotes[$paymentId]);
+        $this->flash = 'บันทึกการตรวจ/คืนเงินโอนซ้ำแล้ว';
     }
 
     public function cancelBooking(): void

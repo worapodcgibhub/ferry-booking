@@ -63,8 +63,18 @@ it('ตัวกรอง "ต้องคืนเงิน" ไม่แสด
     $this->get(route('admin.bookings', ['filter' => 'refund']))->assertSee($b->reference)->assertDontSee($other->reference);
 });
 
+it('บันทึกว่าคืนเงินแล้ว: เฉพาะเจ้าของระบบ (staff ได้ 403 และสถานะไม่เปลี่ยน)', function () {
+    [$b, $p] = refundDueBooking();
+    $this->actingAs($this->staff);
+
+    Livewire::test(BookingDetail::class, ['booking' => $b])->set("refundNotes.{$p->id}", 'x')->call('markRefunded', $p->id)->assertForbidden();
+    expect($p->fresh()->status)->toBe('refund_required');
+    $this->get(route('admin.bookings.show', $b))->assertDontSee('บันทึกว่าคืนเงินแล้ว</button>', false)->assertSee('ทำได้เฉพาะเจ้าของระบบ');
+});
+
 it('บันทึกว่าคืนเงินแล้ว: เก็บเวลา ผู้บันทึก หมายเหตุ ป้ายหาย และบันทึกซ้ำไม่ได้ ต้องใส่หมายเหตุ', function () {
     [$b, $p] = refundDueBooking();
+    $this->staff = User::where('role', 'owner')->firstOrFail();
     $this->actingAs($this->staff);
 
     Livewire::test(BookingDetail::class, ['booking' => $b])->call('markRefunded', $p->id)->assertSee('กรุณาระบุเลขอ้างอิง');
@@ -98,7 +108,9 @@ it('ป้ายโหมดทดสอบแสดงเฉพาะเมื�
     [$b] = refundDueBooking();
     $this->actingAs($this->staff);
 
-    $this->get(route('admin.bookings.show', $b))->assertSee('โหมดทดสอบ: ระบบกำลังรับชำระเงินผ่าน Omise แบบทดสอบ')->assertSee('การชำระเงินออนไลน์ของการจองนี้เป็นแบบทดสอบ');
+    // ขึ้นที่เดียวต่อหน้า (แถบของ layout) ไม่ซ้ำในหน้ารายละเอียด
+    $html = $this->get(route('admin.bookings.show', $b))->assertSee('โหมดทดสอบ: ระบบกำลังรับชำระเงินผ่าน Omise แบบทดสอบ')->getContent();
+    expect(substr_count($html, 'โหมดทดสอบ'))->toBe(1);
     config(['services.omise.secret_key' => 'skey_live_notarealkey0000']);
     $this->get(route('admin.bookings.show', $b))->assertDontSee('โหมดทดสอบ');
 });
@@ -117,6 +129,8 @@ it('ยกเลิกการจองที่จ่ายออนไลน�
     app(BookingService::class)->cancel($b->fresh(), $this->staff, 'ลูกค้าขอยกเลิก');
 
     expect($b->fresh()->booking_status)->toBe('cancelled')->and($p->fresh()->status)->toBe('refund_required')->and($p->fresh()->refund_reason)->toBe('cancelled_paid');
+    // ข้อ 8: ลูกค้าได้อีเมลแจ้งคืนเงิน (ไม่เงียบ)
+    Mail::assertSent(\App\Mail\PaymentRefundMail::class, fn ($m) => $m->reason === 'cancelled_paid' && $m->hasTo('c@example.test'));
 });
 
 it('หน้าแอดมินไม่พังเมื่อการจองไม่มีการชำระออนไลน์เลย', function () {

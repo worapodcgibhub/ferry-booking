@@ -6,17 +6,32 @@
         <span class="badge {{ ['unpaid' => 'bg-slate-200', 'submitted' => 'bg-sky-100 text-sky-800', 'verified' => 'bg-green-100 text-green-800', 'rejected' => 'bg-danger-50 text-danger'][$b->payment_status] }}">การชำระเงิน: {{ $b->payment_status_label }}</span>
     </div>
 
-    @if (\App\Payments\OmiseConfig::isTestMode())
-        <div data-test-mode-badge class="mb-3 rounded-control bg-amber-100 p-3 text-sm font-bold text-amber-900" role="note">โหมดทดสอบ: การชำระเงินออนไลน์ของการจองนี้เป็นแบบทดสอบ ไม่มีการตัดเงินจริง</div>
-    @endif
     @foreach ($b->onlinePayments->where('status', 'refund_required') as $rp)
         <div data-refund-alert class="mb-3 rounded-control border-2 border-danger bg-danger-50 p-3" role="alert" wire:key="refund-{{ $rp->id }}">
             <p class="font-extrabold text-danger">ต้องคืนเงิน {{ number_format($rp->amount_baht) }} บาท ให้ลูกค้า</p>
             <p class="text-sm">{{ \App\Models\OnlinePayment::REFUND_REASONS[$rp->refund_reason] ?? 'ต้องตรวจสอบ' }} · รหัส charge <span class="font-mono">{{ $rp->charge_id }}</span> · คืนเงินใน Omise Dashboard ด้วยตนเอง แล้วกดบันทึกด้านล่าง (ลูกค้าได้รับอีเมลแจ้งแล้ว)</p>
+            @if (auth()->user()->isOwner())
             <div class="mt-2 flex flex-wrap gap-2">
-                <input wire:model="refundNotes.{{ $rp->id }}" class="field max-w-xs" placeholder="เลขอ้างอิง/หมายเหตุการคืนเงิน" aria-label="เลขอ้างอิงการคืนเงิน">
+                <input wire:model="refundNotes.{{ $rp->id }}" maxlength="500" class="field max-w-xs" placeholder="เลขอ้างอิง/หมายเหตุการคืนเงิน" aria-label="เลขอ้างอิงการคืนเงิน">
                 <button wire:click="markRefunded({{ $rp->id }})" wire:confirm="ยืนยันว่าคืนเงินให้ลูกค้าแล้ว?" class="btn-primary">บันทึกว่าคืนเงินแล้ว</button>
             </div>
+            @else
+            <p class="mt-2 text-sm font-semibold" data-owner-only-note>การบันทึกว่าคืนเงินแล้ว ทำได้เฉพาะเจ้าของระบบ</p>
+            @endif
+        </div>
+    @endforeach
+    @foreach ($b->payments->where('status', 'duplicate_transfer') as $dp)
+        <div data-transfer-alert class="mb-3 rounded-control border-2 border-danger bg-danger-50 p-3" role="alert" wire:key="dup-{{ $dp->id }}">
+            <p class="font-extrabold text-danger">มีการโอนซ้ำ ต้องตรวจ/คืนเงิน (ลูกค้าจ่ายออนไลน์สำเร็จแล้ว และแนบสลิปโอน {{ number_format($dp->reported_amount) }} บาทด้วย)</p>
+            <p class="text-sm">ตรวจว่าเงินโอนเข้าบัญชีจริงไหม ถ้าเข้าจริงให้โอนคืนลูกค้า แล้วบันทึกด้านล่าง · การจองยืนยันแล้วด้วยการจ่ายออนไลน์ ไม่ต้องยืนยันซ้ำ <a target="_blank" href="{{ route('admin.slip', $dp) }}" class="font-semibold text-primary underline">เปิดสลิป</a></p>
+            @if (auth()->user()->isOwner())
+            <div class="mt-2 flex flex-wrap gap-2">
+                <input wire:model="transferNotes.{{ $dp->id }}" maxlength="500" class="field max-w-xs" placeholder="เลขอ้างอิง/หมายเหตุการตรวจหรือคืนเงิน" aria-label="หมายเหตุการตรวจโอนซ้ำ">
+                <button wire:click="markTransferHandled({{ $dp->id }})" wire:confirm="ยืนยันว่าตรวจ/คืนเงินโอนซ้ำแล้ว?" class="btn-primary">บันทึกว่าตรวจ/คืนเงินแล้ว</button>
+            </div>
+            @else
+            <p class="mt-2 text-sm font-semibold" data-owner-only-note>การบันทึกผลการตรวจ ทำได้เฉพาะเจ้าของระบบ</p>
+            @endif
         </div>
     @endforeach
 
@@ -55,17 +70,22 @@
         </div>
 
         <div class="card p-4">
-            <h2 class="mb-2 font-extrabold">การแจ้งโอนและสลิป</h2>
+            @php($paidOnline = $b->onlinePayments->first(fn ($o) => $o->status === 'verified'))
+            <h2 class="mb-2 font-extrabold">{{ $paidOnline && $b->payments->isEmpty() ? 'การชำระเงิน' : 'การแจ้งโอนและสลิป' }}</h2>
             @forelse ($b->payments as $p)
                 <div class="mb-3 rounded-control border p-3 text-sm" wire:key="pay-{{ $p->id }}">
                     <div>แจ้งยอด <b>{{ number_format($p->reported_amount) }} บาท</b> {{ $p->reported_amount === $b->total_amount ? '(ตรงกับยอดจอง)' : '(ไม่ตรงกับยอดจอง '.number_format($b->total_amount).')' }}</div>
                     <div>เวลาโอน {{ thai_datetime($p->transferred_at) }} · แจ้งเมื่อ {{ thai_datetime($p->created_at) }}</div>
-                    <div>สถานะ: <b>{{ ['submitted' => 'รอตรวจยอด', 'verified' => 'ตรวจแล้ว', 'rejected' => 'ขอหลักฐานใหม่'][$p->status] }}</b>@if($p->reviewer) โดย {{ $p->reviewer->name }}@endif</div>
+                    <div>สถานะ: <b>{{ ['submitted' => 'รอตรวจยอด', 'verified' => 'ตรวจแล้ว', 'rejected' => 'ขอหลักฐานใหม่', 'duplicate_transfer' => 'โอนซ้ำ ต้องตรวจ/คืนเงิน', 'transfer_refunded' => 'ตรวจ/คืนเงินโอนซ้ำแล้ว'][$p->status] ?? $p->status }}</b>@if($p->reviewer) โดย {{ $p->reviewer->name }}@endif</div>
                     @if ($p->review_note)<div class="text-danger">เหตุผล: {{ $p->review_note }}</div>@endif
                     <a target="_blank" href="{{ route('admin.slip', $p) }}" class="btn-line mt-2 !py-1.5 text-sm">เปิดสลิป</a>
                 </div>
             @empty
-                <p class="text-slate-500">ลูกค้ายังไม่แจ้งโอน</p>
+                @if ($paidOnline)
+                    <p class="font-semibold text-green-800" data-paid-online>ชำระออนไลน์ ({{ $paidOnline->method_label }}) {{ number_format($paidOnline->amount_baht) }} บาท@if ($paidOnline->paid_at) · {{ thai_datetime($paidOnline->paid_at) }}@endif</p>
+                @else
+                    <p class="text-slate-500">ลูกค้ายังไม่แจ้งโอน</p>
+                @endif
             @endforelse
 
             @if ($b->booking_status === 'pending' && $b->payment_status === 'submitted')

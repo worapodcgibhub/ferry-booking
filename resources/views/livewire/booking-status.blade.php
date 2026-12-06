@@ -71,11 +71,20 @@
         @php($paidOnline = $booking->onlinePayments->first(fn ($p) => $p->status === 'verified'))
         @php($refundDue = $booking->onlinePayments->first(fn ($p) => in_array($p->status, ['refund_required', 'refunded'], true)))
         @if ($refundDue)
-            <div class="rounded-card border border-danger bg-danger-50 p-4" role="alert" data-refund-notice>
-                <p class="font-bold text-danger">ได้รับเงิน {{ number_format($refundDue->amount_baht) }} บาท แล้ว แต่ยืนยันการจองนี้ไม่ได้</p>
+            @php($dupOnly = $refundDue->refund_reason === 'duplicate')
+            <div class="rounded-card border p-4 {{ $dupOnly ? 'border-amber-400 bg-amber-50' : 'border-danger bg-danger-50' }}" role="alert" data-refund-notice>
+                @if ($dupOnly)
+                    <p class="font-bold text-amber-900">การจองยืนยันแล้ว รายการชำระซ้ำ {{ number_format($refundDue->amount_baht) }} บาท จะได้รับเงินคืน</p>
+                @else
+                    <p class="font-bold text-danger">ได้รับเงิน {{ number_format($refundDue->amount_baht) }} บาท แล้ว แต่ยืนยันการจองนี้ไม่ได้</p>
+                @endif
                 <p class="mt-1">{{ \App\Models\OnlinePayment::REFUND_REASONS[$refundDue->refund_reason] ?? 'ต้องตรวจสอบการชำระเงิน' }}</p>
-                <p class="mt-1">{{ $refundDue->status === 'refunded' ? 'ทีมงานคืนเงินให้คุณแล้วเมื่อ '.thai_datetime($refundDue->refunded_at).' น.' : 'ทีมงานจะคืนเงินให้เต็มจำนวน ไม่ต้องจ่ายซ้ำ' }}</p>
+                <p class="mt-1">{{ $refundDue->status === 'refunded' ? 'ทีมงานคืนเงินให้คุณแล้วเมื่อ '.thai_datetime($refundDue->refunded_at).' น.' : ($refundDue->refund_reason === 'departed' ? 'ทีมงานจะตรวจสอบและติดต่อกลับ ไม่ต้องจ่ายซ้ำ' : 'ทีมงานจะคืนเงินให้เต็มจำนวน ไม่ต้องจ่ายซ้ำ') }}</p>
             </div>
+        @endif
+
+        @if ($message && $paidOnline)
+            <p class="rounded-card bg-green-50 p-4 font-semibold text-green-800" role="status" data-paid-online-notice>{{ $message }}</p>
         @endif
 
         @if ($status === 'confirmed' && $paidOnline)

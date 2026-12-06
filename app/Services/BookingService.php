@@ -104,7 +104,8 @@ class BookingService
                     'contact_email' => trim($data['contact_email']),
                     'passengers' => $passengers,
                     'total_amount' => 0,
-                    'expires_at' => now()->addMinutes(config('ferry.hold_minutes')),
+                    // ถือที่นั่ง = ต่ำสุดของ hold_minutes กับเวลาก่อนเรือออก (ไม่ถือเลยเวลาออกเดินทางของขาใด)
+                    'expires_at' => collect([now()->addMinutes(config('ferry.hold_minutes')), $outbound->departs_at, $return?->departs_at])->filter()->min(),
                 ] + $details);
 
                 // แช่แข็งราคาต่อหัวและจำนวนที่คิดเงินไว้กับแต่ละขา
@@ -345,11 +346,20 @@ class BookingService
         if (! in_array($booking->booking_status, ['pending', 'confirmed'], true)) {
             throw new BookingException('รายการนี้ยกเลิกไม่ได้แล้ว');
         }
-        $this->release($booking, 'cancelled');
-        Booking::where('id', $booking->id)->update(['staff_note' => $reason]);
-        // ยกเลิกการจองที่ลูกค้าจ่ายออนไลน์สำเร็จแล้ว: ห้ามเงียบ ทำเครื่องหมายต้องคืนเงินให้แอดมินเห็น
-        \App\Models\OnlinePayment::where('booking_id', $booking->id)->where('status', 'verified')
-            ->update(['status' => 'refund_required', 'refund_reason' => 'cancelled_paid', 'refund_required_at' => now()]);
+        $refund = null;
+        // คืนที่นั่ง + หมายเหตุ + ธงต้องคืนเงินอยู่ในธุรกรรมเดียวกัน (ล้มกลางทาง = ไม่มีสถานะครึ่งๆ กลางๆ)
+        DB::transaction(function () use ($booking, $reason, &$refund) {
+            $this->release($booking, 'cancelled');
+            Booking::where('id', $booking->id)->update(['staff_note' => $reason]);
+            // ยกเลิกการจองที่ลูกค้าจ่ายออนไลน์สำเร็จแล้ว: ห้ามเงียบ ทำเครื่องหมายต้องคืนเงินให้แอดมินเห็น
+            $refund = \App\Models\OnlinePayment::where('booking_id', $booking->id)->where('status', 'verified')->lockForUpdate()->first();
+            $refund?->update(['status' => 'refund_required', 'refund_reason' => 'cancelled_paid', 'refund_required_at' => now()]);
+        }, 3);
+
+        if ($refund) {
+            // ส่งหลัง commit เท่านั้น (ล้ม = จดหมายเหตุให้แอดมินเห็น ไม่กระทบการยกเลิก)
+            $this->sendMail($booking->fresh(), \App\Mail\PaymentRefundMail::class, 'อีเมลแจ้งคืนเงิน', 'cancelled_paid', intdiv((int) $refund->amount_satang, 100));
+        }
     }
 
     public function submitPayment(Booking $booking, int $amount, CarbonInterface $transferredAt, UploadedFile $slip): Payment

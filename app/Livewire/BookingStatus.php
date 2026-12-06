@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Exceptions\BookingException;
 use App\Models\Booking;
 use App\Services\BookingService;
+use App\Services\PaymentConfirmer;
 use App\Support\ContactInfo;
 use Carbon\Carbon;
 use Livewire\Attributes\Locked;
@@ -42,6 +43,14 @@ class BookingStatus extends Component
     {
         $booking = $this->booking();
 
+        // ลูกค้าอาจจ่ายออนไลน์สำเร็จไปแล้วโดยระบบยังไม่ทันรู้: ถาม Omise ก่อน ถ้าจ่ายแล้วห้ามรับสลิป (กันโอนซ้ำ)
+        if ($this->paidOnline($booking, sync: true)) {
+            $this->reset('slip');
+            $this->message = self::PAID_ONLINE_MESSAGE;
+
+            return;
+        }
+
         $this->validate([
             'amount' => 'required|integer|min:1',
             'transferredAt' => 'required|date|before_or_equal:now',
@@ -58,13 +67,30 @@ class BookingStatus extends Component
         try {
             app(BookingService::class)->submitPayment($booking, (int) $this->amount, Carbon::parse($this->transferredAt), $this->slip);
         } catch (BookingException $e) {
-            $this->message = $e->getMessage();
+            // ชนกับการยืนยันออนไลน์ที่เพิ่งเกิดขึ้นพอดี: บอกว่าจ่ายสำเร็จแล้วแทนข้อความทั่วไป
+            $this->message = $this->paidOnline($this->booking()) ? self::PAID_ONLINE_MESSAGE : $e->getMessage();
 
             return;
         }
 
         $this->reset('slip');
         $this->message = null;
+    }
+
+    public const PAID_ONLINE_MESSAGE = 'ชำระเงินออนไลน์สำเร็จแล้ว การจองนี้ยืนยันแล้ว ไม่ต้องโอนเงินอีก และไม่ต้องส่งสลิป';
+
+    private function paidOnline(Booking $booking, bool $sync = false): bool
+    {
+        if ($sync) {
+            foreach ($booking->onlinePayments as $op) {
+                if ($op->isOpen() && $op->charge_id) {
+                    app(PaymentConfirmer::class)->sync($op);
+                }
+            }
+            $booking = $this->booking();
+        }
+
+        return $booking->onlinePayments->contains(fn ($p) => $p->status === 'verified');
     }
 
     public function render()

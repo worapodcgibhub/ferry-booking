@@ -282,7 +282,7 @@ it('ถาม Omise ไม่ได้ชั่วคราว (retrieve ล้�
     expect($b->fresh()->booking_status)->toBe('confirmed');
 });
 
-it('การจองที่แนบสลิปรอตรวจอยู่แล้วจ่ายออนไลน์สำเร็จ → ยืนยัน และสลิปไม่ค้างรอตรวจ', function () {
+it('การจองที่แนบสลิปรอตรวจอยู่แล้วจ่ายออนไลน์สำเร็จ → ยืนยัน แต่สลิปไม่ถูกปิดเป็น "ตรวจแล้ว" เงียบๆ: ทำเครื่องหมายโอนซ้ำ ต้องตรวจ/คืนเงิน (ข้อ 1 ขั้น 10.1)', function () {
     $b = onlineBooking();
     $p = startPay($b);
     $b->update(['payment_status' => 'submitted']);
@@ -291,5 +291,5 @@ it('การจองที่แนบสลิปรอตรวจอยู�
 
     app(PaymentConfirmer::class)->sync($p);
 
-    expect($b->fresh()->booking_status)->toBe('confirmed')->and(\App\Models\Payment::first()->status)->toBe('verified');
+    expect($b->fresh()->booking_status)->toBe('confirmed')->and(\App\Models\Payment::first()->status)->toBe('duplicate_transfer');
 });

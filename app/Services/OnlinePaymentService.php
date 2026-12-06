@@ -120,8 +120,8 @@ class OnlinePaymentService
     public function markRefunded(OnlinePayment $payment, \App\Models\User $by, string $note): void
     {
         $note = trim($note);
-        if ($note === '') {
-            throw new BookingException('กรุณาระบุเลขอ้างอิงหรือหมายเหตุการคืนเงิน');
+        if ($note === '' || mb_strlen($note) > 500) {
+            throw new BookingException('กรุณาระบุเลขอ้างอิงหรือหมายเหตุการคืนเงิน (ไม่เกิน 500 ตัวอักษร)');
         }
         DB::transaction(function () use ($payment, $by, $note) {
             $done = OnlinePayment::whereKey($payment->id)->where('status', 'refund_required')

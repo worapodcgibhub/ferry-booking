@@ -114,6 +114,11 @@ class PaymentConfirmer
             return $this->refund($p, 'cancelled'); // ห้ามฟื้นการจองที่ถูกยกเลิก
         }
 
+        // เรือออกไปแล้ว (ขาใดเลยเวลาออก = เลยเวลาตัดรับจองที่ระบบจองใช้ คือ takeSeats ต้อง departs_at > now): ไม่ยืนยัน ต้องคืนเงิน
+        if (Trip::whereIn('id', BookingLeg::where('booking_id', $booking->id)->pluck('trip_id'))->where('departs_at', '<=', now())->exists()) {
+            return $this->refund($p, 'departed');
+        }
+
         if ($booking->booking_status === 'expired') {
             // ฟื้นได้เฉพาะที่หมดเวลาเอง และที่นั่งยังว่างครบทุกขา (ธุรกรรมย่อยย้อนคืนที่นั่งถ้าไม่ครบ)
             try {
@@ -129,9 +134,10 @@ class PaymentConfirmer
             'booking_status' => 'confirmed', 'payment_status' => 'verified', 'confirmed_at' => now(),
             'expires_at' => null, 'seats_released_at' => null,
         ]);
-        // สลิปที่ค้างรอตรวจของการจองเดียวกัน ไม่ต้องตรวจแล้ว (จ่ายออนไลน์สำเร็จแล้ว)
+        // สลิปที่ค้างรอตรวจ = ลูกค้าอาจโอนเงินจริงแล้วด้วย ห้ามปิดเป็น "ตรวจแล้ว" เงียบๆ: ทำเครื่องหมายโอนซ้ำ ให้แอดมินตรวจ/คืนเงิน
         Payment::where('booking_id', $booking->id)->where('status', 'submitted')->update([
-            'status' => 'verified', 'reviewed_at' => now(), 'review_note' => 'ลูกค้าชำระออนไลน์สำเร็จแล้ว ไม่ต้องตรวจสลิปนี้',
+            'status' => 'duplicate_transfer',
+            'review_note' => 'ลูกค้าชำระออนไลน์สำเร็จแล้ว แต่มีสลิปโอนเงินด้วย ตรวจว่าเงินโอนเข้าบัญชีจริงไหม แล้วคืนเงินส่วนที่โอนซ้ำ',
         ]);
         $p->forceFill(['status' => 'verified', 'confirmed_at' => now()])->save();
 
