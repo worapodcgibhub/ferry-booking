@@ -347,6 +347,9 @@ class BookingService
         }
         $this->release($booking, 'cancelled');
         Booking::where('id', $booking->id)->update(['staff_note' => $reason]);
+        // ยกเลิกการจองที่ลูกค้าจ่ายออนไลน์สำเร็จแล้ว: ห้ามเงียบ ทำเครื่องหมายต้องคืนเงินให้แอดมินเห็น
+        \App\Models\OnlinePayment::where('booking_id', $booking->id)->where('status', 'verified')
+            ->update(['status' => 'refund_required', 'refund_reason' => 'cancelled_paid', 'refund_required_at' => now()]);
     }
 
     public function submitPayment(Booking $booking, int $amount, CarbonInterface $transferredAt, UploadedFile $slip): Payment

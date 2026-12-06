@@ -49,6 +49,13 @@
             <button @click="menu = !menu" aria-label="เมนู"><svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
             <span class="font-bold">{{ $title ?? 'หลังบ้าน' }}</span>
         </div>
+        @if (\App\Payments\OmiseConfig::isTestMode())
+            <div data-test-mode-banner class="bg-amber-100 px-4 py-2 text-center text-sm font-bold text-amber-900" role="note">โหมดทดสอบ: ระบบกำลังรับชำระเงินผ่าน Omise แบบทดสอบ ไม่มีการตัดเงินจริง</div>
+        @endif
+        @php($refundCount = \App\Models\OnlinePayment::where('status', 'refund_required')->count())
+        @if ($refundCount > 0)
+            <a data-refund-banner href="{{ route('admin.bookings', ['filter' => 'refund']) }}" class="block bg-danger px-4 py-2 text-center text-sm font-bold text-white" role="alert">มี {{ $refundCount }} รายการที่ลูกค้าจ่ายเงินแล้วแต่ยืนยันการจองไม่ได้ ต้องคืนเงิน · กดเพื่อดู</a>
+        @endif
         <main class="mx-auto max-w-6xl p-4 md:p-6">{{ $slot }}</main>
     </div>
 </div>

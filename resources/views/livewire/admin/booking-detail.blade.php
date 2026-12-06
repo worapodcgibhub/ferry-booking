@@ -6,6 +6,20 @@
         <span class="badge {{ ['unpaid' => 'bg-slate-200', 'submitted' => 'bg-sky-100 text-sky-800', 'verified' => 'bg-green-100 text-green-800', 'rejected' => 'bg-danger-50 text-danger'][$b->payment_status] }}">การชำระเงิน: {{ $b->payment_status_label }}</span>
     </div>
 
+    @if (\App\Payments\OmiseConfig::isTestMode())
+        <div data-test-mode-badge class="mb-3 rounded-control bg-amber-100 p-3 text-sm font-bold text-amber-900" role="note">โหมดทดสอบ: การชำระเงินออนไลน์ของการจองนี้เป็นแบบทดสอบ ไม่มีการตัดเงินจริง</div>
+    @endif
+    @foreach ($b->onlinePayments->where('status', 'refund_required') as $rp)
+        <div data-refund-alert class="mb-3 rounded-control border-2 border-danger bg-danger-50 p-3" role="alert" wire:key="refund-{{ $rp->id }}">
+            <p class="font-extrabold text-danger">ต้องคืนเงิน {{ number_format($rp->amount_baht) }} บาท ให้ลูกค้า</p>
+            <p class="text-sm">{{ \App\Models\OnlinePayment::REFUND_REASONS[$rp->refund_reason] ?? 'ต้องตรวจสอบ' }} · รหัส charge <span class="font-mono">{{ $rp->charge_id }}</span> · คืนเงินใน Omise Dashboard ด้วยตนเอง แล้วกดบันทึกด้านล่าง (ลูกค้าได้รับอีเมลแจ้งแล้ว)</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+                <input wire:model="refundNotes.{{ $rp->id }}" class="field max-w-xs" placeholder="เลขอ้างอิง/หมายเหตุการคืนเงิน" aria-label="เลขอ้างอิงการคืนเงิน">
+                <button wire:click="markRefunded({{ $rp->id }})" wire:confirm="ยืนยันว่าคืนเงินให้ลูกค้าแล้ว?" class="btn-primary">บันทึกว่าคืนเงินแล้ว</button>
+            </div>
+        </div>
+    @endforeach
+
     @if ($flash)<div class="mb-3 rounded-control bg-green-50 p-3 font-semibold text-green-800">{{ $flash }}</div>@endif
     @if ($error)<div class="mb-3 rounded-control bg-danger-50 p-3 font-semibold text-danger">{{ $error }}</div>@endif
     @php
@@ -65,6 +79,22 @@
             @endif
         </div>
     </div>
+
+    @if ($b->onlinePayments->isNotEmpty())
+        <div class="card mt-4 p-4" data-online-payments>
+            <h2 class="mb-2 font-extrabold">การชำระเงินออนไลน์ (Omise)</h2>
+            @foreach ($b->onlinePayments as $op)
+                <div class="mb-2 rounded-control border p-3 text-sm" wire:key="op-{{ $op->id }}">
+                    <div><b>{{ $op->method_label }}</b> · {{ number_format($op->amount_baht) }} บาท · สถานะ <b>{{ \App\Models\OnlinePayment::STATUS_LABELS[$op->status] ?? $op->status }}</b></div>
+                    <div class="text-slate-500">สร้างเมื่อ {{ thai_datetime($op->created_at) }}@if($op->paid_at) · จ่ายเมื่อ {{ thai_datetime($op->paid_at) }}@endif@if($op->failure_code) · เหตุ {{ $op->failure_code }}@endif</div>
+                    <div class="font-mono text-xs text-slate-500">{{ $op->charge_id ?? 'ยังไม่มี charge' }} · Omise: {{ $op->gateway_status ?? '-' }}</div>
+                    @if ($op->status === 'refunded')
+                        <div class="text-green-800">คืนเงินแล้ว {{ thai_datetime($op->refunded_at) }} โดย {{ $op->refunder?->name ?? '-' }} · {{ $op->refund_note }}</div>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    @endif
 
     @if ($line)
         <div class="card mt-4 p-4">

@@ -8,6 +8,7 @@
             <option value="pending">รอดำเนินการทั้งหมด</option>
             <option value="confirmed">ยืนยันแล้ว</option>
             <option value="closed">ยกเลิก/หมดเวลา</option>
+            <option value="refund">ต้องคืนเงิน</option>
         </select>
     </div>
     <div class="card overflow-x-auto">
@@ -16,7 +17,7 @@
             <tbody class="divide-y">
             @forelse ($bookings as $b)
                 <tr wire:key="b-{{ $b->id }}" class="hover:bg-slate-50">
-                    <td class="p-3"><a class="font-bold text-primary underline" href="{{ route('admin.bookings.show', $b) }}">{{ $b->reference }}</a></td>
+                    <td class="p-3"><a class="font-bold text-primary underline" href="{{ route('admin.bookings.show', $b) }}">{{ $b->reference }}</a>@if ($b->needs_refund)<div><span class="badge bg-danger text-white">ต้องคืนเงิน</span></div>@endif</td>
                     <td>{{ $b->contact_name }}<div class="text-xs text-slate-500">{{ $b->contact_phone }}</div></td>
                     <td>{{ $b->trip_type === 'round' ? 'ไป–กลับ' : 'เที่ยวเดียว' }}</td>
                     <td>{{ $b->passengers }}</td>

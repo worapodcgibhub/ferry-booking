@@ -115,4 +115,20 @@ class OnlinePaymentService
             return [$payment, false];
         });
     }
+
+    /** แอดมินบันทึกว่าคืนเงินแล้ว (คืนจริงทำเองใน Omise Dashboard) เก็บเวลา ผู้บันทึก และหมายเหตุ/เลขอ้างอิง */
+    public function markRefunded(OnlinePayment $payment, \App\Models\User $by, string $note): void
+    {
+        $note = trim($note);
+        if ($note === '') {
+            throw new BookingException('กรุณาระบุเลขอ้างอิงหรือหมายเหตุการคืนเงิน');
+        }
+        DB::transaction(function () use ($payment, $by, $note) {
+            $done = OnlinePayment::whereKey($payment->id)->where('status', 'refund_required')
+                ->update(['status' => 'refunded', 'refunded_at' => now(), 'refunded_by' => $by->id, 'refund_note' => $note]);
+            if ($done !== 1) {
+                throw new BookingException('รายการนี้ไม่อยู่ในสถานะต้องคืนเงิน (อาจบันทึกไปแล้ว)');
+            }
+        });
+    }
 }

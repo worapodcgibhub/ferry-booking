@@ -26,7 +26,7 @@ class BookingDetail extends Component
 
     private function booking(): Booking
     {
-        return Booking::with(['legs.trip.route.origin', 'legs.trip.route.destination', 'payments.reviewer'])->findOrFail($this->bookingId);
+        return Booking::with(['legs.trip.route.origin', 'legs.trip.route.destination', 'payments.reviewer', 'onlinePayments.refunder'])->findOrFail($this->bookingId);
     }
 
     /** $clear = ชื่อช่องที่จะล้างเมื่อสำเร็จ (ล้างเฉพาะช่องของปุ่มที่กด ไม่ยุ่งกับอีกช่อง; ถ้าไม่สำเร็จคงข้อความไว้ให้แก้) */
@@ -56,6 +56,22 @@ class BookingDetail extends Component
     public function requestEvidence(): void
     {
         $this->run(fn ($s, $b) => $s->requestNewEvidence($b, auth()->user(), $this->evidenceReason), 'บันทึกเหตุผลและขอหลักฐานใหม่จากลูกค้าแล้ว', 'evidenceReason');
+    }
+
+    /** @var array<int,string> หมายเหตุ/เลขอ้างอิงการคืนเงิน ต่อรหัส online_payments */
+    public array $refundNotes = [];
+
+    public function markRefunded(int $onlinePaymentId): void
+    {
+        $this->error = $this->flash = null;
+        try {
+            $payment = \App\Models\OnlinePayment::where('booking_id', $this->bookingId)->findOrFail($onlinePaymentId);
+            app(\App\Services\OnlinePaymentService::class)->markRefunded($payment, auth()->user(), (string) ($this->refundNotes[$onlinePaymentId] ?? ''));
+            unset($this->refundNotes[$onlinePaymentId]);
+            $this->flash = 'บันทึกว่าคืนเงินแล้ว';
+        } catch (BookingException $e) {
+            $this->error = $e->getMessage();
+        }
     }
 
     public function cancelBooking(): void
