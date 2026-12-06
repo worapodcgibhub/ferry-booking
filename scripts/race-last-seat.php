@@ -136,6 +136,11 @@ if (isset($opts['child'])) {
                     app(App\Services\PaymentConfirmer::class)->sync($op['pid']);
                     $res['r'] = 'OK';
                     break;
+                case 'slip': // ลูกค้าแนบสลิปโอนพร้อมกับที่ระบบยืนยันด้วยการจ่ายออนไลน์ (ข้อ 1 ขั้น 10.1)
+                    config(['filesystems.disks.local.root' => storage_path('framework/testing/race-slips')]);
+                    $svc->submitPayment(Booking::findOrFail($op['bid']), (int) $op['amount'], now(), Illuminate\Http\UploadedFile::fake()->image('slip.png'));
+                    $res['r'] = 'OK';
+                    break;
                 case 'return': // หน้ากลับจาก Omise (controller จริง)
                     $resp = app(Illuminate\Contracts\Http\Kernel::class)->handle(Illuminate\Http\Request::create('/pay/return/'.$op['token']));
                     $res['r'] = $resp->getStatusCode() === 302 ? 'OK' : 'ERROR';
@@ -170,8 +175,8 @@ $scenario = (string) ($opts['scenario'] ?? 'all');
 $driver = DB::connection()->getDriverName();
 $database = (string) DB::connection()->getDatabaseName();
 
-if (! in_array($scenario, ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay', 'expirenew', 'paidrace', 'paidlate', 'paidmulti', 'all'], true)) {
-    fwrite(STDERR, "scenario ต้องเป็น single | roundtrip | mixed | refnew | refsame | dupkey | duppay | expirenew | paidrace | paidlate | paidmulti | all\n");
+if (! in_array($scenario, ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay', 'expirenew', 'paidrace', 'paidlate', 'paidmulti', 'paidslip', 'paiddeparted', 'all'], true)) {
+    fwrite(STDERR, "scenario ต้องเป็น single | roundtrip | mixed | refnew | refsame | dupkey | duppay | expirenew | paidrace | paidlate | paidmulti | paidslip | paiddeparted | all\n");
     exit(2);
 }
 if (app()->environment('production') || ! in_array($driver, ['mariadb', 'mysql'], true) || ! str_ends_with($database, '_test')) {
@@ -547,6 +552,8 @@ function runExpireNew(int $round, int $processes, Route $r1, int $staffId): arra
  * paidlate  การจองหมดเวลาและคืนที่นั่งแล้ว (รอบเหลือพอดีที่นั่งของการจองนี้) จ่ายสำเร็จพร้อมกับ "การจองใหม่" ที่แย่งที่นั่งเดียวกัน
  *           → ผู้ชนะมีคนเดียว: ยืนยันการจองเดิม (การจองใหม่ถูกปฏิเสธ) หรือการจองใหม่ได้ที่ (การจองเดิม refund_required/no_seats) ห้ามเกินโควตา ห้ามเงียบ
  * paidmulti จ่ายสำเร็จ 2 charge ของการจองเดียวพร้อมกัน → ยืนยันด้วยใบเดียว อีกใบ refund_required/duplicate ที่นั่งไม่เปลี่ยน
+ * paidslip  (10.1 ข้อ 1) จ่ายสำเร็จพร้อมกับที่ลูกค้าแนบสลิปโอน → ยืนยันด้วยออนไลน์ครั้งเดียว สลิปที่เข้ามาทัน = duplicate_transfer (ห้าม verified เงียบ/ห้ามค้าง submitted) ที่เหลือถูกปฏิเสธ
+ * paiddeparted (10.1 ข้อ 2) จ่ายสำเร็จหลังเรือออก พร้อมกันหลายโปรเซส → ไม่ยืนยัน refund_required/departed ใบเดียว ที่นั่งไม่เปลี่ยน
  */
 function runPaid(string $kind, int $round, int $processes, Route $r1, int $staffId): array
 {
@@ -556,7 +563,7 @@ function runPaid(string $kind, int $round, int $processes, Route $r1, int $staff
     app()->instance(App\Payments\PaymentGateway::class, $gw);
 
     $pax = 2;
-    $day = ['paidrace' => 9, 'paidlate' => 10, 'paidmulti' => 11][$kind];
+    $day = ['paidrace' => 9, 'paidlate' => 10, 'paidmulti' => 11, 'paidslip' => 12, 'paiddeparted' => 13][$kind];
     $capacity = $kind === 'paidlate' ? $pax : $pax * 4;
     $trip = makeTrip($r1, now()->addDays($day)->startOfDay()->addHours(5)->addMinutes($round), $capacity);
     $svc = app(BookingService::class);
@@ -576,11 +583,19 @@ function runPaid(string $kind, int $round, int $processes, Route $r1, int $staff
         $svc->expireDue(); // คืนที่นั่งแล้ว รอบเหลือ $pax ที่พอดี
     }
 
+    if ($kind === 'paiddeparted') {
+        Trip::whereKey($trip->id)->update(['departs_at' => now()->subMinute(), 'arrives_at' => now()->addHour()]); // เรือออกไปแล้ว ขณะที่การจองยังอยู่ในเวลาถือ
+    }
+
     $jobs = [];
     $competitors = 0;
+    $slipOps = 0;
     for ($i = 1; $i <= $processes; $i++) {
         $p = $payments[$i % count($payments)];
-        if ($kind === 'paidlate' && $i % 4 === 0) {
+        if ($kind === 'paidslip' && $i % 2 === 0) {
+            $slipOps++;
+            $ops = [['type' => 'slip', 'bid' => $booking->id, 'amount' => (int) $booking->total_amount]];
+        } elseif ($kind === 'paidlate' && $i % 4 === 0) {
             $competitors++;
             $ops = [['type' => 'create', 'out' => $trip->id, 'ret' => null, 'pax' => $pax, 'key' => "paidlate-new-{$round}-{$i}"]];
         } else {
@@ -602,6 +617,13 @@ function runPaid(string $kind, int $round, int $processes, Route $r1, int $staff
         $okState = $b->booking_status === 'confirmed' && $verified === 1 && $refund->count() === 0 && $seats === $pax;
     } elseif ($kind === 'paidmulti') {
         $okState = $b->booking_status === 'confirmed' && $verified === 1 && $refund->count() === 1 && $refund->first()->refund_reason === 'duplicate' && $seats === $pax;
+    } elseif ($kind === 'paidslip') {
+        $slips = App\Models\Payment::where('booking_id', $booking->id)->get();
+        $okState = $b->booking_status === 'confirmed' && $verified === 1 && $refund->count() === 0 && $seats === $pax
+            && $slips->every(fn ($sl) => $sl->status === 'duplicate_transfer' && $sl->reviewed_by === null); // ไม่มีสลิป verified เงียบ/submitted ค้าง
+        $why = $slips->count().' สลิปโอนซ้ำถูกทำเครื่องหมาย';
+    } elseif ($kind === 'paiddeparted') {
+        $okState = $b->booking_status === 'pending' && $verified === 0 && $refund->count() === 1 && $refund->first()->refund_reason === 'departed' && $seats === $pax;
     } else { // paidlate: ผู้ชนะมีคนเดียว
         $paidWins = $b->booking_status === 'confirmed' && $verified === 1 && $refund->count() === 0 && $newBookings === 0 && $seats === $pax;
         $newWins = $b->booking_status === 'expired' && $verified === 0 && $refund->count() === 1 && $refund->first()->refund_reason === 'no_seats' && $newBookings === 1 && $seats === $pax;
@@ -609,7 +631,7 @@ function runPaid(string $kind, int $round, int $processes, Route $r1, int $staff
         $why = $paidWins ? 'จ่ายชนะ' : ($newWins ? 'จองใหม่ชนะ (ต้องคืนเงิน)' : '');
     }
     // error/ถูกปฏิเสธ: create ของ paidlate ถูกปฏิเสธได้ตามปกติ นอกนั้นต้องไม่มี error
-    $okReject = $kind === 'paidlate' ? $t['reject'] <= $competitors : $t['reject'] === 0;
+    $okReject = match ($kind) { 'paidlate' => $t['reject'] <= $competitors, 'paidslip' => $t['reject'] <= $slipOps, default => $t['reject'] === 0 };
     $pass = $okState && $okReject && $t['error'] === 0 && ! $t['crashed'];
     $note = $pass ? $why : sprintf('booking=%s verified=%d refund=%d(%s) newBookings=%d seats_taken=%d/%d ok=%d reject=%d error=%d %s', $b->booking_status, $verified,
         $refund->count(), $refund->pluck('refund_reason')->implode(','), $newBookings, $seats, $pax, $t['ok'], $t['reject'], $t['error'], implode(' | ', array_merge($t['errors'], $t['crashed'])));
@@ -618,14 +640,16 @@ function runPaid(string $kind, int $round, int $processes, Route $r1, int $staff
 }
 
 // ---------------------------------- วนรอบ -----------------------------------
-$scenarios = $scenario === 'all' ? ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay', 'expirenew', 'paidrace', 'paidlate', 'paidmulti'] : [$scenario];
+$scenarios = $scenario === 'all' ? ['single', 'roundtrip', 'mixed', 'refnew', 'refsame', 'dupkey', 'duppay', 'expirenew', 'paidrace', 'paidlate', 'paidmulti', 'paidslip', 'paiddeparted'] : [$scenario];
 $titles = ['single' => 'เที่ยวเดียวแย่งที่นั่งสุดท้าย', 'roundtrip' => '(ก) ไป–กลับพร้อมกัน ที่นั่งสุดท้ายของอีกขา', 'mixed' => '(ข) งานผสม ล็อกสลับลำดับ จอง/ยกเลิก/คืนที่นั่ง',
     'refnew' => 'เลขจอง (ก) คนละรอบ แถวตัวนับของวันยังไม่มี', 'refsame' => 'เลขจอง (ข) รอบเดียวกัน ที่นั่งไม่พอบางส่วน',
     'dupkey' => 'คำขอซ้ำพร้อมกัน key เดียวกัน (service)', 'duppay' => 'กดจ่ายซ้ำพร้อมกัน (Wizard::pay)',
     'expirenew' => 'คืนที่นั่งการจองหมดเวลาพร้อมกับการจองใหม่ (รอบเต็ม)',
     'paidrace' => 'จ่ายออนไลน์สำเร็จ: webhook/polling/หน้า return พร้อมกัน',
     'paidlate' => 'จ่ายสำเร็จหลังหมดเวลา แย่งที่นั่งสุดท้ายกับการจองใหม่',
-    'paidmulti' => 'จ่ายสำเร็จสอง charge ของการจองเดียว (จ่ายซ้ำ)'];
+    'paidmulti' => 'จ่ายสำเร็จสอง charge ของการจองเดียว (จ่ายซ้ำ)',
+    'paidslip' => 'จ่ายออนไลน์สำเร็จพร้อมกับแนบสลิปโอน (ต้องไม่ปิดสลิปเงียบ)',
+    'paiddeparted' => 'จ่ายสำเร็จหลังเรือออก พร้อมกันหลายโปรเซส (ต้องไม่ยืนยัน)'];
 $started = microtime(true);
 
 foreach ($scenarios as $name) {
@@ -640,7 +664,7 @@ foreach ($scenarios as $name) {
             'refsame' => runRefSame($round, $processes, $r1, $staff->id),
             'dupkey', 'duppay' => runDuplicate($name, $round, $processes, $r1, $staff->id),
             'expirenew' => runExpireNew($round, $processes, $r1, $staff->id),
-            'paidrace', 'paidlate', 'paidmulti' => runPaid($name, $round, $processes, $r1, $staff->id),
+            'paidrace', 'paidlate', 'paidmulti', 'paidslip', 'paiddeparted' => runPaid($name, $round, $processes, $r1, $staff->id),
         };
         $agg[$pass ? 'pass' : 'fail']++;
         foreach (['ok', 'reject', 'error', 'retries', 'deadlock'] as $k) {
