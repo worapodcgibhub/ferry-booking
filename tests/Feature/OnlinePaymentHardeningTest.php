@@ -241,3 +241,98 @@ it('ข้อ 4: สถานะจบแล้ว (ยืนยันแล้�
 
     expect($this->gw->retrieves - $before)->toBe(0);
 });
+
+// ---------- ข้อ 3: payments:reconcile ----------
+
+/** แถว pending เก่าของการจองอื่นที่ Omise ยังไม่ปิด (เช่น mobile banking ที่ไม่มีวันหมดอายุชัด) */
+function hStuckRows(object $t, int $n, ?Carbon $syncedAt, ?Carbon $createdAt = null): array
+{
+    $other = hBooking(null, 1);
+    $ids = [];
+    for ($i = 0; $i < $n; $i++) {
+        $c = $t->gw->createCharge(['amount' => 100, 'method' => 'mobile_banking_scb', 'ref_id' => 'x'.$i, 'return_uri' => null, 'expires_at' => null, 'metadata' => []]);
+        $ids[] = OnlinePayment::create(['booking_id' => $other->id, 'method' => 'mobile_banking_scb', 'charge_id' => $c->id,
+            'ref_id' => 'old'.bin2hex(random_bytes(6)), 'return_token' => bin2hex(random_bytes(8)), 'amount_satang' => 100, 'currency' => 'THB',
+            'status' => 'pending', 'last_synced_at' => $syncedAt, 'created_at' => $createdAt ?? now()->subHour()])->id;
+    }
+
+    return $ids;
+}
+
+it('ข้อ 3: แถวค้างเก่า 100+ แถวไม่ทำให้รายการใหม่ที่จ่ายแล้วอดตาย (ไม่มีเพดาน 100 แถวตายตัว)', function () {
+    hStuckRows($this, 130, null); // แถวค้างเก่ามาก่อน (id น้อยกว่า)
+    $b = hBooking();
+    $p = app(OnlinePaymentService::class)->start($b, 'mobile_banking_scb');
+    $this->gw->settle($p->charge_id);
+
+    $this->artisan('payments:reconcile')->assertSuccessful();
+
+    expect($b->fresh()->booking_status)->toBe('confirmed');
+});
+
+it('ข้อ 3: จำกัดต่อรอบ → ตรวจยังไม่เคยตรวจ/ตรวจนานสุดก่อน และหมุนเวียนจนครบทุกแถว (ไม่ใช่เก่าสุดก่อน)', function () {
+    $old = hStuckRows($this, 12, now()->subMinutes(5)); // เพิ่งตรวจเมื่อ 5 นาทีก่อน
+    $b = hBooking();
+    $p = app(OnlinePaymentService::class)->start($b, 'mobile_banking_scb'); // แถวใหม่ ยังไม่เคยตรวจ id มากสุด
+    $this->gw->settle($p->charge_id);
+
+    $this->artisan('payments:reconcile', ['--limit' => 5])->assertSuccessful();
+    expect($b->fresh()->booking_status)->toBe('confirmed'); // แถวใหม่ถูกตรวจในรอบแรก ทั้งที่ id มากสุดและมีแถวค้างเก่ากว่า 12 แถว
+
+    // รอบต่อๆ ไปหมุนเวียนไปแถวที่ตรวจนานสุด: 3 รอบ × 5 แถวครอบ 12 แถวค้างครบ
+    foreach ([1, 2, 3] as $_) {
+        $this->artisan('payments:reconcile', ['--limit' => 5])->assertSuccessful();
+    }
+    $threshold = now()->subMinutes(1);
+    expect(OnlinePayment::whereIn('id', $old)->where('last_synced_at', '<', $threshold)->count())->toBe(0);
+});
+
+it('ข้อ 3: แถวเดียวพัง (exception ที่ไม่ใช่ GatewayException) ไม่หยุดทั้งรอบ', function () {
+    $b = hBooking();
+    $p = app(OnlinePaymentService::class)->start($b, 'mobile_banking_scb');
+    $other = hBooking(null, 1);
+    $good = app(OnlinePaymentService::class)->start($other, 'promptpay');
+    $gw = new class extends FakePaymentGateway {
+        public string $badId = '';
+        public function retrieveCharge(string $chargeId): \App\Payments\Charge
+        {
+            if ($chargeId === $this->badId) {
+                throw new \RuntimeException('boom');
+            }
+
+            return parent::retrieveCharge($chargeId);
+        }
+    };
+    $gw->charges = $this->gw->charges;
+    $gw->badId = $p->charge_id;
+    $gw->settle($good->charge_id);
+    $this->app->instance(PaymentGateway::class, $gw);
+    $this->withoutExceptionHandling([\RuntimeException::class]);
+
+    $this->artisan('payments:reconcile')->assertSuccessful();
+
+    expect($other->fresh()->booking_status)->toBe('confirmed');
+});
+
+it('ข้อ 3: รายการเก่าเกิน 3 วัน → ตรวจครั้งสุดท้ายแล้วปิด ไม่ตรวจอีก (และถ้าจ่ายแล้วจริงก็ยืนยัน)', function () {
+    $stuck = hStuckRows($this, 2, now()->subDay(), now()->subDays(4));
+    $this->artisan('payments:reconcile')->assertSuccessful();
+    expect(OnlinePayment::whereIn('id', $stuck)->pluck('status')->unique()->all())->toBe(['expired']);
+
+    $before = $this->gw->retrieves;
+    $this->artisan('payments:reconcile')->assertSuccessful();
+    expect($this->gw->retrieves - $before)->toBe(0); // ปิดแล้วไม่ถามอีก
+
+    // เก่าเกิน 3 วันแต่จ่ายแล้วจริง: ตรวจครั้งสุดท้ายแล้วยืนยัน
+    $b = hBooking();
+    $p = app(OnlinePaymentService::class)->start($b, 'mobile_banking_scb');
+    OnlinePayment::whereKey($p->id)->update(['created_at' => now()->subDays(4)]);
+    $this->gw->settle($p->charge_id);
+    $this->artisan('payments:reconcile')->assertSuccessful();
+    expect($b->fresh()->booking_status)->toBe('confirmed');
+});
+
+it('ข้อ 3: schedule ของ payments:reconcile มี withoutOverlapping', function () {
+    $event = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())->first(fn ($e) => str_contains($e->command, 'payments:reconcile'));
+    expect($event)->not->toBeNull()->and($event->withoutOverlapping)->toBeTrue();
+});

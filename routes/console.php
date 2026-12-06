@@ -15,4 +15,4 @@ Schedule::command('bookings:expire')->everyMinute();
 Schedule::command('ferry:extend-trips')->hourly();
 
 // ชดเชย webhook ที่ไม่มา: ถาม Omise ซ้ำสำหรับการชำระเงินออนไลน์ที่ยังรอผล (ไม่ทำอะไรถ้าไม่มี)
-Schedule::command('payments:reconcile')->everyFiveMinutes();
+Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping(10);
