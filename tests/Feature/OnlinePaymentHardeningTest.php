@@ -171,3 +171,73 @@ it('ข้อ 2: ยืนยันปกติเมื่อเรือยั
     expect($b->fresh()->booking_status)->toBe('confirmed');
     Mail::assertSent(BookingConfirmedMail::class, 1);
 });
+
+// ---------- ข้อ 4: ขีดจำกัดการเรียก Omise จากหน้าจ่ายเงิน ----------
+
+it('ข้อ 4: refresh() เรียกตรงด้วยอาร์กิวเมนต์ใดๆ (true/ปลอม) ข้ามขีดจำกัดไม่ได้ → Omise ถูกถามไม่เกิน 20 ครั้ง/นาที', function () {
+    $b = hBooking();
+    app(OnlinePaymentService::class)->start($b, 'promptpay');
+    $c = Livewire::test(\App\Livewire\BookingPay::class, ['token' => $b->access_token]);
+    $before = $this->gw->retrieves;
+    for ($i = 0; $i < 60; $i++) {
+        $c->call('refresh', true);
+        $c->call('refresh', 'manual');
+    }
+
+    expect($this->gw->retrieves - $before)->toBeLessThanOrEqual(2); // เว้น 2 วินาทีเสมอ (ไม่ใช่ 60+)
+});
+
+it('ข้อ 4: ปุ่มตรวจสอบกด 60 ครั้ง → เรียก Omise ไม่เกิน 20 ครั้ง และขึ้นข้อความรอสักครู่', function () {
+    $b = hBooking();
+    app(OnlinePaymentService::class)->start($b, 'promptpay');
+    $c = Livewire::test(\App\Livewire\BookingPay::class, ['token' => $b->access_token]);
+    $before = $this->gw->retrieves;
+    for ($i = 0; $i < 60; $i++) {
+        $c->call('check');
+    }
+
+    expect($this->gw->retrieves - $before)->toBeLessThanOrEqual(20);
+    $c->assertSee('ตรวจสอบบ่อยเกินไป');
+});
+
+it('ข้อ 4: goToBank เรียกตรงรัวๆ ก็ถูกจำกัด (ทางตรงอีกทางที่ไปถึง Omise)', function () {
+    $b = hBooking();
+    app(OnlinePaymentService::class)->start($b, 'mobile_banking_scb');
+    $c = Livewire::test(\App\Livewire\BookingPay::class, ['token' => $b->access_token]);
+    $before = $this->gw->retrieves;
+    for ($i = 0; $i < 60; $i++) {
+        $c->call('goToBank');
+    }
+
+    expect($this->gw->retrieves - $before)->toBeLessThanOrEqual(20);
+});
+
+it('ข้อ 4: จำกัดรวมต่อ IP ด้วย (หลายการจองจาก IP เดียวกัน ยิงรวมกันไม่เกิน 60/นาที)', function () {
+    $tokens = [];
+    foreach (range(1, 5) as $i) {
+        $b = hBooking(null, 1);
+        app(OnlinePaymentService::class)->start($b, 'promptpay');
+        $tokens[] = $b->access_token;
+    }
+    $before = $this->gw->retrieves;
+    foreach ($tokens as $t) {
+        $c = Livewire::test(\App\Livewire\BookingPay::class, ['token' => $t]);
+        for ($i = 0; $i < 20; $i++) {
+            $c->call('check');
+        }
+    }
+
+    expect($this->gw->retrieves - $before)->toBeLessThanOrEqual(60);
+});
+
+it('ข้อ 4: สถานะจบแล้ว (ยืนยันแล้ว) ไม่เรียก Omise อีกไม่ว่าจะกดอะไร', function () {
+    $b = hBooking();
+    $p = app(OnlinePaymentService::class)->start($b, 'promptpay');
+    $this->gw->settle($p->charge_id);
+    app(PaymentConfirmer::class)->sync($p);
+    $c = Livewire::test(\App\Livewire\BookingPay::class, ['token' => $b->access_token]);
+    $before = $this->gw->retrieves;
+    $c->call('check')->call('refresh')->call('goToBank');
+
+    expect($this->gw->retrieves - $before)->toBe(0);
+});

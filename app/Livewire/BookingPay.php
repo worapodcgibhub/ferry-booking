@@ -63,6 +63,11 @@ class BookingPay extends Component
     public function goToBank(?int $paymentId = null)
     {
         $this->error = $this->info = null;
+        if (! $this->allowOmiseCall('bank', 20)) {
+            $this->error = 'กดบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่';
+
+            return null;
+        }
         $payment = $this->booking()->onlinePayments
             ->first(fn (OnlinePayment $p) => $p->status === 'pending' && Methods::kind($p->method) === 'redirect' && ($paymentId === null || $p->id === $paymentId));
         if (! $payment) {
@@ -85,33 +90,60 @@ class BookingPay extends Component
         return $this->redirect($charge->authorizeUri);
     }
 
-    /** ถาม Omise (ผ่าน PaymentConfirmer) ว่าจ่ายแล้วหรือยัง: ใช้กับ poll อัตโนมัติและปุ่ม "ตรวจสอบสถานะ" */
-    public function refresh(bool $manual = false): void
+    /**
+     * ขีดจำกัดการเรียก Omise จากหน้านี้ (ทุกทางที่ไปถึง Omise ต้องผ่านที่นี่): ต่อโทเคนการจอง/ช่องทาง และรวมต่อ IP
+     * เมธอด public ของ Livewire เรียกตรงจากเบราว์เซอร์ได้ จึงห้ามมีพารามิเตอร์ที่ข้ามขีดจำกัดได้
+     */
+    private function allowOmiseCall(string $bucket, int $perMinute): bool
     {
-        $this->error = $this->info = null;
+        $keys = ["pay-{$bucket}:".$this->token => $perMinute, 'pay-omise-ip:'.request()->ip() => 3 * $perMinute];
+        foreach ($keys as $key => $max) {
+            if (RateLimiter::tooManyAttempts($key, $max)) {
+                return false;
+            }
+        }
+        foreach (array_keys($keys) as $key) {
+            RateLimiter::hit($key, 60);
+        }
+
+        return true;
+    }
+
+    /** ถาม Omise เฉพาะรายการที่ยังรอผล (สถานะจบแล้วไม่ถามอีก) $force = ข้ามการเว้น 2 วินาที (ปุ่มตรวจสอบเท่านั้น ซึ่งผ่านขีดจำกัดแล้ว) */
+    private function syncOpenPayments(bool $force): void
+    {
         foreach ($this->booking()->onlinePayments as $p) {
-            if ($p->isOpen() && $p->charge_id && ($manual || ! $p->last_synced_at || $p->last_synced_at->lt(now()->subSeconds(2)))) {
+            if ($p->isOpen() && $p->charge_id && ($force || ! $p->last_synced_at || $p->last_synced_at->lt(now()->subSeconds(2)))) {
                 app(PaymentConfirmer::class)->sync($p);
             }
         }
     }
 
+    /** poll อัตโนมัติ (ไม่มีพารามิเตอร์ ใช้การเว้น 2 วินาทีและขีดจำกัดเสมอ ไม่ว่าจะถูกเรียกด้วยอาร์กิวเมนต์อะไร) เกินขีดจำกัดก็แค่ข้ามเงียบๆ */
+    public function refresh(): void
+    {
+        $this->error = $this->info = null;
+        if ($this->allowOmiseCall('poll', 20)) {
+            $this->syncOpenPayments(false);
+        }
+    }
+
+    /** ปุ่ม "ตรวจสอบสถานะ": ไม่เกิน 20 ครั้ง/นาที ต่อการจอง */
     public function check(): void
     {
-        $key = 'pay-check:'.$this->token;
-        if (RateLimiter::tooManyAttempts($key, 20)) {
+        $this->error = $this->info = null;
+        if (! $this->allowOmiseCall('check', 20)) {
             $this->error = 'ตรวจสอบบ่อยเกินไป กรุณารอสักครู่';
 
             return;
         }
-        RateLimiter::hit($key, 60);
-        $this->refresh(true);
+        $this->syncOpenPayments(true);
         $this->info = 'ตรวจสอบสถานะล่าสุดแล้ว';
     }
 
     public function render()
     {
-        app(BookingService::class)->expireDue();
+        app(BookingService::class)->expireDueThrottled();
         $booking = $this->booking();
         $payments = $booking->onlinePayments;
 
