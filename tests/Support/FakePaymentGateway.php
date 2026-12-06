@@ -24,7 +24,7 @@ class FakePaymentGateway implements PaymentGateway
             throw $this->failCreate;
         }
         $this->created[] = $request;
-        $id = 'chrg_test_fake'.str_pad((string) ++$this->n, 6, '0', STR_PAD_LEFT);
+        $id = 'chrg_test_fake'.bin2hex(random_bytes(6)).++$this->n;
         $promptpay = $request['method'] === 'promptpay';
         $charge = new Charge(
             id: $id, status: 'pending', paid: false, amount: $request['amount'], currency: 'THB',
