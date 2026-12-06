@@ -30,6 +30,10 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
+        <!-- เทสต์อัตโนมัติห้ามเห็นคีย์ Omise ของจริงใน .env (และห้ามเรียก Omise จริง): เทสต์ที่ต้องใช้จะตั้ง config เองพร้อม gateway ปลอม -->
+        <env name="OMISE_SECRET_KEY" value=""/>
+        <env name="OMISE_PUBLIC_KEY" value=""/>
+        <env name="OMISE_WEBHOOK_SECRET" value=""/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
     </php>
