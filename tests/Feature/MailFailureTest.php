@@ -104,3 +104,24 @@ it('ส่งอีเมลสำเร็จ: ไม่มีคำเตื�
 it('SMTP มี timeout เพื่อไม่ให้หน้าเว็บค้างจนถูกตัดก่อนดักข้อผิดพลาดได้', function () {
     expect(config('mail.mailers.smtp.timeout'))->toBe(10);
 });
+
+it('error อีเมลถูกเขียนลงไฟล์ log จริง พร้อมเลขจอง และไม่มีอีเมลลูกค้า', function () {
+    $file = storage_path('logs/mail-failure-test-'.bin2hex(random_bytes(4)).'.log');
+    config([
+        'logging.default' => 'stack', 'logging.channels.stack.channels' => ['single'],
+        'logging.channels.single.path' => $file, 'logging.channels.single.level' => 'debug',
+    ]);
+    app('log')->forgetChannel('stack');
+    app('log')->forgetChannel('single');
+    smtpDown();
+
+    try {
+        $b = mailFailBooking();
+        $log = (string) @file_get_contents($file);
+    } finally {
+        @unlink($file);
+    }
+
+    expect($log)->toContain('ส่งอีเมลไม่สำเร็จ: อีเมลรับคำขอจอง การจอง '.$b->reference)
+        ->toContain('smtp down')->not->toContain('mf@example.test');
+});

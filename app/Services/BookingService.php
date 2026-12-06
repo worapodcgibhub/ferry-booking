@@ -15,6 +15,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -197,6 +198,8 @@ class BookingService
 
             return true;
         } catch (\Throwable $e) {
+            // บรรทัดสั้นที่ค้นหาด้วยเลขจองได้ใน storage/logs/laravel.log (โฮสต์ไม่มี SSH เปิดผ่าน File Manager) ไม่ใส่อีเมลลูกค้า
+            Log::error("ส่งอีเมลไม่สำเร็จ: {$label} การจอง {$booking->reference}", ['error' => $e::class.': '.$e->getMessage()]);
             report($e);
             $this->noteMailFailure($booking, $label);
 
