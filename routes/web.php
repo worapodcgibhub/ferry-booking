@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Route;
 
 // ---- ลูกค้า (ไม่ต้องสมัครสมาชิก) ----
 Route::get('/', Home::class)->name('home');
-// หน้าจองเดิม: ส่งต่อไป /reserve เหลือใช้เฉพาะเส้นทางที่ wizard ยังจองไม่ได้ (ดู ForwardToReserve)
+// หน้าจองเดิม: ส่งต่อไป /reserve ทุกกรณี (ดู ForwardToReserve) โค้ดยังเก็บไว้ ยังไม่ลบ
 Route::get('/book', BookingFlow::class)->name('book')->middleware(\App\Http\Middleware\ForwardToReserve::class);
 Route::get('/booking-lookup', BookingLookup::class)->name('booking.lookup');
 Route::get('/booking/{token}', BookingStatus::class)->name('booking.show')->where('token', '[A-Za-z0-9]{48}');

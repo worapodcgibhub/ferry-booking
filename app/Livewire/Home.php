@@ -161,7 +161,7 @@ class Home extends Component
             return;
         }
 
-        return $this->redirectRoute('book', array_filter([
+        return $this->redirectRoute('reserve', array_filter([
             'origin' => $this->originId, 'dest' => $this->destinationId, 'type' => $this->tripType,
             'date' => $this->departDate, 'ret' => $this->tripType === 'round' ? $this->returnDate : null,
             'pax' => $this->passengers,

@@ -14,6 +14,8 @@ use Database\Seeders\DatabaseSeeder;
 // ข้อมูลเดโม: รันซ้ำได้ ไม่ลบ ไม่แตะเที่ยวที่มีการจองผูกอยู่ และ ferry:extend-trips สร้างเฉพาะเที่ยวใหม่
 
 beforeEach(function () {
+    // ตรึงเวลาก่อนวันเริ่มข้อมูลเดโม ไม่งั้นเที่ยว 8 ธ.ค. กลายเป็นอดีตและจองไม่ได้
+    $this->travelTo(Carbon::parse('2026-12-05 09:00', 'Asia/Bangkok'));
     $this->seed(DatabaseSeeder::class);
     $this->from = Carbon::create(2026, 12, 8);
 });
@@ -161,7 +163,7 @@ it('/book เก่าจองขาแรกออกจากเกาะ (�
         $trip = Trip::where('route_id', $route->id)->orderBy('departs_at')->firstOrFail();
 
         $this->get('/book?origin='.$route->origin_port_id.'&dest='.$route->destination_port_id.'&date='.$trip->departs_at->toDateString().'&pax=2')
-            ->assertOk()->assertSee('600'); // ไม่ถูกส่งต่อไป /reserve
+            ->assertRedirect(); // ส่งต่อไป /reserve (ส่วนล่างยังตรวจโค้ดหน้าเดิมที่เก็บไว้)
 
         Livewire\Livewire::test(App\Livewire\BookingFlow::class, [
             'origin' => $route->origin_port_id, 'dest' => $route->destination_port_id, 'date' => $trip->departs_at->toDateString(), 'pax' => 2,

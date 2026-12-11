@@ -28,7 +28,16 @@
                 </div>
             </fieldset>
 
-            {{-- ขาไป: ท่าเรือ (dropdown) → เกาะ (radio) --}}
+            {{-- ทิศของขาแรก --}}
+            <fieldset>
+                <legend class="mb-2 font-semibold">ทิศทางการเดินทาง</legend>
+                <div class="grid grid-cols-2 gap-3">
+                    <x-ui.radio-card name="direction" value="to_island" title="ออกจากฝั่ง" :checked="$direction === 'to_island'" wire:model.live="direction" />
+                    <x-ui.radio-card name="direction" value="from_island" title="ออกจากเกาะ" :checked="$direction === 'from_island'" wire:model.live="direction" />
+                </div>
+            </fieldset>
+
+            {{-- ขาไป: ต้นทาง → ปลายทาง (ออกจากฝั่ง = ท่าเรือแล้วเกาะ, ออกจากเกาะ = เกาะแล้วท่าเรือ) --}}
             <section data-section="outbound" aria-labelledby="leg-out" class="space-y-4">
                 <h2 id="leg-out" class="flex items-center gap-2 text-title">
                     <span class="inline-flex size-7 items-center justify-center rounded-full bg-primary-50 text-primary" aria-hidden="true">
@@ -36,20 +45,13 @@
                     </span>
                     ขาไป
                 </h2>
-                <x-ui.select label="ท่าเรือต้นทาง" name="outPortId" wire:model.live="outPortId" :selected="$outPortId"
-                             :options="$originPorts->pluck('name', 'id')->all()" placeholder="ยังไม่มีท่าเรือที่เปิดให้บริการ" />
-                <fieldset>
-                    <legend class="mb-1.5 font-semibold">เกาะปลายทาง</legend>
-                    <div class="space-y-2">
-                        @forelse ($outIslands as $island)
-                            <x-ui.radio-card wire:key="out-island-{{ $island->id }}" name="outIslandId" value="{{ $island->id }}" :title="$island->name"
-                                             :checked="$outIslandId === $island->id" wire:model.live="outIslandId" />
-                        @empty
-                            <p class="rounded-control bg-slate-100 p-3 text-warning text-slate-600">ท่านี้ยังไม่มีเรือไปเกาะ ลองเลือกท่าเรืออื่น</p>
-                        @endforelse
-                    </div>
-                    @error('outIslandId')<x-ui.alert class="mt-2">{{ $message }}</x-ui.alert>@enderror
-                </fieldset>
+                @if ($direction === 'from_island')
+                    @include('livewire.reserve.partials.island-radios', ['label' => 'เกาะต้นทาง', 'name' => 'outIslandId', 'islands' => $outIslands, 'selected' => $outIslandId, 'empty' => 'ยังไม่มีเกาะที่มีเรือเข้าฝั่ง'])
+                    @include('livewire.reserve.partials.port-select', ['label' => 'ท่าเรือปลายทาง', 'name' => 'outPortId', 'ports' => $outPorts, 'selected' => $outPortId, 'placeholder' => 'เกาะนี้ยังไม่มีเรือเข้าฝั่ง'])
+                @else
+                    @include('livewire.reserve.partials.port-select', ['label' => 'ท่าเรือต้นทาง', 'name' => 'outPortId', 'ports' => $outPorts, 'selected' => $outPortId, 'placeholder' => 'ยังไม่มีท่าเรือที่เปิดให้บริการ'])
+                    @include('livewire.reserve.partials.island-radios', ['label' => 'เกาะปลายทาง', 'name' => 'outIslandId', 'islands' => $outIslands, 'selected' => $outIslandId, 'empty' => 'ท่านี้ยังไม่มีเรือไปเกาะ ลองเลือกท่าเรืออื่น'])
+                @endif
             </section>
 
             {{-- ขากลับ: เกาะ (radio) → ท่าเรือ (dropdown) เฉพาะไป-กลับ --}}
@@ -61,17 +63,13 @@
                         </span>
                         ขากลับ
                     </h2>
-                    <fieldset>
-                        <legend class="mb-1.5 font-semibold">เกาะต้นทาง</legend>
-                        <div class="space-y-2">
-                            @foreach ($retIslands as $island)
-                                <x-ui.radio-card wire:key="ret-island-{{ $island->id }}" name="retIslandId" value="{{ $island->id }}" :title="$island->name"
-                                                 :checked="$retIslandId === $island->id" wire:model.live="retIslandId" />
-                            @endforeach
-                        </div>
-                    </fieldset>
-                    <x-ui.select label="ท่าเรือปลายทาง" name="retPortId" wire:model.live="retPortId" :selected="$retPortId"
-                                 :options="$retPorts->pluck('name', 'id')->all()" placeholder="เกาะนี้ยังไม่มีเรือกลับเข้าฝั่ง" />
+                    @if ($direction === 'from_island')
+                        @include('livewire.reserve.partials.port-select', ['label' => 'ท่าเรือต้นทาง', 'name' => 'retPortId', 'ports' => $retPorts, 'selected' => $retPortId, 'placeholder' => 'ยังไม่มีท่าเรือที่เปิดให้บริการ'])
+                        @include('livewire.reserve.partials.island-radios', ['label' => 'เกาะปลายทาง', 'name' => 'retIslandId', 'islands' => $retIslands, 'selected' => $retIslandId, 'empty' => 'ท่านี้ยังไม่มีเรือไปเกาะ ลองเลือกท่าเรืออื่น'])
+                    @else
+                        @include('livewire.reserve.partials.island-radios', ['label' => 'เกาะต้นทาง', 'name' => 'retIslandId', 'islands' => $retIslands, 'selected' => $retIslandId, 'empty' => 'ยังไม่มีเกาะที่มีเรือกลับเข้าฝั่ง'])
+                        @include('livewire.reserve.partials.port-select', ['label' => 'ท่าเรือปลายทาง', 'name' => 'retPortId', 'ports' => $retPorts, 'selected' => $retPortId, 'placeholder' => 'เกาะนี้ยังไม่มีเรือกลับเข้าฝั่ง'])
+                    @endif
                 </section>
             @endif
         @endif
@@ -88,7 +86,7 @@
             @if ($outTrip)
                 <p class="flex items-center gap-2 text-sm text-slate-600">
                     <svg class="size-4 shrink-0 text-green" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                    <span>ขาไป {{ thai_date($outTrip->departs_at) }} ออก {{ $outTrip->departs_at->format('H:i') }} ถึงเกาะ {{ $outTrip->arrives_at->format('H:i') }}</span>
+                    <span>ขาไป {{ thai_date($outTrip->departs_at) }} ออก {{ $outTrip->departs_at->format('H:i') }} ถึง{{ $arrivalPlace }} {{ $outTrip->arrives_at->format('H:i') }}</span>
                 </p>
             @endif
             @include('livewire.reserve.partials.route-strip', ['route' => $retRoute])

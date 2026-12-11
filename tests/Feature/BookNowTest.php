@@ -88,15 +88,15 @@ it('ฟอร์มค้นหาหน้าแรกพาลูกค้า�
     $to = Livewire::test(Home::class)->call('selectIsland', 'koh-mak')
         ->set('departDate', '2026-12-10')->set('passengers', 3)->call('search')->effects['redirect'];
 
-    $location = $this->get($to)->assertRedirect()->headers->get('Location');
+    $this->get($to)->assertOk();
 
-    expect($location)->toStartWith(route('reserve').'?')->toContain('date=2026-12-10')->toContain('pax=3');
+    expect($to)->toStartWith(route('reserve').'?')->toContain('date=2026-12-10')->toContain('pax=3');
 });
 
-it('/book เส้นทางที่ wizard ยังจองไม่ได้ (ออกจากเกาะ) ยังใช้หน้าจองเดิม', function (string $type) {
+it('/book เส้นทางออกจากเกาะก็ส่งต่อไป /reserve เหมือนกัน', function (string $type) {
     $query = bnQuery(['origin' => bnPort('ท่าเรือเกาะหมาก'), 'dest' => bnPort('ท่าเรือแหลมงอบ'), 'type' => $type]);
 
-    $this->get(route('book', $query))->assertOk()->assertSee('ท่าเรือเกาะหมาก');
+    $this->get(route('book', $query))->assertRedirect(route('reserve', $query));
 })->with(['oneway', 'round']);
 
 it('/book ที่ค่าเส้นทางใช้ไม่ได้ redirect ไป /reserve', function () {

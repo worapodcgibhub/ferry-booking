@@ -51,6 +51,10 @@ class Wizard extends Component
     public int $step = 1;
     public string $tripType = 'round';
 
+    /** ทิศของขาแรก: to_island (ฝั่ง → เกาะ) | from_island (เกาะ → ฝั่ง) ขากลับกลับด้านเสมอ */
+    public string $direction = 'to_island';
+
+    // outPortId/retPortId = ท่าบนฝั่ง, outIslandId/retIslandId = เกาะ ของขานั้น ไม่ว่าทิศไหน
     public ?int $outPortId = null;
     public ?int $outIslandId = null;
     public ?int $retIslandId = null;
@@ -165,6 +169,11 @@ class Wizard extends Component
             $this->outPortId = $route->origin_port_id;
             $this->outIslandId = $route->destination->island_id;
             $this->syncReturnFromOutbound();
+        } elseif ($route = $this->opts()->offeredFromIsland($number('origin'), $number('dest'))) {
+            $this->direction = 'from_island';
+            $this->outPortId = $route->destination_port_id;
+            $this->outIslandId = $route->origin->island_id;
+            $this->syncReturnFromOutbound();
         }
         if ($date = $dateFrom('date', today())) {
             $this->outDate = $this->retDate = $date;
@@ -186,7 +195,7 @@ class Wizard extends Component
 
     public function updating(string $name): void
     {
-        if (in_array($name, ['outPortId', 'outIslandId', 'retIslandId', 'retPortId'], true)) {
+        if (in_array($name, ['direction', 'outPortId','outIslandId', 'retIslandId', 'retPortId'], true)) {
             $this->routesBefore = [$this->outboundRoute()?->id, $this->returnRoute()?->id];
         }
     }
@@ -205,7 +214,8 @@ class Wizard extends Component
 
     public function updatedOutIslandId(): void
     {
-        $this->syncReturnFromOutbound();
+        // ออกจากเกาะ: เกาะเป็นต้นทาง ท่าปลายทางต้องตามเกาะ
+        $this->fromIsland() ? $this->syncOutIsland() : $this->syncReturnFromOutbound();
         $this->clearTripsOfChangedRoutes();
     }
 
@@ -218,6 +228,19 @@ class Wizard extends Component
 
     public function updatedRetPortId(): void
     {
+        // ออกจากเกาะ: ท่าบนฝั่งเป็นต้นทางขากลับ เกาะปลายทางต้องตามท่า
+        if ($this->fromIsland()) {
+            $this->retIslandTouched = true;
+            $this->syncRetPort();
+        }
+        $this->clearTripsOfChangedRoutes();
+    }
+
+    public function updatedDirection(): void
+    {
+        $this->direction = $this->direction === 'from_island' ? 'from_island' : 'to_island';
+        $this->retIslandTouched = false;
+        $this->syncOutIsland();
         $this->clearTripsOfChangedRoutes();
     }
 
@@ -247,9 +270,20 @@ class Wizard extends Component
 
     private function syncOutIsland(): void
     {
-        $islands = $this->opts()->islandsFrom($this->outPortId);
-        if (! $islands->contains('id', $this->outIslandId)) {
-            $this->outIslandId = $islands->first()?->id;
+        if ($this->fromIsland()) {
+            $islands = $this->opts()->returnIslands();
+            if (! $islands->contains('id', $this->outIslandId)) {
+                $this->outIslandId = $islands->first()?->id;
+            }
+            $ports = $this->opts()->portsFromIsland($this->outIslandId);
+            if (! $ports->contains('id', $this->outPortId)) {
+                $this->outPortId = $ports->first()?->id;
+            }
+        } else {
+            $islands = $this->opts()->islandsFrom($this->outPortId);
+            if (! $islands->contains('id', $this->outIslandId)) {
+                $this->outIslandId = $islands->first()?->id;
+            }
         }
         $this->syncReturnFromOutbound();
     }
@@ -266,6 +300,18 @@ class Wizard extends Component
 
     private function syncRetPort(): void
     {
+        if ($this->fromIsland()) {
+            $ports = $this->opts()->originPorts();
+            if (! $ports->contains('id', $this->retPortId)) {
+                $this->retPortId = $ports->contains('id', $this->outPortId) ? $this->outPortId : $ports->first()?->id;
+            }
+            $islands = $this->opts()->islandsFrom($this->retPortId);
+            if (! $islands->contains('id', $this->retIslandId)) {
+                $this->retIslandId = $islands->contains('id', $this->outIslandId) ? $this->outIslandId : $islands->first()?->id;
+            }
+
+            return;
+        }
         $ports = $this->opts()->portsFromIsland($this->retIslandId);
         if ($ports->contains('id', $this->retPortId)) {
             return;
@@ -318,7 +364,7 @@ class Wizard extends Component
         if ($ret && $this->returnTimingError($ret, $trip)) {
             $this->retTripId = null;
             $this->retClashTripId = $ret->id;
-            $this->retResetReason = 'รอบขากลับเดิม ('.$ret->departs_at->format('H:i').' น.) ออกก่อนเรือขาไปรอบใหม่ถึงเกาะ กรุณาเลือกรอบขากลับใหม่';
+            $this->retResetReason = 'รอบขากลับเดิม ('.$ret->departs_at->format('H:i').' น.) ออกก่อนเรือขาไปรอบใหม่ถึง'.$this->arrivalPlace().' กรุณาเลือกรอบขากลับใหม่';
         } elseif ($this->retClashTripId && ! $this->returnTimingError(Trip::find($this->retClashTripId), $trip)) {
             // ขาไปรอบนี้ทันรอบขากลับเดิมแล้ว เหตุผลที่ค้างไว้ไม่จริงอีกต่อไป
             $this->clearRetResetReason();
@@ -379,7 +425,7 @@ class Wizard extends Component
     private function returnTimingError(?Trip $return, ?Trip $outbound): ?string
     {
         if ($return && $outbound && $return->departs_at->lt($outbound->arrives_at)) {
-            return 'รอบกลับต้องออกหลังเรือขาไปถึงเกาะ กรุณาเลือกรอบที่ช้ากว่านี้';
+            return 'รอบกลับต้องออกหลังเรือขาไปถึง'.$this->arrivalPlace().' กรุณาเลือกรอบที่ช้ากว่านี้';
         }
 
         return null;
@@ -767,21 +813,39 @@ class Wizard extends Component
 
     private function outboundRoute(): ?Route
     {
-        return $this->opts()->outboundRoute($this->outPortId, $this->outIslandId);
+        return $this->fromIsland()
+            ? $this->opts()->returnRoute($this->outIslandId, $this->outPortId)
+            : $this->opts()->outboundRoute($this->outPortId, $this->outIslandId);
     }
 
     private function returnRoute(): ?Route
     {
-        return $this->opts()->returnRoute($this->retIslandId, $this->retPortId);
+        return $this->fromIsland()
+            ? $this->opts()->outboundRoute($this->retPortId, $this->retIslandId)
+            : $this->opts()->returnRoute($this->retIslandId, $this->retPortId);
+    }
+
+    private function fromIsland(): bool
+    {
+        return $this->direction === 'from_island';
+    }
+
+    /** คำเรียกปลายทางของขาแรกในข้อความถึงลูกค้า */
+    private function arrivalPlace(): string
+    {
+        return $this->fromIsland() ? 'ฝั่ง' : 'เกาะ';
     }
 
     private function validateBoat(): bool
     {
-        if (! $this->opts()->outboundRoute($this->outPortId, $this->outIslandId)) {
-            $this->addError('outIslandId', 'ยังไม่มีเรือจากท่านี้ไปเกาะที่เลือก กรุณาเลือกเกาะอื่น');
+        $from = $this->fromIsland();
+        if (! $this->outboundRoute()) {
+            $this->addError('outIslandId', $from ? 'ยังไม่มีเรือจากเกาะนี้ไปท่าที่เลือก กรุณาเลือกเกาะอื่น' : 'ยังไม่มีเรือจากท่านี้ไปเกาะที่เลือก กรุณาเลือกเกาะอื่น');
         }
-        if ($this->isRound() && ! $this->opts()->returnRoute($this->retIslandId, $this->retPortId)) {
-            $this->addError('retPortId', 'ยังไม่มีเรือขากลับจากเกาะที่เลือกไปท่านี้ กรุณาเลือกท่าอื่น');
+        if ($this->isRound() && ! $this->returnRoute()) {
+            $from
+                ? $this->addError('retIslandId', 'ยังไม่มีเรือขากลับจากท่านี้ไปเกาะที่เลือก กรุณาเลือกเกาะอื่น')
+                : $this->addError('retPortId', 'ยังไม่มีเรือขากลับจากเกาะที่เลือกไปท่านี้ กรุณาเลือกท่าอื่น');
         }
 
         return $this->getErrorBag()->isEmpty();
@@ -1115,10 +1179,11 @@ class Wizard extends Component
             'total' => count($screens),
             'tone' => self::TONES[$screen],
             'title' => self::TITLES[$screen],
-            'originPorts' => $this->opts()->originPorts(),
-            'outIslands' => $this->opts()->islandsFrom($this->outPortId),
-            'retIslands' => $this->opts()->returnIslands(),
-            'retPorts' => $this->opts()->portsFromIsland($this->retIslandId),
+            'outPorts' => $this->fromIsland() ? $this->opts()->portsFromIsland($this->outIslandId) : $this->opts()->originPorts(),
+            'outIslands' => $this->fromIsland() ? $this->opts()->returnIslands() : $this->opts()->islandsFrom($this->outPortId),
+            'retIslands' => $this->fromIsland() ? $this->opts()->islandsFrom($this->retPortId) : $this->opts()->returnIslands(),
+            'retPorts' => $this->fromIsland() ? $this->opts()->originPorts() : $this->opts()->portsFromIsland($this->retIslandId),
+            'arrivalPlace' => $this->arrivalPlace(),
             'outRoute' => $outRoute,
             'retRoute' => $retRoute,
             'outTrip' => $outTrip,
