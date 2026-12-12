@@ -36,7 +36,8 @@ class Home extends Component
 
     public function mount(): void
     {
-        // กลับมาจากปุ่ม "แก้ไข" ของ /reserve: เติมค่าที่เคยเลือกไว้
+        // กลับมาจากปุ่ม "แก้ไข" ของ /reserve (หรือลิงก์ที่มี query): เติมค่าที่เคยเลือกไว้ อ่านครั้งเดียวตอนเปิด
+        // หน้าเว็บล้าง query ออกจาก URL ทันทีหลังโหลด (x-init ใน home.blade.php) refresh ครั้งต่อไปจึงได้ค่าเริ่มต้น เหลือไว้เฉพาะ ?island
         $this->applySearch(ReserveSearch::fromQuery(request()->query(), app(WizardOptions::class)));
         $island = $this->island();
         $this->islandSlug = $island?->slug;
@@ -169,8 +170,8 @@ class Home extends Component
     }
 
     /**
-     * เปลี่ยนวันไป: ถ้าผู้ใช้ยังไม่แตะช่องวันกลับ ให้วันกลับ = วันไป+1 เสมอ
-     * ถ้าแตะแล้ว ไม่เขียนทับ ยกเว้นว่างหรือก่อนวันไป จึงขยับเป็นวันไป+1
+     * เปลี่ยนวันไป: ถ้าผู้ใช้ยังไม่แตะช่องวันกลับ ให้วันกลับ = วันไป+1 เสมอ (ไม่เกินวันสุดท้ายที่จองได้)
+     * ถ้าแตะแล้ว (รวมค่าที่มากับปุ่ม "แก้ไข") ไม่เขียนทับ ยกเว้นว่างหรือก่อนวันไป จึงขยับเป็นวันไป+1
      */
     public function updatedDepartDate(): void
     {
@@ -199,7 +200,14 @@ class Home extends Component
         } catch (\Throwable) {
             return; // รูปแบบวันที่ผิด ปล่อยให้ validate() ใน search() ตอบ
         }
-        if ($depart && (! $this->returnTouched || ! $return || $return->lt($depart))) {
+        if (! $depart) {
+            return;
+        }
+        if (! $this->returnTouched) {
+            // ยังไม่เคยเลือกวันกลับเอง: วันไป+1 เสมอ แต่ไม่เกินวันสุดท้ายที่จองได้
+            $this->returnDate = $depart->copy()->addDay()->min(ReserveSearch::lastBookableDate())->toDateString();
+        } elseif (! $return || $return->lt($depart)) {
+            // เลือกเองแล้ว: คงค่า ขยับเฉพาะเมื่อว่างหรือวันไปเลยวันกลับ (กฎเดิม)
             $this->returnDate = $depart->copy()->addDay()->toDateString();
         }
     }

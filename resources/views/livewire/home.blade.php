@@ -1,4 +1,8 @@
 <div>
+    {{-- H6: ค่าค้นหาใน URL (จากปุ่ม "แก้ไข" ของ /reserve หรือลิงก์ภายนอก) ถูกอ่านครั้งเดียวใน mount() แล้วล้างออกจาก URL ที่นี่
+         เหลือไว้เฉพาะ ?island (แท็บเกาะ #[Url]) และ #hash เพื่อให้ F5 / Ctrl+F5 ได้ค่าเริ่มต้น ไม่ส่งคำขอและไม่เก็บค่าที่ใด --}}
+    {{-- setTimeout: รอให้ Livewire เขียน URL ของ #[Url] (queueMicrotask) เสร็จก่อน ไม่งั้นมันเขียน URL เดิมที่มี query ทับกลับ --}}
+    <div hidden x-data x-init="setTimeout(() => { const u = new URL(location.href); const keys = [...u.searchParams.keys()].filter(k => k !== 'island'); if (!keys.length) return; keys.forEach(k => u.searchParams.delete(k)); history.replaceState(history.state, '', u.pathname + u.search + u.hash); })"></div>
     {{-- ภาพปก: เปลี่ยนพร้อมชื่อเกาะ/ปลายทาง/รอบเรือ เมื่อสลับเกาะ --}}
     <section class="relative">
         <div wire:key="cover-{{ $island?->id }}" class="relative h-[26rem] overflow-hidden bg-sea-100 md:h-[30rem]">
@@ -25,7 +29,7 @@
             </div>
 
             {{-- การ์ดค้นหา (ตำแหน่งคงที่เมื่อสลับเกาะ) --}}
-            <form wire:submit="search" class="card grid grid-cols-2 gap-3 p-4 md:grid-cols-12 md:p-5">
+            <form wire:submit="search" autocomplete="off" class="card grid grid-cols-2 gap-3 p-4 md:grid-cols-12 md:p-5">
                 <div class="col-span-2 md:col-span-3">
                     <label class="label" for="origin">เดินทางจาก</label>
                     <select id="origin" wire:model.live="originId" class="field font-bold">
