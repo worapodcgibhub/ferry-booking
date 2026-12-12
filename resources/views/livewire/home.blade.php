@@ -109,9 +109,27 @@
                                         @for ($a = 0; $a <= config('ferry.child_max_age'); $a++)<option value="{{ $a }}">{{ $a }} ปี</option>@endfor
                                     </select>
                                     @error("childAges.$i")<p class="err">{{ $message }}</p>@enderror
+                                    {{-- เด็กเล็ก (ต่ำกว่าอายุเริ่มเก็บเงิน): ติ๊กซื้อที่นั่งราคาเด็กได้ ส่วนที่เกินจำนวนผู้ใหญ่ระบบติ๊กและล็อกให้ (plan()) --}}
+                                    @php($status = $childStatuses[$i] ?? null)
+                                    @if (in_array($status, ['lap', 'bought', 'auto'], true))
+                                        <label class="mt-1.5 flex items-start gap-2 text-sm leading-snug {{ $status === 'auto' ? 'text-slate-500' : 'text-navy' }}" data-buy-seat="{{ $status }}">
+                                            @if ($status === 'auto')
+                                                <input type="checkbox" checked disabled class="mt-0.5 h-5 w-5 shrink-0" aria-describedby="child-care-hint">
+                                            @else
+                                                <input type="checkbox" wire:model.live="childBuy.{{ $i }}" class="mt-0.5 h-5 w-5 shrink-0">
+                                            @endif
+                                            <span>ซื้อที่นั่งให้เด็กคนนี้ (ราคาเด็ก)</span>
+                                        </label>
+                                    @endif
                                 </div>
                             @endforeach
                         </div>
+                        @if (in_array('auto', $childStatuses, true))
+                            <p id="child-care-hint" class="mt-2 text-xs text-slate-500" data-care-hint>ผู้ใหญ่ 1 คนดูแลเด็กเล็กได้ 1 คน เด็กเล็กที่เกินจึงต้องซื้อที่นั่ง</p>
+                        @endif
+                    @endif
+                    @if ($chargeStart > 0)
+                        <p class="mt-2 text-xs text-slate-500" data-child-rule>เด็ก {{ $chargeStart > 1 ? '0–'.($chargeStart - 1) : '0' }} ปี ฟรี นั่งกับผู้ปกครอง หรือซื้อที่นั่งราคาเด็กได้</p>
                     @endif
                 </div>
                 <div class="col-span-2 flex items-end md:col-span-12">

@@ -40,7 +40,7 @@
     @endforeach
 
     <div class="flex items-center justify-between gap-3 bg-primary-50 px-4 py-3">
-        <p class="font-semibold">ยอดรวม<span class="block text-sm font-normal text-slate-600">ผู้โดยสาร {{ $booking->passengers }} คน</span></p>
+        <p class="font-semibold">ยอดรวม<span class="block text-sm font-normal text-slate-600">{{ $booking->passengerSummary() }}</span></p>
         <p class="text-2xl font-bold whitespace-nowrap text-primary tabular-nums">{{ number_format($booking->total_amount) }} บาท</p>
     </div>
 </section>

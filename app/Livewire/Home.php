@@ -29,6 +29,8 @@ class Home extends Component
     public int $children = 0;
     /** อายุเด็กรายคน ยาวเท่า $children ('' = ยังไม่ได้เลือก) */
     public array $childAges = [];
+    /** เด็กรายคน (index ตรงกับ $childAges) ที่ลูกค้าติ๊ก "ซื้อที่นั่ง" เอง ส่วนที่ระบบติ๊กให้ (เกินผู้ใหญ่) ไม่เก็บ คำนวณจาก plan() ทุกครั้ง */
+    public array $childBuy = [];
 
     public function mount(): void
     {
@@ -57,6 +59,40 @@ class Home extends Component
         $this->adults = $search->adults;
         $this->children = count($search->childAges);
         $this->childAges = array_map('strval', $search->childAges);
+        $this->childBuy = array_fill_keys($search->childBuy, true);
+    }
+
+    /**
+     * สถานะเด็กรายคนจาก plan() ตัวเดียวกับที่ /reserve ใช้ (เด็กที่ยังไม่เลือกอายุข้ามไป)
+     *
+     * @return array{statuses: array<int, string>, bought: list<int>, start: int}
+     *   statuses: index เด็ก (ที่เลือกอายุแล้ว) → lap|bought|auto|child|adult, bought: index ที่ลูกค้าติ๊กเองและใช้ได้จริง
+     */
+    private function childPlan(): array
+    {
+        $calc = app(\App\Services\PriceCalculator::class);
+        $known = [];
+        foreach ($this->childAges as $i => $age) {
+            if (is_numeric($age) && (int) $age >= 0) {
+                $known[(int) $i] = (int) $age;
+            }
+        }
+        $order = array_keys($known);
+        $ages = array_values($known);
+        $ticked = [];
+        foreach ($order as $pos => $i) {
+            if (! empty($this->childBuy[$i])) {
+                $ticked[] = $pos;
+            }
+        }
+        $valid = $calc->validBuy($ages, $ticked);
+        $plan = $calc->plan($this->adults, $ages, $valid);
+
+        return [
+            'statuses' => array_combine($order, $plan->childStatuses) ?: [],
+            'bought' => array_map(fn (int $pos) => $order[$pos], $valid),
+            'start' => $plan->startAge,
+        ];
     }
 
     private function maxPassengers(): int
@@ -89,6 +125,7 @@ class Home extends Component
         if ($this->children > 0) {
             $this->children--;
             array_pop($this->childAges);
+            unset($this->childBuy[$this->children]);
         }
     }
 
@@ -230,12 +267,18 @@ class Home extends Component
             return;
         }
 
-        return $this->redirectRoute('reserve', array_filter([
+        $query = array_filter([
             'origin' => $this->originId, 'dest' => $this->destinationId, 'type' => $this->tripType,
             'date' => $this->departDate, 'ret' => $this->tripType === 'round' ? $this->returnDate : null,
             'adults' => $this->adults, 'children' => $this->children,
             'ages' => implode(',', array_map('intval', $this->childAges)),
-        ]));
+        ]);
+        // เฉพาะเด็กเล็กที่ลูกค้าติ๊กเอง (ส่วนที่ระบบติ๊กให้ /reserve คำนวณใหม่เสมอ) ใส่นอก array_filter เพราะ "0" (เด็กคนแรก) เป็นค่าจริง
+        if ($bought = $this->childPlan()['bought']) {
+            $query['buy'] = implode(',', $bought);
+        }
+
+        return $this->redirectRoute('reserve', $query);
     }
 
     public function render()
@@ -262,8 +305,11 @@ class Home extends Component
         }
 
         $guidePorts = $routes->flatMap(fn ($r) => [$r->origin, $r->destination])->unique('id')->values();
+        $childPlan = $this->childPlan();
 
         return view('livewire.home', [
+            'chargeStart' => \App\Support\FerrySettings::childChargeStartAge(),
+            'childStatuses' => $childPlan['statuses'],
             'island' => $island,
             'islands' => Island::where('is_active', true)->orderBy('sort_order')->orderBy('id')->get(),
             'originPorts' => $originPorts,

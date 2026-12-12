@@ -385,6 +385,6 @@ it('หน้าสรุปเที่ยวเดียว เด็ก 4 ข
     $c = bkFill(bkAtBooker('oneway', ['adults' => '2', 'children' => '1', 'ages' => '4']))
         ->call('next')->assertHasNoErrors();
 
-    $c->assertSet('step', 3)->assertSee('เด็กเล็ก (ฟรี) 1 × 0 = 0 บาท')->assertDontSee('ขากลับ')
+    $c->assertSet('step', 3)->assertSee('เด็กเล็ก (ฟรี นั่งกับผู้ปกครอง) 1 × 0 = 0 บาท')->assertDontSee('ขากลับ')
         ->assertSeeHtml('data-total="1200"');
 });

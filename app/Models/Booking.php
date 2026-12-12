@@ -34,6 +34,31 @@ class Booking extends Model
         return $d;
     }
 
+    /**
+     * เด็กเล็กของการจองนี้ตาม child_seats ที่แช่แข็งไว้: lap = นั่งตัก (ฟรี), bought = ซื้อที่นั่ง (ติ๊กเองหรือระบบซื้อให้ ราคาเด็ก)
+     * การจองเก่า (child_seats เป็น null) ได้ 0 ทั้งคู่ = แสดงตามกฎเดิม
+     *
+     * @return array{lap: int, bought: int}
+     */
+    public function childSeatCounts(): array
+    {
+        $s = $this->child_seats ?? [];
+
+        return [
+            'lap' => count(array_keys($s, 'lap', true)),
+            'bought' => count(array_keys($s, 'bought', true)) + count(array_keys($s, 'auto', true)),
+        ];
+    }
+
+    /** ข้อความจำนวนผู้โดยสาร: "ผู้โดยสาร N คน" และ "(ใช้ M ที่นั่ง)" เมื่อที่นั่งที่กัน (ต่อขา) ไม่เท่าจำนวนคน (มีเด็กเล็กนั่งตัก) */
+    public function passengerSummary(): string
+    {
+        $seats = (int) $this->legs->first()?->passengers;
+        $text = 'ผู้โดยสาร '.(int) $this->passengers.' คน';
+
+        return $seats > 0 && $seats !== (int) $this->passengers ? $text.' (ใช้ '.$seats.' ที่นั่ง)' : $text;
+    }
+
     public function legs() { return $this->hasMany(BookingLeg::class)->orderBy('id'); }
     public function payments() { return $this->hasMany(Payment::class)->latest('id'); }
     public function onlinePayments() { return $this->hasMany(OnlinePayment::class)->latest('id'); }

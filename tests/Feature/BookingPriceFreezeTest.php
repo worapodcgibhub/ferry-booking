@@ -143,7 +143,7 @@ it('ขาที่แช่แข็งราคาแล้ว แสดงร
     expect($b->legs->first()->priceLines())->toBe([
         ['label' => 'ผู้ใหญ่', 'count' => 2, 'unit' => 600, 'amount' => 1200],
         ['label' => 'เด็ก', 'count' => 1, 'unit' => 400, 'amount' => 400],
-        ['label' => 'เด็กเล็ก (ฟรี)', 'count' => 1, 'unit' => 0, 'amount' => 0],
+        ['label' => 'เด็กเล็ก (ฟรี นั่งกับผู้ปกครอง)', 'count' => 1, 'unit' => 0, 'amount' => 0],
     ]);
 });
 
@@ -156,11 +156,11 @@ it('หน้ารายละเอียดของแอดมินแล�
 
     $this->actingAs(\App\Models\User::factory()->create(['role' => 'staff']))
         ->get(route('admin.bookings.show', $b))->assertOk()
-        ->assertSee('ผู้ใหญ่ 2 × 600 = 1,200 บาท')->assertSee('เด็ก 1 × 400 = 400 บาท')->assertSee('เด็กเล็ก (ฟรี) 1 × 0 = 0 บาท')
+        ->assertSee('ผู้ใหญ่ 2 × 600 = 1,200 บาท')->assertSee('เด็ก 1 × 400 = 400 บาท')->assertSee('เด็กเล็ก (ฟรี นั่งกับผู้ปกครอง) 1 × 0 = 0 บาท')
         ->assertDontSee('600 × 4 คน');
 
     $this->get(route('booking.show', $b->access_token))->assertOk()
-        ->assertSee('ผู้ใหญ่ 2 × 600 = 1,200 บาท')->assertSee('เด็กเล็ก (ฟรี) 1 × 0 = 0 บาท');
+        ->assertSee('ผู้ใหญ่ 2 × 600 = 1,200 บาท')->assertSee('เด็กเล็ก (ฟรี นั่งกับผู้ปกครอง) 1 × 0 = 0 บาท');
 });
 
 it('การจองเก่าที่ไม่มีรายละเอียดราคา ยังแสดงแบบเดิม ราคา × จำนวนคน', function () {

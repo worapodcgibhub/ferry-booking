@@ -23,10 +23,15 @@ class BookingLeg extends Model
             return [['label' => 'ผู้โดยสาร', 'count' => (int) $this->passengers, 'unit' => (int) $this->unit_price, 'amount' => (int) $this->amount]];
         }
 
+        // การจองตามกฎเดิม (child_seats เป็น null) แสดงเหมือนเดิม การจองใหม่แยกเด็กเล็กที่ซื้อที่นั่งออกจากเด็กตามอายุ
+        // และบอกว่าเด็กเล็กฟรีนั่งกับผู้ปกครอง (ผลรวมจำนวน/ยอดเท่าเดิม แยกบรรทัดเท่านั้น)
+        $hasSeatInfo = $this->booking?->child_seats !== null;
+        $bought = $hasSeatInfo ? min((int) $this->children_paid, $this->booking->childSeatCounts()['bought']) : 0;
         $groups = [
             ['ผู้ใหญ่', $this->adults, $this->unit_price],
-            ['เด็ก', $this->children_paid, $this->child_unit_price],
-            ['เด็กเล็ก (ฟรี)', $this->children_free, 0],
+            ['เด็ก', (int) $this->children_paid - $bought, $this->child_unit_price],
+            ['เด็กเล็กซื้อที่นั่ง (ราคาเด็ก)', $bought, $this->child_unit_price],
+            [$hasSeatInfo ? 'เด็กเล็ก (ฟรี นั่งกับผู้ปกครอง)' : 'เด็กเล็ก (ฟรี)', $this->children_free, 0],
         ];
         $lines = [];
         foreach ($groups as [$label, $count, $unit]) {

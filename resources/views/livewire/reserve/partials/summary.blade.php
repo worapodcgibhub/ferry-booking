@@ -72,7 +72,7 @@
 
     <section aria-labelledby="sum-pax">
         <div class="mb-1 flex items-center justify-between gap-3">
-            <h2 id="sum-pax" class="font-semibold">ผู้โดยสาร {{ $totalPax }} คน</h2>
+            <h2 id="sum-pax" class="font-semibold">ผู้โดยสาร {{ $totalPax }} คน@if ($seatsUsed !== $totalPax) <span class="font-normal text-slate-600" data-seats-used>(ใช้ {{ $seatsUsed }} ที่นั่ง)</span>@endif</h2>
             {{-- ผู้โดยสารแก้ที่หน้าแรกเท่านั้น (ข้อมูลที่กรอกไว้จะหาย จึงถามยืนยันก่อน) --}}
             <a href="{{ $searchUrl }}" data-edit-passengers x-on:click="if (! confirm('ข้อมูลที่กรอกไว้จะหาย ต้องเลือกรอบและกรอกข้อมูลใหม่ ต้องการกลับไปแก้ที่หน้าแรกหรือไม่?')) $event.preventDefault()"
                class="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-pax">แก้ไข</a>
@@ -102,10 +102,13 @@
             <div class="divide-y divide-slate-100 overflow-hidden rounded-card border border-slate-200" data-price-card>
                 @foreach ($quote->legs as $direction => $leg)
                     @php
+                        // เด็กเล็กที่ซื้อที่นั่ง (ติ๊กเองหรือระบบซื้อให้) แยกบรรทัดจากเด็กตามอายุ ใช้ plan เดียวกับที่คิดเงิน
+                        $bought = $quote->plan ? $quote->plan->count(\App\Support\PassengerPlan::BOUGHT) + $quote->plan->count(\App\Support\PassengerPlan::AUTO) : 0;
                         $lines = array_filter([
                             ['ผู้ใหญ่', $leg->adults, $leg->adultPrice],
-                            ['เด็ก', $leg->childrenPaid, $leg->childPrice],
-                            ['เด็กเล็ก (ฟรี)', $leg->childrenFree, 0],
+                            ['เด็ก', $leg->childrenPaid - $bought, $leg->childPrice],
+                            ['เด็กเล็กซื้อที่นั่ง (ราคาเด็ก)', $bought, $leg->childPrice],
+                            ['เด็กเล็ก (ฟรี นั่งกับผู้ปกครอง)', $leg->childrenFree, 0],
                         ], fn ($l) => $l[1] > 0);
                     @endphp
                     <div class="px-4 py-3" data-price-leg="{{ $direction }}">

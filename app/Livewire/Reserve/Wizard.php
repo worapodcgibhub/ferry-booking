@@ -1214,6 +1214,7 @@ class Wizard extends Component
             'today' => today()->toDateString(),
             'maxDate' => $this->maxDate()->toDateString(),
             'maxPax' => $this->maxPax(),
+            'seatsUsed' => $this->seatsNeeded(),
             'childMaxAge' => $this->childMaxAge(),
             'quote' => $screen === 'summary' ? $this->quote($outTrip, $retTrip) : null,
             'secondsLeft' => $secondsLeft = $screen === 'summary' ? $this->secondsLeft() : null,

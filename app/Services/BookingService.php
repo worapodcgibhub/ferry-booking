@@ -461,7 +461,15 @@ class BookingService
     public function lineMessage(Booking $booking): string
     {
         $booking->loadMissing('legs.trip.route.origin', 'legs.trip.route.destination');
-        $lines = ['เรือไปเกาะ ยืนยันการจองแล้ว ✅', "เลขจอง: {$booking->reference}", "ผู้จอง: {$booking->contact_name}", "จำนวน: {$booking->passengers} คน"];
+        $lines = ['เรือไปเกาะ ยืนยันการจองแล้ว ✅', "เลขจอง: {$booking->reference}", "ผู้จอง: {$booking->contact_name}", 'จำนวน: '.$booking->passengers.' คน'.(($seats = (int) $booking->legs->first()?->passengers) > 0 && $seats !== (int) $booking->passengers ? " (ใช้ {$seats} ที่นั่ง)" : '')];
+        // เด็กเล็ก: นั่งกับผู้ปกครอง (ฟรี) แยกจากที่ซื้อที่นั่ง (ราคาเด็ก) การจองเก่าไม่มีข้อมูลนี้ จึงไม่แสดง
+        $kids = $booking->childSeatCounts();
+        if ($kids['lap'] > 0) {
+            $lines[] = "เด็กเล็ก (ฟรี นั่งกับผู้ปกครอง): {$kids['lap']} คน";
+        }
+        if ($kids['bought'] > 0) {
+            $lines[] = "เด็กเล็กซื้อที่นั่ง (ราคาเด็ก): {$kids['bought']} คน";
+        }
         foreach ($booking->legs as $leg) {
             $t = $leg->trip;
             $lines[] = ($leg->direction === 'return' ? 'ขากลับ' : 'ขาไป').': '.thai_datetime($t->departs_at).' '.$t->route->label;
