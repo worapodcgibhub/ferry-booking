@@ -7,10 +7,11 @@ use App\Models\Trip;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 /*
- * Wizard ขั้นที่ 4 "ข้อมูลผู้จอง" (6 หน้าย่อย) และหน้าพักของขั้นสรุป
+ * Wizard ขั้นที่ 2 "ข้อมูลผู้จอง" (ฟอร์มเดียว ตรวจครั้งเดียวตอนกดถัดไป)
  * ข้อมูลจาก DatabaseSeeder บน SQLite :memory: เวลาไทย 5 ธ.ค. 2026 09:00 น.
  */
 beforeEach(function () {
@@ -41,164 +42,207 @@ function bkRetTrip(): Trip
     return bkTrip(bkRoute('ท่าเรือเกาะกูด', 'ท่าเรือตราด'), '2026-12-07 13:00');
 }
 
-/** ไปถึงขั้นข้อมูลผู้จอง หน้าย่อย 1/6 (เที่ยวเดียว: ขาไป 6 ธ.ค. 11:00; ไป-กลับ: กลับ 7 ธ.ค. 13:00) */
-function bkAtBooker(string $type = 'oneway')
+/** ไปถึงขั้นข้อมูลผู้จอง (เที่ยวเดียว: ขาไป 6 ธ.ค. 11:00; ไป-กลับ: กลับ 7 ธ.ค. 13:00) */
+function bkAtBooker(string $type = 'oneway', array $pax = [])
 {
-    $c = Livewire::test(Wizard::class)->set('tripType', $type)->assertSet('step', 1)
+    // จำนวนคน/อายุเด็กมาจาก query ของหน้าแรกเท่านั้น (ค่าเริ่มต้น: ผู้ใหญ่ 1 คน)
+    $c = Livewire::withQueryParams($pax)->test(Wizard::class)->set('tripType', $type)->assertSet('step', 1)
         ->set('outDate', '2026-12-06')->call('pickOutbound', bkOutTrip()->id);
     if ($type === 'round') {
         $c->set('retDate', '2026-12-07')->call('pickReturn', bkRetTrip()->id);
     }
 
-    return $c->call('next')->assertHasNoErrors()->assertSet('step', 2)->assertSet('sub', 1);
+    return $c->call('next')->assertHasNoErrors()->assertSet('step', 2);
 }
 
-/** กรอกหน้าย่อยที่ 1..$upto ด้วยค่าที่ถูกต้องแล้วกดถัดไป */
-function bkFill($c, int $upto)
+/** กรอกฟอร์มผู้จองทุกช่องด้วยค่าที่ถูกต้อง ($override ทับบางช่อง) ยังไม่กดถัดไป */
+function bkFill($c, array $override = [])
 {
-    $pages = [
-        1 => fn ($c) => $c->set('contactName', '  สมชาย ใจดี ')->set('contactPhone', '081-234-5678')->set('emergencyPhone', '+66 89 765 4321'),
-        2 => fn ($c) => $c->set('contactEmail', ' Somchai@Example.COM ')->set('arrivalBy', 'plane'),
-        3 => fn ($c) => $c->set('totalPax', 3)->set('childAges', [4, 11]),
-        4 => fn ($c) => $c->set('pet', 'yes'),
-        5 => fn ($c) => $c->set('dropoffPlace', 'บ้านริมหาด รีสอร์ต')->set('pickupPlace', 'บ้านริมหาด รีสอร์ต'),
-        6 => fn ($c) => $c,
-    ];
-    for ($i = 1; $i <= $upto; $i++) {
-        $pages[$i]($c)->call('next')->assertHasNoErrors();
+    $values = array_merge([
+        'contactName' => '  สมชาย ใจดี ', 'contactPhone' => '081-234-5678', 'emergencyPhone' => '+66 89 765 4321',
+        'contactEmail' => ' Somchai@Example.COM ', 'arrivalBy' => 'plane',
+        'pet' => 'yes',
+        'dropoffPlace' => 'บ้านริมหาด รีสอร์ต', 'pickupPlace' => 'บ้านริมหาด รีสอร์ต',
+    ], $override);
+    foreach ($values as $field => $value) {
+        $c->set($field, $value);
     }
 
     return $c;
 }
 
-// ---------- หัวข้อและป้ายหน้าย่อย ----------
+/** กรอกครบแล้วกดตรวจสอบข้อมูลครั้งเดียว: ถึงหน้าสรุป */
+function bkToSummary($c, array $override = [])
+{
+    return bkFill($c, $override)->call('next')->assertHasNoErrors()->assertSet('step', 3);
+}
 
-it('ขั้นที่ 2 ใช้หัวข้อ "ข้อมูลผู้จอง" ป้ายขั้น 2/4 ทุกกรณี และบอกหน้าย่อย n/6 เป็นบรรทัดรอง', function () {
-    bkAtBooker()->assertSee('ข้อมูลผู้จอง')->assertDontSee('ข้อมูลผู้โดยสาร')
-        ->assertSeeHtml('data-step="2"')->assertSee('2/4')->assertSee('ส่วนที่ 1 จาก 6');
+// ---------- หัวข้อและป้ายขั้น ----------
 
-    bkFill(bkAtBooker('round'), 1)->assertSet('sub', 2)
-        ->assertSee('ข้อมูลผู้จอง')->assertSee('2/4')->assertSee('ส่วนที่ 2 จาก 6');
+it('ขั้นที่ 2 เป็นฟอร์มเดียว: หัวข้อ "ข้อมูลผู้จอง" ป้าย 2/4 ทุกกรณี ครบทุกหมวดในหน้าเดียว ปุ่มตรวจสอบข้อมูล', function () {
+    foreach (['oneway', 'round'] as $type) {
+        $c = bkAtBooker($type)->assertSee('ข้อมูลผู้จอง')->assertDontSee('ข้อมูลผู้โดยสาร')
+            ->assertSeeHtml('data-step="2"')->assertSee('2/4')->assertDontSee('จาก 6')
+            ->assertSeeHtml('data-booker-form')->assertSee('ตรวจสอบข้อมูล')
+            ->assertSee('ผู้จองและเบอร์ติดต่อ')->assertSee('อีเมลและการเดินทางมาท่าเรือ')->assertSee('จำนวนผู้โดยสาร')
+            ->assertSee('สัตว์เลี้ยง')->assertSee('ที่พักบนเกาะ')
+            ->assertSeeHtml('placeholder="08X-XXX-XXXX"')->assertSee('กรุณาใส่อีเมลที่ใช้งานได้จริง')
+            ->assertSee('ขับรถ')->assertSee('เครื่องบิน')->assertSee('รถทัวร์')
+            ->assertSee('กรณีพักที่เดียว ใส่ชื่อที่พักเหมือนกัน')
+            // ผู้โดยสาร: ข้อความอ่านอย่างเดียว ไม่มี stepper และไม่มีช่องอายุเด็ก
+            ->assertSeeHtml('data-booker-passengers')->assertSeeHtml('data-edit-passengers')
+            ->assertDontSee('ผู้โดยสารรวม')->assertDontSeeHtml('name="childAges.0"')->assertDontSeeHtml('wire:model.live="adults"');
+        expect($c->html())->toContain('data-booker-section="5"')->not->toContain('data-booker-section="6"');
+    }
 });
 
-// ---------- 1/6 ชื่อและเบอร์โทร ----------
+// ---------- ตรวจครั้งเดียวตอนกดถัดไป ----------
 
-it('1/6 ว่างทั้งหมด: แจ้งข้อผิดพลาดภาษาไทยทุกช่องและไม่ไปต่อ', function () {
-    bkAtBooker()->assertSeeHtml('placeholder="08X-XXX-XXXX"')
-        ->call('next')
-        ->assertHasErrors(['contactName', 'contactPhone', 'emergencyPhone'])
-        ->assertSet('sub', 1)
-        ->assertSee('กรุณากรอกชื่อผู้จอง')->assertSee('กรุณากรอกเบอร์โทรหลัก')->assertSee('กรุณากรอกเบอร์ฉุกเฉิน');
-});
-
-it('1/6 ปฏิเสธเบอร์ที่ไม่ใช่รูปแบบเบอร์ไทย และเบอร์ฉุกเฉินซ้ำกับเบอร์หลัก', function () {
-    bkAtBooker()->set('contactName', 'สมชาย')->set('contactPhone', '08123')->set('emergencyPhone', '1234567890')
-        ->call('next')->assertHasErrors(['contactPhone', 'emergencyPhone'])->assertHasNoErrors('contactName')
-        ->assertSee('เบอร์โทรไม่ถูกต้อง')->assertSet('sub', 1)
-        ->set('contactPhone', '081-234-5678')->set('emergencyPhone', '+66812345678')
-        ->call('next')->assertHasErrors('emergencyPhone')->assertHasNoErrors('contactPhone')
-        ->assertSee('เบอร์ฉุกเฉินต้องเป็นคนละเบอร์กับเบอร์โทรหลัก')->assertSet('sub', 1);
-});
-
-it('1/6 ชื่อยาวเกิน 120 ตัวอักษรถูกปฏิเสธ', function () {
-    bkAtBooker()->set('contactName', str_repeat('ก', 121))->set('contactPhone', '0812345678')->set('emergencyPhone', '0897654321')
-        ->call('next')->assertHasErrors('contactName')->assertSet('sub', 1);
-});
-
-it('1/6 ถูกต้อง: ไปหน้าย่อย 2 และเก็บเบอร์แบบ normalize ชื่อตัดช่องว่าง', function () {
-    bkFill(bkAtBooker(), 1)->assertSet('sub', 2)
-        ->assertSet('contactName', 'สมชาย ใจดี')
-        ->assertSet('contactPhone', '0812345678')
-        ->assertSet('emergencyPhone', '0897654321');
-});
-
-// ---------- 2/6 อีเมลและมาโดย ----------
-
-it('2/6 แสดงคำเตือนสีแดงเรื่องอีเมลจริง และต้องกรอกอีเมลกับเลือกมาโดย', function () {
-    bkFill(bkAtBooker(), 1)
-        ->assertSee('กรุณาใส่อีเมลที่ใช้งานได้จริง')
-        ->assertSee('ขับรถ')->assertSee('เครื่องบิน')->assertSee('รถทัวร์')
-        ->call('next')->assertHasErrors(['contactEmail', 'arrivalBy'])->assertSet('sub', 2)
+it('ฟอร์มว่าง: error ภาษาไทยครบทุกช่องที่บังคับพร้อมกัน ไม่ไปต่อ และสั่งเลื่อนไปช่องแรกที่ผิด', function () {
+    bkAtBooker()->call('next')
+        ->assertHasErrors(['contactName', 'contactPhone', 'emergencyPhone', 'contactEmail', 'arrivalBy'])
+        ->assertHasNoErrors(['pet', 'dropoffPlace', 'pickupPlace'])
+        ->assertSet('step', 2)->assertDispatched('scroll-to-error')
+        ->assertSee('กรุณากรอกชื่อผู้จอง')->assertSee('กรุณากรอกเบอร์โทรหลัก')->assertSee('กรุณากรอกเบอร์ฉุกเฉิน')
         ->assertSee('กรุณากรอกอีเมล')->assertSee('กรุณาเลือกว่าเดินทางมาท่าเรือโดยอะไร');
 });
 
-it('2/6 ปฏิเสธอีเมลผิดรูปแบบและค่ามาโดยที่ไม่อยู่ในตัวเลือก', function () {
-    bkFill(bkAtBooker(), 1)->set('contactEmail', 'somchai@')->set('arrivalBy', 'boat')
-        ->call('next')->assertHasErrors(['contactEmail', 'arrivalBy'])->assertSee('รูปแบบอีเมลไม่ถูกต้อง')->assertSet('sub', 2);
+it('ว่างทุกช่อง: มี error ครบทุกช่องบังคับ (ชื่อ เบอร์หลัก เบอร์ฉุกเฉิน อีเมล มาท่าเรือโดย) และเห็นข้อความครบในหน้า ส่วนที่พักไม่มี error', function () {
+    $html = bkAtBooker()->call('next')->assertSet('step', 2)
+        ->assertHasErrors(['contactName', 'contactPhone', 'emergencyPhone', 'contactEmail', 'arrivalBy'])
+        ->assertHasNoErrors(['dropoffPlace', 'pickupPlace', 'pet', 'childAges.0'])->html();
+
+    // ข้อความ error อยู่ติดช่องของตัวเองในหน้า (ไม่ใช่แค่ใน error bag) และช่องที่ผิดมี aria-invalid
+    foreach (['f-contactName', 'f-contactPhone', 'f-emergencyPhone', 'f-contactEmail'] as $id) {
+        expect($html)->toContain('id="'.$id.'-error"')->and($html)->toMatch('/id="'.$id.'"[^>]*aria-invalid="true"/s');
+    }
+    expect($html)->toContain('data-field-error')->and($html)->not->toContain('id="f-dropoffPlace-error"')->not->toContain('id="f-pickupPlace-error"');
 });
 
-it('2/6 ถูกต้อง: อีเมลตัดช่องว่างและเป็นตัวพิมพ์เล็ก', function () {
-    bkFill(bkAtBooker(), 2)->assertSet('sub', 3)->assertSet('contactEmail', 'somchai@example.com')->assertSet('arrivalBy', 'plane');
+it('ว่างทุกช่อง ผ่านคำขอ Livewire จริง (HTTP) ที่ส่งค่าว่างมาด้วย: error ครบทุกช่องบังคับ', function () {
+    $html = $this->get(reserveUrl())->assertOk()->getContent();
+    expect(preg_match('/wire:snapshot="([^"]+)"/', $html, $m))->toBe(1);
+    $trip = Trip::where('route_id', bkRoute('ท่าเรือตราด', 'ท่าเรือเกาะกูด')->id)->where('departs_at', '>', now())
+        ->whereDate('departs_at', today()->toDateString())->orderBy('departs_at')->firstOrFail();
+
+    $post = fn (string $snapshot, array $calls, array $updates = []) => $this->withSession(['_token' => 'bk'])->postJson(app('livewire')->getUpdateUri(), [
+        '_token' => 'bk',
+        'components' => [[
+            'snapshot' => $snapshot, 'updates' => (object) $updates,
+            'calls' => array_map(fn ($c) => ['path' => '', 'method' => $c[0], 'params' => $c[1]], $calls),
+        ]],
+    ], ['X-Livewire' => 'true'])->assertOk()->json('components.0');
+
+    $first = $post(htmlspecialchars_decode($m[1], ENT_QUOTES), [['pickOutbound', [$trip->id]], ['next', []]]);
+    // เบราว์เซอร์ส่งช่องข้อความที่ว่างมาเป็น "" ได้ ต้องไม่ทำให้ error หายหรือที่พักผิด
+    $second = $post($first['snapshot'], [['next', []]], [
+        'contactName' => '', 'contactPhone' => '', 'emergencyPhone' => '', 'contactEmail' => '', 'dropoffPlace' => '', 'pickupPlace' => '',
+    ]);
+    $data = json_decode($second['snapshot'], true);
+
+    expect($data['data']['step'])->toBe(2)
+        ->and(array_keys($data['memo']['errors']))->toEqualCanonicalizing(['contactName', 'contactPhone', 'emergencyPhone', 'contactEmail', 'arrivalBy']);
+    foreach (['กรุณากรอกชื่อผู้จอง', 'กรุณากรอกเบอร์โทรหลัก', 'กรุณากรอกเบอร์ฉุกเฉิน', 'กรุณากรอกอีเมล', 'กรุณาเลือกว่าเดินทางมาท่าเรือโดยอะไร'] as $text) {
+        expect($second['effects']['html'])->toContain($text);
+    }
 });
 
-// ---------- 3/6 จำนวนผู้โดยสาร ----------
+it('ที่พักว่างทั้งสองช่องผ่านได้ และคำอธิบายที่พักเป็นข้อความธรรมดา ไม่ใช่กล่องแดงเหมือน error', function () {
+    $c = bkAtBooker();
+    // ไม่ใช้ x-ui.alert (สีแดงเริ่มต้น = ข้อผิดพลาด) กับช่องที่ไม่บังคับ
+    expect($c->html())->toMatch('/<p[^>]*data-places-hint[^>]*>[^<]*ไม่บังคับ เว้นว่างได้/')->and($c->html())->not->toMatch('/<div role="alert"[^>]*>(?:(?!<\/div>).)*กรณีพักที่เดียว/s');
 
-it('3/6 stepper ซิงก์กัน: ผู้ใหญ่ + เด็ก = รวม ผู้ใหญ่อย่างน้อย 1 และไม่เกินจำนวนสูงสุด', function () {
-    config(['ferry.max_passengers' => 10]);
-    $c = bkFill(bkAtBooker(), 2)
-        ->assertSet('totalPax', 1)->assertSet('adults', 1)->assertSet('children', 0);
-
-    $state = fn () => [$c->get('totalPax'), $c->get('adults'), $c->get('children'), count($c->get('childAges'))];
-
-    $c->set('totalPax', 4);   expect($state())->toBe([4, 1, 3, 3]); // รวมเพิ่ม: เพิ่มเป็นเด็ก (ผู้ใหญ่คงเดิม)
-    $c->set('adults', 3);     expect($state())->toBe([6, 3, 3, 3]); // ผู้ใหญ่เพิ่ม: รวมเพิ่มตาม
-    $c->set('children', 0);   expect($state())->toBe([3, 3, 0, 0]);
-    $c->set('totalPax', 2);   expect($state())->toBe([2, 2, 0, 0]); // รวมน้อยกว่าผู้ใหญ่: ลดผู้ใหญ่
-    $c->set('adults', 0);     expect($state())->toBe([1, 1, 0, 0]); // ผู้ใหญ่อย่างน้อย 1
-    $c->set('totalPax', 0);   expect($state())->toBe([1, 1, 0, 0]);
-    $c->set('totalPax', 99);  expect($state())->toBe([10, 1, 9, 9]); // ไม่เกิน max_passengers
-    $c->set('adults', 4);     expect($state())->toBe([10, 4, 6, 6]); // ผู้ใหญ่เพิ่มเมื่อเต็มแล้ว: ลดเด็กแทน
-    $c->set('children', 20);  expect($state())->toBe([10, 4, 6, 6]);
-    $c->set('adults', 12);    expect($state())->toBe([10, 10, 0, 0]);
+    bkFill($c, ['dropoffPlace' => '', 'pickupPlace' => ''])->call('next')
+        ->assertHasNoErrors()->assertSet('step', 3)->assertSet('dropoffPlace', '')->assertSet('pickupPlace', '');
 });
 
-it('3/6 ช่องอายุเด็กเพิ่ม/ลดตามจำนวนเด็ก และคงค่าที่กรอกไว้', function () {
-    $c = bkFill(bkAtBooker(), 2)->set('children', 3)->set('childAges', [2, 5, 9])
-        ->assertSeeHtml('name="childAges.2"');
-    $c->set('children', 2)->assertSet('childAges', [2, 5])->assertDontSeeHtml('name="childAges.2"');
-    $c->set('children', 3)->assertSet('childAges', [2, 5, null]);
+it('error จากหลายหมวดขึ้นพร้อมกัน และช่องที่ผิดอยู่ก่อนตามลำดับในฟอร์ม (ช่องแรกที่ผิดคือที่ที่หน้าเลื่อนไป)', function () {
+    $c = bkFill(bkAtBooker(), ['contactName' => '', 'contactEmail' => 'x', 'pet' => 'cat'])
+        ->call('next')->assertHasErrors(['contactName', 'contactEmail', 'pet'])
+        ->assertHasNoErrors(['contactPhone', 'emergencyPhone', 'arrivalBy']);
+
+    $html = $c->html();
+    $pos = fn (string $needle) => strpos($html, $needle);
+    expect($pos('id="f-contactName"'))->toBeLessThan($pos('id="f-contactEmail"'));
+    expect(substr_count($html, 'aria-invalid="true"'))->toBeGreaterThanOrEqual(2);
 });
+
+it('หน้ามีตัวรับเหตุการณ์ scroll-to-error ที่โฟกัสช่องแรกที่ aria-invalid หรือกล่อง error ของตัวเลือก', function () {
+    bkAtBooker()->assertSeeHtml('x-on:scroll-to-error.window')->assertSeeHtml('aria-invalid');
+    $html = bkFill(bkAtBooker(), ['arrivalBy' => null, 'pet' => 'cat'])->call('next')->html();
+    expect($html)->toContain('data-field-error');
+});
+
+it('ปฏิเสธเบอร์ที่ไม่ใช่รูปแบบเบอร์ไทย และเบอร์ฉุกเฉินซ้ำกับเบอร์หลัก', function () {
+    bkFill(bkAtBooker(), ['contactName' => 'สมชาย', 'contactPhone' => '08123', 'emergencyPhone' => '1234567890'])
+        ->call('next')->assertHasErrors(['contactPhone', 'emergencyPhone'])->assertHasNoErrors('contactName')
+        ->assertSee('เบอร์โทรไม่ถูกต้อง')->assertSet('step', 2)
+        ->set('contactPhone', '081-234-5678')->set('emergencyPhone', '+66812345678')
+        ->call('next')->assertHasErrors('emergencyPhone')->assertHasNoErrors('contactPhone')
+        ->assertSee('เบอร์ฉุกเฉินต้องเป็นคนละเบอร์กับเบอร์โทรหลัก')->assertSet('step', 2);
+});
+
+it('ชื่อยาวเกิน 120 ตัวอักษรถูกปฏิเสธ', function () {
+    bkFill(bkAtBooker(), ['contactName' => str_repeat('ก', 121)])
+        ->call('next')->assertHasErrors('contactName')->assertSet('step', 2);
+});
+
+it('ปฏิเสธอีเมลผิดรูปแบบและค่ามาโดยที่ไม่อยู่ในตัวเลือก', function () {
+    bkFill(bkAtBooker(), ['contactEmail' => 'somchai@', 'arrivalBy' => 'boat'])
+        ->call('next')->assertHasErrors(['contactEmail', 'arrivalBy'])->assertSee('รูปแบบอีเมลไม่ถูกต้อง')->assertSet('step', 2);
+});
+
+it('ถูกต้องทุกช่อง: ไปหน้าสรุปในครั้งเดียว เก็บเบอร์แบบ normalize ชื่อตัดช่องว่าง อีเมลตัวพิมพ์เล็ก', function () {
+    bkToSummary(bkAtBooker())
+        ->assertSet('contactName', 'สมชาย ใจดี')->assertSet('contactPhone', '0812345678')
+        ->assertSet('emergencyPhone', '0897654321')->assertSet('contactEmail', 'somchai@example.com')
+        ->assertSet('arrivalBy', 'plane');
+});
+
+// ---------- ผู้โดยสาร: มาจากหน้าแรก อ่านอย่างเดียว ----------
+
+it('ผู้โดยสารแสดงเป็นข้อความอ่านอย่างเดียวจาก query และลิงก์แก้ไขพาไปหน้าแรกพร้อมค่าเดิม ถามยืนยันก่อน', function () {
+    $c = bkAtBooker('oneway', ['adults' => '2', 'children' => '1', 'ages' => '8'])
+        ->assertSeeHtml('data-booker-passengers>ผู้ใหญ่ 2 · เด็ก 1 (8 ปี)<');
+    expect($c->html())->toContain('confirm(');
+
+    $route = bkRoute('ท่าเรือตราด', 'ท่าเรือเกาะกูด');
+    $c->assertSeeHtml('href="'.e(route('home', [
+        'origin' => $route->origin_port_id, 'dest' => $route->destination_port_id, 'type' => 'oneway',
+        'date' => '2026-12-06', 'adults' => 2, 'children' => 1, 'ages' => '8',
+    ])).'"');
+
+    bkAtBooker('oneway', ['adults' => '3', 'children' => '2', 'ages' => '4,11'])->assertSeeHtml('data-booker-passengers>ผู้ใหญ่ 3 · เด็ก 2 (4, 11 ปี)<');
+    bkAtBooker()->assertSeeHtml('data-booker-passengers>ผู้ใหญ่ 1<');
+});
+
+it('ผู้โดยสารเป็นค่าล็อก: แก้จำนวนคนหรืออายุเด็กผ่านคำขอ Livewire ไม่ได้', function (string $property, mixed $value) {
+    expect(fn () => bkAtBooker()->set($property, $value))->toThrow(CannotUpdateLockedPropertyException::class);
+})->with([['adults', 5], ['children', 2], ['totalPax', 9], ['childAges', [1]]]);
 
 const BK_OVER_AGE_12 = "อายุ\u{00A0}12\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่ กรุณาลดจำนวนเด็กและเพิ่มผู้ใหญ่";
 
-it('3/6 อายุเกิน: บอกสิ่งที่ต้องทำ ช่องนั้นขยายเต็มแถว และตัดบรรทัดได้เฉพาะระหว่างสองวลี', function () {
-    $c = bkFill(bkAtBooker(), 2)->set('totalPax', 3)->set('childAges', [5, 12])->call('next')
-        ->assertHasErrors(['childAges.1' => BK_OVER_AGE_12])->assertHasNoErrors('childAges.0');
-    $html = $c->html();
-    // ช่องที่อายุเกินกินเต็มแถว ช่องที่ถูกต้องยังครึ่งแถว
-    expect($html)->toMatch('/<div class="col-span-2"[^>]*>\s*<label for="f-childAges-1"/')
-        ->not->toMatch('/<div class="col-span-2"[^>]*>\s*<label for="f-childAges-0"/');
-    // แต่ละวลีอยู่ใน inline-block (ไม่ถูกตัดกลางวลี) ช่องว่างปกติระหว่างวลีเป็นจุดเดียวที่ขึ้นบรรทัดใหม่ได้
-    expect($html)->toContain('<p id="f-childAges-1-error"')
-        ->toContain("<span class=\"inline-block\">อายุ\u{00A0}12\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่</span> <span class=\"inline-block\">กรุณาลดจำนวนเด็กและเพิ่มผู้ใหญ่</span>");
-
-    $c->set('childAges', [5, 11])->call('next')->assertHasNoErrors()->assertSet('sub', 4);
+it('อายุเด็กจาก query เกินเกณฑ์ (ผ่านมิดเดิลแวร์ไม่ได้ แต่กันค่าเสียซ้ำ): ฟอร์มไม่ผ่านและแจ้งให้แก้ที่หน้าแรก', function () {
+    $c = bkFill(bkAtBooker('oneway', ['adults' => '1', 'children' => '1', 'ages' => '12']))->call('next')
+        ->assertHasErrors(['childAges.0' => BK_OVER_AGE_12])->assertSet('step', 2)
+        ->assertSee('กรุณากลับไปแก้ที่หน้าแรก')->assertSeeHtml('data-field-error');
+    expect(\App\Models\Booking::count())->toBe(0);
 });
 
-it('3/6 อายุเด็กต้องกรอกครบ เป็นตัวเลข 0–11 ปี และ 12 ปีขึ้นไปแจ้งว่านับเป็นผู้ใหญ่', function () {
-    $c = bkFill(bkAtBooker(), 2)->set('children', 4)->set('childAges', ['', 'abc', 12, -1])
-        ->call('next')->assertHasErrors(['childAges.0', 'childAges.1', 'childAges.2', 'childAges.3'])->assertSet('sub', 3)
-        ->assertHasErrors([
-            'childAges.0' => 'กรุณากรอกอายุ',
-            'childAges.1' => "ใส่ตัวเลข 0–11\u{00A0}ปี",
-            'childAges.2' => BK_OVER_AGE_12,
-            'childAges.3' => "ใส่ตัวเลข 0–11\u{00A0}ปี",
-        ]);
-    // ช่องอายุกว้างครึ่งจอ: ข้อความสั้น ไม่ซ้ำ "เด็กคนที่ n" (มีในป้ายช่องแล้ว) และเลขติดกับหน่วยเสมอ
-    // ยกเว้นอายุเกิน ที่บอกสิ่งที่ต้องทำ (ช่องนั้นขยายเต็มแถว มีเทสต์แยก)
-    foreach (array_diff_key($c->errors()->get('childAges.*'), ['childAges.2' => 1]) as $messages) {
-        expect(mb_strlen($messages[0]))->toBeLessThanOrEqual(32)->and($messages[0])->not->toContain('คนที่');
-    }
+it('อายุเด็กสูงสุดอ่านจาก config ferry.child_max_age (ตรวจซ้ำก่อนเข้าหน้าสรุป)', function () {
+    config(['ferry.child_max_age' => 9]);
 
-    $c->set('childAges', [0, 11, '3', 7])->call('next')->assertHasNoErrors()->assertSet('sub', 4)
-        ->assertSet('childAges', [0, 11, 3, 7]);
+    bkFill(bkAtBooker('oneway', ['adults' => '1', 'children' => '1', 'ages' => '10']))
+        ->call('next')->assertHasErrors('childAges.0')->assertSee("อายุ\u{00A0}10\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่")->assertSet('step', 2);
+    bkFill(bkAtBooker('oneway', ['adults' => '1', 'children' => '1', 'ages' => '9']))
+        ->call('next')->assertHasNoErrors()->assertSet('step', 3);
 });
 
-// ---------- 3/6 เช็กที่นั่งเทียบจำนวนคน ----------
+// ---------- เช็กที่นั่งเทียบจำนวนคน ----------
 
 it('ที่นั่งขาไปไม่พอจำนวนผู้โดยสาร: แจ้งชัดเจนและพากลับไปเลือกรอบขาไปใหม่ โดยข้อมูลผู้จองไม่หาย', function () {
     $out = bkOutTrip();
-    $c = bkFill(bkAtBooker(), 2)->set('totalPax', 3)->set('childAges', [4, 9]);
+    $c = bkFill(bkAtBooker('oneway', ['adults' => '1', 'children' => '2', 'ages' => '4,9']));
     $out->update(['seats_taken' => $out->capacity - 2]); // เหลือ 2 ที่ น้อยกว่า 3 คน
 
     $c->call('next')->assertSet('step', 1)->assertSet('outTripId', null)
@@ -210,13 +254,13 @@ it('ที่นั่งขาไปไม่พอจำนวนผู้โ�
 
     $other = bkTrip(bkRoute('ท่าเรือตราด', 'ท่าเรือเกาะกูด'), '2026-12-06 14:00');
     $c->call('pickOutbound', $other->id)->call('next')->assertHasNoErrors()
-        ->assertSet('step', 2)->assertSet('sub', 3)
-        ->call('next')->assertHasNoErrors()->assertSet('sub', 4);
+        ->assertSet('step', 2)
+        ->call('next')->assertHasNoErrors()->assertSet('step', 3);
 });
 
 it('ที่นั่งขากลับไม่พอ: กลับไปเลือกรอบขากลับใหม่ ขาไปยังคงไว้', function () {
     $ret = bkRetTrip();
-    $c = bkFill(bkAtBooker('round'), 2)->set('adults', 4); // ผู้ใหญ่ 4 คน ไม่มีเด็ก (รวม 4)
+    $c = bkFill(bkAtBooker('round', ['adults' => '1', 'children' => '3', 'ages' => '4,5,6']));
     $ret->update(['seats_taken' => $ret->capacity - 3]);
 
     $c->call('next')->assertSet('step', 1)->assertSet('retTripId', null)->assertSet('outTripId', bkOutTrip()->id)
@@ -225,39 +269,36 @@ it('ที่นั่งขากลับไม่พอ: กลับไป�
 
 it('ที่นั่งเหลือเท่ากับจำนวนผู้โดยสารพอดี ไปต่อได้', function () {
     $out = bkOutTrip();
-    $c = bkFill(bkAtBooker(), 2)->set('totalPax', 3)->set('childAges', [4, 9]);
+    $c = bkFill(bkAtBooker('oneway', ['adults' => '1', 'children' => '2', 'ages' => '4,9']));
     $out->update(['seats_taken' => $out->capacity - 3]);
 
-    $c->call('next')->assertHasNoErrors()->assertSet('step', 2)->assertSet('sub', 4);
+    $c->call('next')->assertHasNoErrors()->assertSet('step', 3);
 });
 
-// ---------- 4/6 สัตว์เลี้ยง ----------
+// ---------- สัตว์เลี้ยง และที่พัก ----------
 
-it('4/6 ค่าที่ไม่ใช่มี/ไม่มีถูกปฏิเสธ และ "มี" แจ้งชำระเพิ่มหน้าเคาน์เตอร์', function () {
-    bkFill(bkAtBooker(), 3)->assertSet('sub', 4)
-        ->set('pet', '')->call('next')->assertHasErrors('pet')->assertSee('กรุณาเลือกว่ามีสัตว์เลี้ยงหรือไม่')->assertSet('sub', 4)
+it('ค่าสัตว์เลี้ยงที่ไม่ใช่มี/ไม่มีถูกปฏิเสธ และ "มี" แจ้งชำระเพิ่มหน้าเคาน์เตอร์', function () {
+    bkFill(bkAtBooker(), ['pet' => ''])->call('next')->assertHasErrors('pet')->assertSee('กรุณาเลือกว่ามีสัตว์เลี้ยงหรือไม่')->assertSet('step', 2)
         ->set('pet', 'cat')->call('next')->assertHasErrors('pet')
         ->set('pet', 'yes')->assertSee('(ชำระเงินเพิ่มหน้าเคาน์เตอร์)')
-        ->call('next')->assertHasNoErrors()->assertSet('sub', 5);
+        ->call('next')->assertHasNoErrors()->assertSet('step', 3);
 });
 
-// ---------- 5/6 ที่พัก ----------
-
-it('5/6 ที่พักไม่บังคับ มีข้อความแดงกรณีพักที่เดียว และจำกัดความยาว', function () {
-    $c = bkFill(bkAtBooker(), 4)->assertSet('sub', 5)
-        ->assertSee('กรณีพักที่เดียว ใส่ชื่อที่พักเหมือนกัน');
-
-    $c->set('dropoffPlace', str_repeat('ก', 191))->call('next')->assertHasErrors('dropoffPlace')->assertSet('sub', 5)
-        ->set('dropoffPlace', '')->set('pickupPlace', '')->call('next')->assertHasNoErrors()->assertSet('sub', 6);
+it('สัตว์เลี้ยงตั้งต้นเป็น "ไม่มี" ไม่ต้องเลือกก็ผ่าน', function () {
+    bkFill(bkAtBooker(), ['pet' => 'no'])->assertSet('pet', 'no')->call('next')->assertHasNoErrors()->assertSet('step', 3);
+    bkAtBooker()->assertSet('pet', 'no');
 });
 
-// ---------- 6/6 และหน้าสรุป ----------
+it('ที่พักไม่บังคับ และจำกัดความยาว', function () {
+    $c = bkFill(bkAtBooker(), ['dropoffPlace' => str_repeat('ก', 191)])
+        ->call('next')->assertHasErrors('dropoffPlace')->assertSet('step', 2);
+    $c->set('dropoffPlace', '')->set('pickupPlace', '')->call('next')->assertHasNoErrors()->assertSet('step', 3);
+});
 
-it('6/6 มีภาพประกอบ SVG และปุ่มตรวจสอบข้อมูลพาไปหน้าสรุปที่แสดงข้อมูลที่กรอกทั้งหมด', function () {
-    $c = bkFill(bkAtBooker('round'), 5)->assertSet('sub', 6)
-        ->assertSeeHtml('data-illustration="booker-ready"')->assertSee('ตรวจสอบข้อมูล');
+// ---------- หน้าสรุป ----------
 
-    $c->call('next')->assertHasNoErrors()->assertSet('step', 3)
+it('ตรวจสอบข้อมูลแล้วหน้าสรุปแสดงข้อมูลที่กรอกทั้งหมดและป้าย 3/4', function () {
+    bkToSummary(bkAtBooker('round', ['adults' => '1', 'children' => '2', 'ages' => '4,11']))
         ->assertSee('ตรวจสอบข้อมูลการจอง')->assertSee('3/4')
         ->assertSee('สมชาย ใจดี')->assertSee('081-234-5678')->assertSee('089-765-4321')
         ->assertSeeHtml('somchai@<wbr>example.com')->assertSee('เครื่องบิน')
@@ -266,32 +307,25 @@ it('6/6 มีภาพประกอบ SVG และปุ่มตรวจ�
         ->assertSee('ขาไป')->assertSee('ขากลับ');
 });
 
-it('ย้อนกลับทุกหน้าย่อยแล้วค่าไม่หาย และเดินหน้าใหม่ได้โดยไม่ต้องกรอกซ้ำ', function () {
-    $c = bkFill(bkAtBooker(), 6)->assertSet('step', 3);
+it('ย้อนกลับจากหน้าสรุปไปฟอร์มผู้จอง ค่าไม่หาย และกดตรวจสอบอีกครั้งได้โดยไม่ต้องกรอกซ้ำ', function () {
+    $c = bkToSummary(bkAtBooker('oneway', ['adults' => '1', 'children' => '2', 'ages' => '4,11']));
 
-    $c->call('back')->assertSet('step', 2)->assertSet('sub', 6);
-    foreach ([5, 4, 3, 2, 1] as $sub) {
-        $c->call('back')->assertSet('step', 2)->assertSet('sub', $sub);
-    }
-    $c->call('back')->assertSet('step', 1); // เที่ยวเดียว: ย้อนจากหน้าย่อยแรกไปขั้นรอบขาไป
-
-    $c->assertSet('contactName', 'สมชาย ใจดี')->assertSet('contactPhone', '0812345678')
+    $c->call('back')->assertSet('step', 2)
+        ->assertSet('contactName', 'สมชาย ใจดี')->assertSet('contactPhone', '0812345678')
         ->assertSet('contactEmail', 'somchai@example.com')->assertSet('arrivalBy', 'plane')
         ->assertSet('totalPax', 3)->assertSet('childAges', [4, 11])->assertSet('pet', 'yes')
         ->assertSet('dropoffPlace', 'บ้านริมหาด รีสอร์ต');
 
-    $c->call('next')->assertSet('step', 2)->assertSet('sub', 1);
-    for ($i = 0; $i < 6; $i++) {
-        $c->call('next')->assertHasNoErrors();
-    }
-    $c->assertSet('step', 3);
+    $c->call('next')->assertHasNoErrors()->assertSet('step', 3);
+    $c->call('back')->call('back')->assertSet('step', 1); // ย้อนจากฟอร์มผู้จองไปหน้าเลือกรอบ
+    $c->call('next')->assertSet('step', 2)->call('next')->assertHasNoErrors()->assertSet('step', 3);
 });
 
-it('ไป-กลับ: ย้อนจากหน้าย่อยแรกไปขั้นรอบขากลับ', function () {
+it('ไป-กลับ: ย้อนจากฟอร์มผู้จองไปหน้าเลือกรอบ ขากลับยังอยู่', function () {
     bkAtBooker('round')->call('back')->assertSet('step', 1)->assertSet('retTripId', bkRetTrip()->id);
 });
 
-// ---------- ข้อความ error หายทันทีเมื่อแก้ค่า (ขั้นที่ 5 งานที่ 1) ----------
+// ---------- ข้อความ error หายทันทีเมื่อแก้ค่า ----------
 
 it('แก้ช่องข้อความ/เบอร์โทรแล้ว error ของช่องนั้นหาย ส่วนช่องอื่นยังอยู่', function () {
     $c = bkAtBooker()->call('next')->assertHasErrors(['contactName', 'contactPhone', 'emergencyPhone']);
@@ -302,16 +336,10 @@ it('แก้ช่องข้อความ/เบอร์โทรแล้
 });
 
 it('แก้อีเมลหรือเลือกมาโดยแล้ว error ของช่องนั้นหาย', function () {
-    $c = bkFill(bkAtBooker(), 1)->call('next')->assertHasErrors(['contactEmail', 'arrivalBy']);
+    $c = bkAtBooker()->call('next')->assertHasErrors(['contactEmail', 'arrivalBy']);
 
     $c->set('contactEmail', 'a')->assertHasNoErrors('contactEmail')->assertHasErrors('arrivalBy');
     $c->set('arrivalBy', 'car')->assertHasNoErrors('arrivalBy');
-});
-
-it('แก้อายุเด็กรายคนแล้ว error ของคนนั้นหาย คนอื่นยังอยู่', function () {
-    $c = bkFill(bkAtBooker(), 2)->set('totalPax', 3)->call('next')->assertHasErrors(['childAges.0', 'childAges.1']);
-
-    $c->set('childAges.1', '7')->assertHasNoErrors('childAges.1')->assertHasErrors('childAges.0');
 });
 
 it('error ในหน้าจอหายฝั่งเบราว์เซอร์ทันทีที่พิมพ์ (wire:dirty) ทั้งช่องกรอกและตัวเลือกมาโดย', function () {
@@ -320,36 +348,12 @@ it('error ในหน้าจอหายฝั่งเบราว์เซ�
         ->assertSeeHtml('wire:dirty.remove wire:target="contactPhone"')
         // กรอบแดง (รวมสีตอนโฟกัส ซึ่งเป็นตอนที่ผู้ใช้กำลังพิมพ์) กลับเป็นสีปกติทันทีด้วย
         ->assertSeeHtml('wire:dirty.class.remove="border-danger focus:border-danger focus:ring-danger/25"')
-        ->assertSeeHtml('wire:dirty.class="border-slate-300 focus:border-primary focus:ring-primary/30"');
-
-    bkFill(bkAtBooker(), 1)->call('next')
+        ->assertSeeHtml('wire:dirty.class="border-slate-300 focus:border-primary focus:ring-primary/30"')
         ->assertSeeHtml('wire:dirty.remove wire:target="contactEmail"')
         ->assertSeeHtml('wire:dirty.remove="" wire:target="arrivalBy"');
 });
 
-it('สัตว์เลี้ยงตั้งต้นเป็น "ไม่มี" กดถัดไปได้เลยโดยไม่ต้องเลือก', function () {
-    bkFill(bkAtBooker(), 3)->assertSet('sub', 4)->assertSet('pet', 'no')
-        ->call('next')->assertHasNoErrors()->assertSet('sub', 5);
-});
-
-it('ช่องอายุเด็กเป็นช่องข้อความแบบตัวเลข ไม่มีลูกศรขึ้น-ลง', function () {
-    $html = bkFill(bkAtBooker(), 2)->set('totalPax', 2)->html();
-
-    preg_match('/<input[^>]*name="childAges\.0"[^>]*>/', $html, $m);
-    expect($m[0] ?? '')->toContain('type="text"')->toContain('inputmode="numeric"')
-        ->toContain('pattern="[0-9]*"')->not->toContain('type="number"');
-});
-
-it('อายุเด็กสูงสุดของ wizard อ่านจาก config ferry.child_max_age', function () {
-    config(['ferry.child_max_age' => 9]);
-
-    bkFill(bkAtBooker(), 2)->assertSee('อายุไม่เกิน 9 ปี')->assertSee('อายุ 10 ปีขึ้นไป')
-        ->set('totalPax', 2)->set('childAges', [10])
-        ->call('next')->assertHasErrors('childAges.0')->assertSee("อายุ\u{00A0}10\u{00A0}ปีขึ้นไปนับเป็นผู้ใหญ่")->assertSee('กรุณาลดจำนวนเด็กและเพิ่มผู้ใหญ่')->assertSet('sub', 3)
-        ->set('childAges', [9])->call('next')->assertHasNoErrors()->assertSet('sub', 4);
-});
-
-// ---------- ราคาบนหน้าสรุป (ขั้นที่ 5) ----------
+// ---------- ราคาบนหน้าสรุป ----------
 
 it('หน้าสรุปแสดงราคาต่อขาและยอดรวมจากตัวคำนวณราคา: ไป-กลับ ผู้ใหญ่ 2 + เด็ก 8 ขวบ = 3,200', function () {
     bkOutTrip()->update(['price' => 600]);
@@ -357,10 +361,8 @@ it('หน้าสรุปแสดงราคาต่อขาและย�
     bkRoute('ท่าเรือตราด', 'ท่าเรือเกาะกูด')->update(['child_price' => 400]);
     bkRoute('ท่าเรือเกาะกูด', 'ท่าเรือตราด')->update(['child_price' => 400]);
 
-    $c = bkFill(bkAtBooker('round'), 2)->set('adults', 2)->set('totalPax', 3)->set('childAges', [8])->call('next')->assertHasNoErrors();
-    foreach ([4, 5, 6] as $sub) {
-        $c->assertSet('sub', $sub)->call('next')->assertHasNoErrors();
-    }
+    $c = bkFill(bkAtBooker('round', ['adults' => '2', 'children' => '1', 'ages' => '8']))
+        ->call('next')->assertHasNoErrors();
 
     $c->assertSet('step', 3)->assertSeeHtml('data-total="3200"')->assertSee('3,200');
 
@@ -378,10 +380,8 @@ it('หน้าสรุปเที่ยวเดียว เด็ก 4 ข
     bkOutTrip()->update(['price' => 600]);
     bkRoute('ท่าเรือตราด', 'ท่าเรือเกาะกูด')->update(['child_price' => 400]);
 
-    $c = bkFill(bkAtBooker(), 2)->set('adults', 2)->set('totalPax', 3)->set('childAges', [4])->call('next')->assertHasNoErrors();
-    foreach ([4, 5, 6] as $sub) {
-        $c->assertSet('sub', $sub)->call('next')->assertHasNoErrors();
-    }
+    $c = bkFill(bkAtBooker('oneway', ['adults' => '2', 'children' => '1', 'ages' => '4']))
+        ->call('next')->assertHasNoErrors();
 
     $c->assertSet('step', 3)->assertSee('เด็กเล็ก (ฟรี) 1 × 0 = 0 บาท')->assertDontSee('ขากลับ')
         ->assertSeeHtml('data-total="1200"');

@@ -1,11 +1,9 @@
 {{-- Wizard จองเรือ (mobile-first) ใช้ token/คอมโพเนนต์ x-ui.* จากธีม CI เท่านั้น --}}
 <div>
-    {{-- ป้ายขั้น x/4 ทุกหน้า; ขั้นข้อมูลผู้จองมีบรรทัดรองบอกหน้าย่อย n/6 --}}
+    {{-- ป้ายขั้น x/4 ทุกหน้า --}}
     <x-ui.step-header :step="$header['step']" :total="$header['total']" :tone="$tone" :tones="$header['tones']" :title="$title" />
     @if ($step === 2)
         <p class="-mt-1 flex items-center gap-1.5 px-4 pb-2 text-sm text-slate-500" data-flow-position>
-            <span data-booker-sub>ส่วนที่ {{ $sub }} จาก {{ $bookerPages }}</span>
-            <span aria-hidden="true">·</span>
             <span class="inline-flex items-center gap-1 text-green">
                 <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                 เส้นทางและรอบเรือ
@@ -17,6 +15,8 @@
         <div class="px-4 pt-2"><x-ui.alert title="กรุณาเลือกรอบใหม่">{{ $notice }}</x-ui.alert></div>
     @endif
 
+    {{-- ตรวจไม่ผ่าน: เลื่อนและโฟกัสไปช่องแรกที่ผิด (ตามลำดับในฟอร์ม) หลังหน้าอัปเดตเสร็จ --}}
+    <div x-data x-on:scroll-to-error.window="$nextTick(() => { const el = document.querySelector('[aria-invalid=\'true\'], [data-field-error]'); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (el.matches('input, select, textarea')) el.focus({ preventScroll: true }); })" hidden></div>
     <form wire:submit="next" @class(['space-y-7 px-4 pt-2', $editing && $step < 3 ? 'pb-48' : 'pb-32']) novalidate>
         @if ($step === 1)
             {{-- ค่าค้นหาจากหน้าแรก (เส้นทาง วัน ผู้โดยสาร) พร้อมปุ่มแก้ไขกลับหน้าแรก --}}
@@ -104,7 +104,7 @@
                     </x-ui.button>
                 @else
                     <x-ui.button type="submit" class="flex-[2]" wire:key="nav-next" wire:loading.attr="disabled">
-                        {{ $step === 2 && $sub === 6 ? 'ตรวจสอบข้อมูล' : 'ถัดไป' }}
+                        {{ $step === 2 ? 'ตรวจสอบข้อมูล' : 'ถัดไป' }}
                     </x-ui.button>
                 @endif
             </div>

@@ -73,7 +73,9 @@
     <section aria-labelledby="sum-pax">
         <div class="mb-1 flex items-center justify-between gap-3">
             <h2 id="sum-pax" class="font-semibold">ผู้โดยสาร {{ $totalPax }} คน</h2>
-            <button type="button" wire:click="edit('passengers')" class="-mr-2 min-h-11 min-w-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-pax">แก้ไข</button>
+            {{-- ผู้โดยสารแก้ที่หน้าแรกเท่านั้น (ข้อมูลที่กรอกไว้จะหาย จึงถามยืนยันก่อน) --}}
+            <a href="{{ $searchUrl }}" data-edit-passengers x-on:click="if (! confirm('ข้อมูลที่กรอกไว้จะหาย ต้องเลือกรอบและกรอกข้อมูลใหม่ ต้องการกลับไปแก้ที่หน้าแรกหรือไม่?')) $event.preventDefault()"
+               class="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-pax">แก้ไข</a>
         </div>
         <dl class="divide-y divide-slate-100 rounded-card border border-slate-200">
             <div class="flex gap-3 px-4 py-2.5">

@@ -85,7 +85,7 @@ it('ขากลับตามเกาะปลายทางขาไปจ�
 });
 
 it('แถบสรุปค่าค้นหาแสดงเส้นทาง วัน ผู้โดยสาร และปุ่มแก้ไขพาไปหน้าแรกพร้อมค่าเดิมครบ', function () {
-    $c = wz()->set('outDate', '2026-12-06')->set('retDate', '2026-12-08')->set('adults', 2)->set('totalPax', 3)->set('childAges', [7])
+    $c = Livewire::withQueryParams(['adults' => '2', 'children' => '1', 'ages' => '7'])->test(Wizard::class)->set('outDate', '2026-12-06')->set('retDate', '2026-12-08')
         ->assertSeeHtml('data-search-summary')->assertSee('ท่าเรือตราด → ท่าเรือเกาะกูด')->assertSee('ไป-กลับ')
         ->assertSee('ผู้ใหญ่ 2 คน')->assertSee('เด็ก 1 คน')->assertSeeHtml('data-edit-search');
     $route = koodRoute();

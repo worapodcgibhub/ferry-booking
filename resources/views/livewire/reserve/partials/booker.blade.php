@@ -1,6 +1,6 @@
-{{-- ขั้นข้อมูลผู้จอง: 6 หน้าย่อย ค่าทั้งหมดอยู่ใน state ของ Wizard (ย้อนกลับแล้วไม่หาย) ตรวจฝั่งเซิร์ฟเวอร์ตอนกดถัดไป --}}
-<div data-booker-page="{{ $sub }}" class="space-y-6">
-    @if ($sub === 1)
+{{-- ขั้นข้อมูลผู้จอง: ฟอร์มเดียว ค่าทั้งหมดอยู่ใน state ของ Wizard (ย้อนกลับแล้วไม่หาย) ตรวจฝั่งเซิร์ฟเวอร์ครั้งเดียวตอนกดตรวจสอบข้อมูล --}}
+<div data-booker-form class="space-y-7">
+    <section data-booker-section="1" class="space-y-6">
         <header>
             <h2 class="text-title">ผู้จองและเบอร์ติดต่อ</h2>
             <p class="text-slate-600">ทีมงานจะโทรหาเบอร์นี้เมื่อมีเรื่องเกี่ยวกับการเดินทาง</p>
@@ -11,9 +11,9 @@
         <x-ui.input label="เบอร์ฉุกเฉิน" name="emergencyPhone" type="tel" wire:model="emergencyPhone"
                     inputmode="tel" autocomplete="off" placeholder="08X-XXX-XXXX" required
                     hint="เบอร์ของญาติหรือเพื่อนร่วมทาง ใช้เมื่อโทรหาท่านไม่ติด" />
-    @endif
+    </section>
 
-    @if ($sub === 2)
+    <section data-booker-section="2" class="space-y-6 border-t border-slate-100 pt-6">
         <header>
             <h2 class="text-title">อีเมลและการเดินทางมาท่าเรือ</h2>
         </header>
@@ -39,40 +39,27 @@
                     </x-ui.radio-card>
                 @endforeach
             </div>
-            @error('arrivalBy')<x-ui.alert class="mt-2" wire:dirty.remove wire:target="arrivalBy">{{ $message }}</x-ui.alert>@enderror
+            @error('arrivalBy')<x-ui.alert class="mt-2" data-field-error wire:dirty.remove wire:target="arrivalBy">{{ $message }}</x-ui.alert>@enderror
         </fieldset>
-    @endif
+    </section>
 
-    @if ($sub === 3)
+    <section data-booker-section="3" class="space-y-3 border-t border-slate-100 pt-6">
         <header>
-            <h2 class="text-title">จำนวนผู้โดยสาร</h2>
-            <p class="text-slate-600">นับทุกคนที่เดินทาง รวมเด็กเล็ก (ทุกคนใช้ที่นั่ง) สูงสุด {{ $maxPax }} คนต่อการจอง</p>
+            <h2 class="text-title">ผู้โดยสาร</h2>
         </header>
-        <div class="divide-y divide-slate-100 rounded-card border border-slate-200 px-4">
-            {{-- wire:key มีค่าสูงสุดอยู่ด้วย: ค่าสูงสุดเปลี่ยนแล้ว Alpine ต้องเริ่มใหม่ (x-data ไม่อ่านค่าใหม่หลัง morph) --}}
-            <x-ui.stepper wire:key="pax-total-{{ $maxPax }}" label="ผู้โดยสารรวม" :value="$totalPax" :min="1" :max="$maxPax" wire:model.live="totalPax" />
-            <x-ui.stepper wire:key="pax-adults-{{ $maxPax }}" label="ผู้ใหญ่" :hint="'อายุ '.($childMaxAge + 1).' ปีขึ้นไป'" :value="$adults" :min="1" :max="$maxPax" wire:model.live="adults" />
-            <x-ui.stepper wire:key="pax-children-{{ $maxPax - $adults }}" label="เด็ก" :hint="'อายุไม่เกิน '.$childMaxAge.' ปี'" :value="$children" :min="0" :max="$maxPax - $adults" wire:model.live="children" />
+        <div class="flex items-center justify-between gap-3 rounded-card border border-slate-200 px-4 py-3">
+            @php($paxText = 'ผู้ใหญ่ '.$adults.($children > 0 ? ' · เด็ก '.$children.' ('.collect($childAges)->map(fn ($x) => (int) $x)->join(', ').' ปี)' : ''))
+            <p class="min-w-0 font-semibold" data-booker-passengers>{{ $paxText }}</p>
+            <a href="{{ $searchUrl }}" data-edit-passengers x-on:click="if (! confirm('ข้อมูลที่กรอกไว้จะหาย ต้องเลือกรอบและกรอกข้อมูลใหม่ ต้องการกลับไปแก้ที่หน้าแรกหรือไม่?')) $event.preventDefault()"
+               class="-mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-primary">แก้ไข</a>
         </div>
-
-        @if ($children > 0)
-            <fieldset class="space-y-3">
-                <legend class="mb-1 font-semibold">อายุเด็ก (ปี)</legend>
-                <p class="text-sm text-slate-500">กรอกอายุ 0–{{ $childMaxAge }} ปี ถ้าอายุ {{ $childMaxAge + 1 }} ปีขึ้นไปให้นับเป็นผู้ใหญ่</p>
-                <div class="grid grid-cols-2 gap-3">
-                    @foreach ($childAges as $i => $age)
-                        {{-- อายุเกิน: ข้อความบอกสิ่งที่ต้องทำยาวกว่าครึ่งจอ ช่องนั้นจึงขยายเต็มแถว --}}
-                        @php($overAge = $errors->has("childAges.$i") && is_numeric($age) && (int) $age > $childMaxAge)
-                        <x-ui.input wire:key="child-age-{{ $i }}" label="เด็กคนที่ {{ $i + 1 }}" name="childAges.{{ $i }}" type="text"
-                                    :class="$overAge ? 'col-span-2' : null" :phrases="$overAge"
-                                    inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" placeholder="อายุ" wire:model="childAges.{{ $i }}" />
-                    @endforeach
-                </div>
-            </fieldset>
+        <p class="text-sm text-slate-500">จำนวนผู้โดยสารและอายุเด็กแก้ได้ที่หน้าแรกเท่านั้น (สูงสุด {{ $maxPax }} คนต่อการจอง)</p>
+        @if ($errors->has('childAges.*') || $errors->has('adults'))
+            <x-ui.alert data-field-error>ข้อมูลผู้โดยสารไม่ถูกต้อง กรุณากลับไปแก้ที่หน้าแรก: {{ $errors->first('childAges.*') ?: $errors->first('adults') }}</x-ui.alert>
         @endif
-    @endif
+    </section>
 
-    @if ($sub === 4)
+    <section data-booker-section="4" class="space-y-6 border-t border-slate-100 pt-6">
         <header>
             <h2 class="text-title">สัตว์เลี้ยง</h2>
             <p class="text-slate-600">มีสัตว์เลี้ยงเดินทางไปด้วยหรือไม่</p>
@@ -84,28 +71,20 @@
                 <x-ui.radio-card wire:key="pet-yes" name="pet" value="yes" title="มี" description="(ชำระเงินเพิ่มหน้าเคาน์เตอร์)"
                                  :checked="$pet === 'yes'" wire:model.live="pet" />
             </div>
-            @error('pet')<x-ui.alert class="mt-2">{{ $message }}</x-ui.alert>@enderror
+            @error('pet')<x-ui.alert class="mt-2" data-field-error>{{ $message }}</x-ui.alert>@enderror
         </fieldset>
         @if ($pet === 'yes')
             <p class="rounded-control bg-orange-50 p-3 text-warning text-navy">ค่าบริการสัตว์เลี้ยงไม่รวมในยอดชำระออนไลน์ ชำระที่เคาน์เตอร์ท่าเรือในวันเดินทาง</p>
         @endif
-    @endif
+    </section>
 
-    @if ($sub === 5)
+    <section data-booker-section="5" class="space-y-6 border-t border-slate-100 pt-6">
         <header>
             <h2 class="text-title">ที่พักบนเกาะ</h2>
             <p class="text-slate-600">ให้รถไปส่งและไปรับกลับ ไม่บังคับ เว้นว่างได้ถ้ายังไม่ทราบ</p>
         </header>
         <x-ui.input label="ที่พักให้รถไปส่ง" name="dropoffPlace" wire:model="dropoffPlace" placeholder="ชื่อที่พัก" maxlength="190" />
         <x-ui.input label="ที่พักให้ไปรับกลับ" name="pickupPlace" wire:model="pickupPlace" placeholder="ชื่อที่พัก" maxlength="190" />
-        <x-ui.alert>กรณีพักที่เดียว ใส่ชื่อที่พักเหมือนกัน</x-ui.alert>
-    @endif
-
-    @if ($sub === 6)
-        <div class="pt-2 text-center">
-            @include('livewire.reserve.partials.booker-illustration')
-            <h2 class="mt-6 text-title">กรอกข้อมูลผู้จองครบแล้ว</h2>
-            <p class="mx-auto mt-1 max-w-[30ch] text-slate-600">กดตรวจสอบข้อมูล เพื่อดูรายละเอียดทั้งหมดอีกครั้งก่อนจอง</p>
-        </div>
-    @endif
+        <p class="text-sm text-slate-600" data-places-hint>กรณีพักที่เดียว ใส่ชื่อที่พักเหมือนกัน (ไม่บังคับ เว้นว่างได้)</p>
+    </section>
 </div>
