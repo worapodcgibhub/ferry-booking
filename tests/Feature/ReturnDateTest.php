@@ -6,6 +6,8 @@ use Livewire\Livewire;
 
 beforeEach(function () {
     $this->withoutVite();
+    // freeze เวลาเป็นเช้าที่แน่นอน (ก่อน seed) ผลจะไม่ขึ้นกับเวลาที่รัน (รอบวันนี้ที่ออกไปแล้วทำให้วันแรกที่ขายเลื่อน)
+    $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-05 08:00', 'Asia/Bangkok'));
     $this->seed(DatabaseSeeder::class);
 });
 
