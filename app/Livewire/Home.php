@@ -31,6 +31,8 @@ class Home extends Component
     public array $childAges = [];
     /** เด็กรายคน (index ตรงกับ $childAges) ที่ลูกค้าติ๊ก "ซื้อที่นั่ง" เอง ส่วนที่ระบบติ๊กให้ (เกินผู้ใหญ่) ไม่เก็บ คำนวณจาก plan() ทุกครั้ง */
     public array $childBuy = [];
+    /** เปิดดูเส้นทางอื่นของเกาะ (ท่าอื่น) ใต้ตารางเรือ ไม่เก็บใน URL และไม่ส่งไป /reserve */
+    public bool $showOtherRoutes = false;
 
     public function mount(): void
     {
@@ -162,6 +164,7 @@ class Home extends Component
     public function selectIsland(string $slug): void
     {
         $this->islandSlug = $slug;
+        $this->showOtherRoutes = false;
         $this->syncRoute($this->originId, $this->destinationId);
     }
 
@@ -281,6 +284,76 @@ class Home extends Component
         return $this->redirectRoute('reserve', $query);
     }
 
+    public function toggleOtherRoutes(): void
+    {
+        $this->showOtherRoutes = ! $this->showOtherRoutes;
+    }
+
+    /** วันที่ Y-m-d ที่มีอยู่จริง ไม่งั้น null (ตารางเรือไม่เดาวันอื่นให้) */
+    private function validDate(?string $d): ?string
+    {
+        if (! $d || ! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d, $m) || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return null;
+        }
+
+        return $d;
+    }
+
+    /**
+     * ตารางเรือ (ดูอย่างเดียว): ขาไป = เส้นทางที่ค้นหาในวันไป, ขากลับ = เส้นทางย้อนกลับในวันกลับ (เฉพาะไป-กลับ)
+     * เส้นทางอื่นของเกาะ (ท่าอื่น) โหลดรอบเมื่อกดดูเท่านั้น รอบทั้งหมดดึงด้วย query เดียว ไม่ข้ามไปวันอื่นเมื่อวันนั้นไม่มีรอบ
+     *
+     * @return array{columns: array<string, array<string, mixed>>, otherCount: int}
+     */
+    private function schedule(?Island $island, Collection $routes, ?Route $route): array
+    {
+        if (! $island || ! $route) {
+            return ['columns' => [], 'otherCount' => 0];
+        }
+        $side = $route->origin->island_id; // ฝั่งของท่าต้นทางที่เลือก (null = ท่าบนฝั่ง)
+        $back = $routes->first(fn ($r) => $r->origin_port_id === $route->destination_port_id && $r->destination_port_id === $route->origin_port_id);
+
+        $cols = [
+            'out' => [
+                'title' => 'ขาไป', 'date' => $this->validDate($this->departDate), 'primary' => $route,
+                'others' => $routes->filter(fn ($r) => $r->origin->island_id === $side && $r->id !== $route->id)->values(),
+            ],
+        ];
+        if ($this->tripType === 'round') {
+            $cols['back'] = [
+                'title' => 'ขากลับ', 'date' => $this->validDate($this->returnDate), 'primary' => $back,
+                'others' => $routes->filter(fn ($r) => $r->origin->island_id !== $side && $r->id !== $back?->id)->values(),
+            ];
+        }
+        $otherCount = (int) collect($cols)->sum(fn ($c) => $c['others']->count());
+
+        $ids = collect($cols)->flatMap(fn ($c) => array_merge(
+            $c['primary'] ? [$c['primary']->id] : [],
+            $this->showOtherRoutes ? $c['others']->pluck('id')->all() : [],
+        ))->unique()->values();
+        $dates = collect($cols)->pluck('date')->filter()->unique()->values();
+
+        $trips = ($ids->isEmpty() || $dates->isEmpty()) ? collect() : Trip::whereIn('route_id', $ids)
+            ->where('status', 'open')->where('departs_at', '>', now())
+            ->where(function ($q) use ($dates) {
+                foreach ($dates as $d) {
+                    $q->orWhereDate('departs_at', $d);
+                }
+            })
+            ->orderBy('departs_at')->get()->groupBy('route_id');
+
+        $block = fn (Route $r, ?string $date) => [
+            'route' => $r,
+            'trips' => $date ? ($trips[$r->id] ?? collect())->filter(fn ($t) => $t->departs_at->toDateString() === $date)->values() : collect(),
+        ];
+        foreach ($cols as $key => $c) {
+            $cols[$key]['primary'] = $c['primary'] ? $block($c['primary'], $c['date']) : null;
+            $cols[$key]['others'] = $this->showOtherRoutes ? $c['others']->map(fn ($r) => $block($r, $c['date']))->all() : [];
+        }
+
+        return ['columns' => $cols, 'otherCount' => $otherCount];
+    }
+
     public function render()
     {
         // ที่นั่งของการจองที่หมดเวลาถูกคืนก่อนแสดงจำนวนที่นั่ง (ไม่เกิน 1 ครั้ง/นาที ไม่ต้องรอ cron)
@@ -292,17 +365,7 @@ class Home extends Component
         $destPorts = $routes->where('origin_port_id', $this->originId)->pluck('destination')->unique('id')->values();
         $route = $routes->first(fn ($r) => $r->origin_port_id === $this->originId && $r->destination_port_id === $this->destinationId);
 
-        // ตัวอย่างตารางเรือ: รอบของเส้นทางที่เลือก ในวันที่เลือก (ถ้าวันนั้นไม่มี ใช้วันถัดไปที่มีรอบ)
-        $trips = collect();
-        $scheduleDate = null;
-        if ($route) {
-            $q = Trip::where('route_id', $route->id)->where('status', 'open')->where('departs_at', '>', now());
-            $scheduleDate = (clone $q)->where('departs_at', '>=', $this->departDate ?: now()->toDateString())->min('departs_at');
-            $scheduleDate = $scheduleDate ? substr((string) $scheduleDate, 0, 10) : null;
-            if ($scheduleDate) {
-                $trips = $q->whereDate('departs_at', $scheduleDate)->orderBy('departs_at')->get();
-            }
-        }
+        $schedule = $this->schedule($island, $routes, $route);
 
         $guidePorts = $routes->flatMap(fn ($r) => [$r->origin, $r->destination])->unique('id')->values();
         $childPlan = $this->childPlan();
@@ -315,8 +378,8 @@ class Home extends Component
             'originPorts' => $originPorts,
             'destPorts' => $destPorts,
             'route' => $route,
-            'trips' => $trips,
-            'scheduleDate' => $scheduleDate,
+            'schedule' => $schedule,
+            'childMaxAge' => (int) config('ferry.child_max_age'),
             'guidePorts' => $guidePorts,
         ])->layout('layouts::app', ['title' => ($island?->headline_text ?? 'จองเรือไปเกาะ').' — เรือไปเกาะ']);
     }

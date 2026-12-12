@@ -142,30 +142,34 @@
         </div>
     </section>
 
-    {{-- ตัวอย่างตารางเรือ --}}
+    {{-- ตารางเรือ (ดูอย่างเดียว ทางเข้าจองมีทางเดียวคือกล่องค้นหา) --}}
     <section id="schedule" class="mx-auto mt-10 max-w-6xl px-4">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <h2 class="text-2xl font-extrabold">ตารางเรือ <span class="whitespace-nowrap">{{ $island?->name }}</span></h2>
-            @if ($route)<span class="badge bg-sea-150 text-navy">{{ $route->label }}</span>@endif
-        </div>
-        <div class="card overflow-hidden">
-            @if ($trips->isEmpty())
-                <p class="p-6 text-slate-500">ยังไม่มีรอบเรือที่เปิดจองสำหรับเส้นทางนี้</p>
-            @else
-                <p class="bg-sea-150 px-4 py-2 text-sm font-bold">รอบวันที่ {{ thai_date($scheduleDate) }}</p>
-                <div class="divide-y">
-                    @foreach ($trips as $t)
-                        <div class="flex items-center gap-3 px-4 py-3" wire:key="t-{{ $t->id }}">
-                            <div class="w-24 text-lg font-bold">{{ $t->departs_at->format('H:i') }} น.</div>
-                            <div class="hidden w-24 text-slate-600 sm:block">ถึง {{ $t->arrives_at->format('H:i') }} น.</div>
-                            <div class="hidden flex-1 text-sm text-slate-600 md:block">ประมาณ {{ intdiv($route->duration_minutes, 60) }} ชม. {{ $route->duration_minutes % 60 }} นาที · {{ $t->provider }}</div>
-                            <div class="flex-1 text-right text-sm md:flex-none"><b class="text-danger">{{ number_format($t->price) }}</b> บาท/คน
-                                <span class="ml-1 text-xs {{ $t->seats_left < 5 ? 'text-danger' : 'text-slate-500' }}">{{ $t->seats_left > 0 ? 'เหลือ '.$t->seats_left.' ที่' : 'เต็ม' }}</span></div>
-                        </div>
-                    @endforeach
-                </div>
+        <h2 class="mb-3 text-2xl font-extrabold">ตารางเรือ <span class="whitespace-nowrap">{{ $island?->name }}</span></h2>
+        @if (empty($schedule['columns']))
+            <div class="card p-6 text-slate-500">ยังไม่มีเส้นทางนี้</div>
+        @else
+            <div class="grid items-stretch gap-4 md:grid-cols-2">
+                @foreach ($schedule['columns'] as $key => $col)
+                    <div class="card flex flex-col overflow-hidden" data-schedule-col="{{ $key }}" wire:key="sched-{{ $key }}">
+                        <p class="bg-sea-150 px-4 py-2 font-bold">{{ $col['title'] }}@if ($col['date']) · {{ thai_date($col['date']) }}@endif</p>
+                        @if ($col['primary'])
+                            @include('livewire.partials.schedule-route', ['block' => $col['primary'], 'date' => $col['date']])
+                        @else
+                            <p class="p-4 text-slate-500" data-no-route>ยังไม่มีเที่ยว{{ $col['title'] }}ของเส้นทางนี้</p>
+                        @endif
+                        @foreach ($col['others'] as $other)
+                            <div class="mt-2 border-t pt-1" data-other-route>@include('livewire.partials.schedule-route', ['block' => $other, 'date' => $col['date']])</div>
+                        @endforeach
+                    </div>
+                @endforeach
+            </div>
+            @if ($schedule['otherCount'] > 0)
+                <button type="button" wire:click="toggleOtherRoutes" data-other-routes-toggle
+                        class="mt-3 inline-flex min-h-11 items-center gap-1 font-bold text-primary underline">
+                    {{ $showOtherRoutes ? 'ซ่อนเส้นทางอื่น' : 'ดูเส้นทางอื่นของ'.$island?->name.' ('.$schedule['otherCount'].')' }}
+                </button>
             @endif
-        </div>
+        @endif
     </section>
 
     {{-- คู่มือท่าเรือ --}}
