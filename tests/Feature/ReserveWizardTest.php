@@ -66,8 +66,8 @@ it('ป้ายขั้นเป็น x/4 ทั้งไป-กลับแ�
         ->set('tripType', 'round')->assertSeeHtml('data-section="return"')->assertSee('1/4');
 });
 
-it('ขากลับซ่อนจนกว่าจะเลือกรอบขาไป แล้วจึงแสดงวันและรอบขากลับ', function () {
-    wz()->assertSeeHtml('data-return-hint')->assertDontSee('รอบเรือขากลับ (')
+it('ขากลับแสดงวันและรอบทันทีโดยไม่ต้องเลือกรอบขาไปก่อน (W1) และยังแสดงหลังเลือกขาไป', function () {
+    wz()->assertDontSeeHtml('data-return-hint')->assertSee('รอบเรือขากลับ (')
         ->set('outDate', '2026-12-06')->call('pickOutbound', tripAt(koodRoute(), '2026-12-06 11:00')->id)
         ->assertDontSeeHtml('data-return-hint')->assertSee('รอบเรือขากลับ (');
 });
@@ -274,7 +274,7 @@ it('วันเดียวกัน: รอบกลับที่ออก�
     $early = tripAt(koodBack(), '2026-12-06 10:00');
     $ok = tripAt(koodBack(), '2026-12-06 13:00');
 
-    atStep3()->assertSee('ไม่ทันเรือขาไป')
+    atStep3()->assertSeeHtml('ออกก่อนเรือขาไปถึง <span class="whitespace-nowrap">(12:10)</span>')
         ->call('pickReturn', $early->id)->assertHasErrors(['retTripId'])->assertSee('รอบกลับต้องออกหลังเรือขาไปถึงเกาะ')->assertSet('retTripId', null)
         ->call('pickReturn', $ok->id)->assertHasNoErrors()->assertSet('retTripId', $ok->id)
         ->call('next')->assertHasNoErrors()->assertSet('step', 2)->assertSee('2/4');
@@ -283,7 +283,7 @@ it('วันเดียวกัน: รอบกลับที่ออก�
 it('วันกลับหลังวันไป เลือกรอบเช้าได้ตามปกติ', function () {
     $t = tripAt(koodBack(), '2026-12-08 10:00');
 
-    atStep3()->set('retDate', '2026-12-08')->assertDontSee('ไม่ทันเรือขาไป')
+    atStep3()->set('retDate', '2026-12-08')->assertDontSee('ออกก่อนเรือขาไปถึง')
         ->call('pickReturn', $t->id)->assertHasNoErrors()->call('next')->assertSet('step', 2);
 });
 

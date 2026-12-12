@@ -37,7 +37,7 @@
                 ])
             </section>
 
-            {{-- ขากลับ (ไป-กลับ): แสดงเมื่อเลือกรอบขาไปแล้ว เพราะรอบกลับต้องออกหลังเรือขาไปถึง --}}
+            {{-- ขากลับ (ไป-กลับ): แสดงรอบทันที เลือกก่อนหรือหลังขาไปก็ได้ (เลือกขาไปแล้ว รอบที่ออกก่อนเรือขาไปถึงกดไม่ได้) --}}
             @if ($tripType === 'round')
                 <section data-section="return" aria-labelledby="leg-ret" class="space-y-4 border-t border-slate-100 pt-6">
                     <h2 id="leg-ret" class="flex items-center gap-2 text-title">
@@ -47,18 +47,22 @@
                         ขากลับ
                     </h2>
                     @if ($outTrip)
-                        <p class="flex items-center gap-2 text-sm text-slate-600">
+                        <p class="flex items-center gap-2 text-sm text-slate-600" data-out-arrival>
                             <svg class="size-4 shrink-0 text-green" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                             <span>ขาไป {{ thai_date($outTrip->departs_at) }} ออก {{ $outTrip->departs_at->format('H:i') }} ถึง{{ $arrivalPlace }} {{ $outTrip->arrives_at->format('H:i') }}</span>
                         </p>
-                        @include('livewire.reserve.partials.route-strip', ['route' => $retRoute])
-                        <x-ui.date-field label="วันเดินทางขากลับ" name="retDate" :value="$retDate" :min="$outDate ?: $today" :max="$maxDate" wire:model.live="retDate" />
-                        @include('livewire.reserve.partials.slots', [
-                            'heading' => 'รอบเรือขากลับ', 'slots' => $retSlots, 'action' => 'pickReturn', 'field' => 'retTripId', 'key' => 'ret',
-                        ])
-                    @else
-                        <p class="rounded-control bg-slate-100 p-4 text-slate-600" data-return-hint>เลือกรอบเรือขาไปก่อน แล้วเลือกรอบเรือขากลับ</p>
                     @endif
+                    @include('livewire.reserve.partials.route-strip', ['route' => $retRoute])
+                    <x-ui.date-field label="วันเดินทางขากลับ" name="retDate" :value="$retDate" :min="$outDate ?: $today" :max="$maxDate" wire:model.live="retDate" />
+                    {{-- ขากลับที่เลือกไว้ถูกล้างเพราะขาไป/วันไปที่แก้ใหม่: แจ้งเหตุผลทันที (กดถัดไปโดยไม่เลือกใหม่ กล่องนี้คือ error ของขากลับ) --}}
+                    @if ($retResetReason)
+                        @php($retResetIsError = $errors->first('retTripId') === $retResetReason)
+                        <x-ui.alert variant="warning" data-ret-reset :data-field-error="$retResetIsError">{{ $retResetReason }}</x-ui.alert>
+                    @endif
+                    @include('livewire.reserve.partials.slots', [
+                        'heading' => 'รอบเรือขากลับ', 'slots' => $retSlots, 'action' => 'pickReturn', 'field' => 'retTripId', 'key' => 'ret',
+                        'shownAbove' => $retResetReason,
+                    ])
                 </section>
             @endif
         @endif

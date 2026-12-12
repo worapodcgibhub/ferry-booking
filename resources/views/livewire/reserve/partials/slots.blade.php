@@ -11,5 +11,8 @@
             @endforeach
         </div>
     @endif
-    @error($field)<x-ui.alert class="mt-3">{{ $message }}</x-ui.alert>@enderror
+    {{-- ข้อความเดียวกับกล่องที่แสดงอยู่เหนือรายการแล้ว ($shownAbove) ไม่ต้องซ้ำ --}}
+    @error($field)
+        @if ($message !== ($shownAbove ?? null))<x-ui.alert class="mt-3" data-field-error>{{ $message }}</x-ui.alert>@endif
+    @enderror
 </section>

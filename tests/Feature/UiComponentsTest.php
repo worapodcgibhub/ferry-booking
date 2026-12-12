@@ -188,6 +188,7 @@ it('uses non-default alert variants only where the summary needs them (hold info
     expect($tagged)->toBe([
         '<x-ui.alert :variant="$summaryNoticeVariant" title="กรุณาตรวจสอบ" data-summary-notice>',
         '<x-ui.alert variant="info" data-hold-notice>',
+        '<x-ui.alert variant="warning" data-ret-reset :data-field-error="$retResetIsError">',
         '<x-ui.alert variant="warning" title="หมดเวลากดชำระเงิน">',
     ]);
 });

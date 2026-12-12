@@ -480,11 +480,16 @@ class Wizard extends Component
             return;
         }
 
-        // ขาไปต้องผ่านก่อน จึงตรวจขากลับ (ไป-กลับ) ไม่ผ่านอยู่หน้าเดิมพร้อม error ของช่องนั้น
-        if ($this->validateOutbound() && (! $this->isRound() || $this->validateReturn())) {
+        // ตรวจทุกขา (ไป-กลับ ตรวจขากลับด้วยแม้ขาไปไม่ผ่าน) แจ้ง error ของทุกขาที่ขาดพร้อมกัน
+        // ไม่ผ่าน: อยู่หน้าเดิมแล้วเลื่อนไปหา error แรกในหน้า (ขาไปก่อน)
+        $this->validateOutbound();
+        if ($this->isRound()) {
+            $this->validateReturn();
+        }
+        if ($this->getErrorBag()->isEmpty()) {
             $this->step = self::STEP_BOOKER;
         } else {
-            $this->goToOwnBooking($confirmed);
+            $this->goToOwnBooking($confirmed) || $this->dispatch('scroll-to-error');
         }
     }
 
@@ -1210,7 +1215,8 @@ class Wizard extends Component
             'outTrip' => $outTrip,
             'retTrip' => $retTrip,
             'outSlots' => $this->step === self::STEP_TRIPS ? $this->slots($outRoute, $this->outDate, $this->outTripId) : collect(),
-            'retSlots' => $this->step === self::STEP_TRIPS && $this->isRound() && $outTrip ? $this->slots($retRoute, $this->retDate, $this->retTripId, $outTrip) : collect(),
+            // รอบขากลับแสดงทันทีแม้ยังไม่เลือกขาไป เลือกขาไปแล้วรอบที่ออกก่อนเรือขาไปถึงจะกดไม่ได้
+            'retSlots' => $this->step === self::STEP_TRIPS && $this->isRound() ? $this->slots($retRoute, $this->retDate, $this->retTripId, $outTrip) : collect(),
             'today' => today()->toDateString(),
             'maxDate' => $this->maxDate()->toDateString(),
             'maxPax' => $this->maxPax(),
@@ -1239,7 +1245,7 @@ class Wizard extends Component
 
     /**
      * ปุ่มรอบของวันนั้นจากฐานข้อมูลจริง: [trip, state, note]
-     * state: full (ออกแล้ว/เต็ม/ไม่ทันเรือขาไป กดไม่ได้), selected, default
+     * state: full (ออกแล้ว/เต็ม/ออกก่อนเรือขาไปถึง กดไม่ได้), selected, default
      * ที่นั่งเหลือน้อยกว่าจำนวนผู้โดยสาร (รู้ตอนกรอกฟอร์มผู้จอง ก่อนหน้านั้นนับเป็น 1 คน) กดไม่ได้
      */
     private function slots(?Route $route, ?string $date, ?int $selectedId, ?Trip $after = null): Collection
@@ -1255,7 +1261,7 @@ class Wizard extends Component
                 $t->departs_at->lte(now()) => ['full', 'ออกแล้ว'],
                 $t->seats_left <= 0 => ['full', 'เต็ม'],
                 $t->seats_left < $seats => ['full', 'ที่นั่งไม่พอ (เหลือ '.$t->seats_left.')'],
-                $after && $t->departs_at->lt($after->arrives_at) => ['full', 'ไม่ทันเรือขาไป'],
+                $after && $t->departs_at->lt($after->arrives_at) => ['full', new \Illuminate\Support\HtmlString('ออกก่อนเรือขาไปถึง <span class="whitespace-nowrap">('.e($after->arrives_at->format('H:i')).')</span>')],
                 $t->id === $selectedId => ['selected', 'ว่าง '.$t->seats_left.' ที่'],
                 default => ['default', 'ว่าง '.$t->seats_left.' ที่'],
             };
