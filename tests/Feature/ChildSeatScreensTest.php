@@ -87,16 +87,16 @@ it('ช่องติ๊กซื้อที่นั่งมีเฉพา�
     expect(c3Buys(c3Home(2, [3, 2])->html()))->toBe(['lap'])->and(c3Buys(c3Home(2, [3])->html()))->toBe([]);
 });
 
-it('เด็กเล็กเกินจำนวนผู้ใหญ่: ส่วนที่เกินถูกติ๊กและล็อก (อายุมากก่อน) พร้อมข้อความ', function () {
+it('C5: เด็กเล็กเกินจำนวนผู้ใหญ่ ไม่ติ๊กอัตโนมัติ ไม่มีช่องล็อก ไม่มีข้อความผู้ใหญ่ 1 ดูแลได้ 1', function () {
     $c = c3Home(1, [1, 3]);
 
-    expect(c3Buys($c->html()))->toBe(['lap', 'auto']);
-    $c->assertSee('ผู้ใหญ่ 1 คนดูแลเด็กเล็กได้ 1 คน')->assertSeeHtml('data-care-hint');
-    // ช่องที่ล็อกเป็น checked disabled และไม่ผูกกับ state (แก้ผ่านคำขอไม่ได้)
-    expect($c->html())->toMatch('/<input type="checkbox" checked disabled[^>]*>/')
-        ->and(substr_count($c->html(), 'childBuy.'))->toBe(1);
+    expect(c3Buys($c->html()))->toBe(['lap', 'lap']);
+    $c->assertDontSee('ผู้ใหญ่ 1 คนดูแลเด็กเล็กได้ 1 คน')->assertDontSeeHtml('data-care-hint');
+    // ทุกช่องเป็นช่องธรรมดาผูกกับ state ไม่มี checked disabled
+    expect($c->html())->not->toMatch('/<input type="checkbox"[^>]*disabled/')
+        ->and(substr_count($c->html(), 'childBuy.'))->toBe(2);
 
-    // ติ๊กคนแรกเอง: คนที่เหลือนั่งตักได้ ไม่มีช่องล็อก และข้อความดูแลหายไป
+    // ติ๊กคนแรกเอง: คนที่เหลือยังนั่งตัก
     $c->set('childBuy.0', true);
     expect(c3Buys($c->html()))->toBe(['bought', 'lap']);
     $c->assertDontSeeHtml('data-care-hint');
@@ -105,8 +105,8 @@ it('เด็กเล็กเกินจำนวนผู้ใหญ่: �
     expect(c3Buys(c3Home(2, [1, 3])->html()))->toBe(['lap', 'lap']);
 });
 
-it('buy ส่งต่อถึง /reserve เฉพาะที่ลูกค้าติ๊กเอง (ส่วนที่ระบบติ๊กให้ไม่ส่ง) และ "0" ไม่หาย', function () {
-    // ระบบติ๊กให้ (ผู้ใหญ่ 1 เด็ก 1,3): ไม่ส่ง buy
+it('buy ส่งต่อถึง /reserve เฉพาะที่ลูกค้าติ๊กเอง และ "0" ไม่หาย', function () {
+    // ไม่ติ๊ก (ผู้ใหญ่ 1 เด็ก 1,3): ไม่ส่ง buy
     $url = c3Home(1, [1, 3])->call('search')->effects['redirect'] ?? '';
     expect($url)->toContain('ages=1%2C3')->not->toContain('buy=');
 
@@ -162,8 +162,13 @@ function c3Summary(array $query)
 }
 
 it('หน้าสรุปแยกบรรทัดเด็กเล็กฟรีกับเด็กเล็กซื้อที่นั่ง และบอกจำนวนที่นั่งเมื่อไม่เท่าจำนวนคน', function () {
-    // ผู้ใหญ่ 1 เด็กเล็ก 1,3: คน 3 ใช้ 2 ที่นั่ง (3 ขวบถูกซื้อที่นั่งให้)
+    // ผู้ใหญ่ 1 เด็กเล็ก 1,3 ไม่ติ๊ก (C5): ฟรีทั้งคู่ คน 3 ใช้ 1 ที่นั่ง
     c3Summary(c3Query())
+        ->assertDontSee('เด็กเล็กซื้อที่นั่ง')->assertSee('เด็กเล็ก (ฟรี นั่งกับผู้ปกครอง) 2 × 0 = 0 บาท')
+        ->assertSee('ผู้โดยสาร 3 คน')->assertSee('(ใช้ 1 ที่นั่ง)');
+
+    // ผู้ใหญ่ 1 เด็กเล็ก 1,3 ติ๊กคน 3 ขวบ: คน 3 ใช้ 2 ที่นั่ง
+    c3Summary(c3Query(['buy' => '1']))
         ->assertSee('เด็กเล็กซื้อที่นั่ง (ราคาเด็ก) 1 ×')->assertSee('เด็กเล็ก (ฟรี นั่งกับผู้ปกครอง) 1 × 0 = 0 บาท')
         ->assertSee('ผู้โดยสาร 3 คน')->assertSee('(ใช้ 2 ที่นั่ง)');
 
@@ -182,7 +187,7 @@ it('หน้าสรุปแยกบรรทัดเด็กเล็ก�
 
 it('อีเมลและหน้าสถานะการจองแสดงบรรทัดเด็กเล็กและจำนวนที่นั่งถูกต้อง', function () {
     $price = (int) c3Trip()->price;
-    $b = c3Book(3, [1, 3]); // ผู้ใหญ่ 1 + เด็กเล็ก 2 (3 ขวบถูกซื้อที่นั่งให้)
+    $b = c3Book(3, [1, 3], [1]); // ผู้ใหญ่ 1 + เด็กเล็ก 2 (ติ๊กซื้อที่นั่งให้ 3 ขวบ)
 
     expect($b->legs->first()->priceLines())->toBe([
         ['label' => 'ผู้ใหญ่', 'count' => 1, 'unit' => $price, 'amount' => $price],
@@ -204,9 +209,13 @@ it('อีเมลและหน้าสถานะการจองแส�
 });
 
 it('ข้อความ LINE แยกบรรทัดเด็กเล็กและบอกจำนวนที่นั่งเมื่อต่างจากจำนวนคน', function () {
-    $msg = app(BookingService::class)->lineMessage(c3Book(3, [1, 3]));
+    $msg = app(BookingService::class)->lineMessage(c3Book(3, [1, 3], [1]));
     expect($msg)->toContain('จำนวน: 3 คน (ใช้ 2 ที่นั่ง)')
         ->toContain('เด็กเล็ก (ฟรี นั่งกับผู้ปกครอง): 1 คน')->toContain('เด็กเล็กซื้อที่นั่ง (ราคาเด็ก): 1 คน');
+
+    // C5 ไม่ติ๊ก: เด็กเล็กฟรีทั้งคู่ ใช้ 1 ที่นั่ง
+    $msg = app(BookingService::class)->lineMessage(c3Book(3, [1, 3]));
+    expect($msg)->toContain('จำนวน: 3 คน (ใช้ 1 ที่นั่ง)')->toContain('เด็กเล็ก (ฟรี นั่งกับผู้ปกครอง): 2 คน')->not->toContain('เด็กเล็กซื้อที่นั่ง');
 
     $msg = app(BookingService::class)->lineMessage(c3Book(2, [8]));
     expect($msg)->toContain('จำนวน: 2 คน')->not->toContain('ที่นั่ง')->not->toContain('เด็กเล็ก');

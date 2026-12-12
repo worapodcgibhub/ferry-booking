@@ -94,7 +94,7 @@ class Wizard extends Component
     /** อายุเด็กรายคน (ปี) ยาวเท่า $children */
     #[Locked]
     public array $childAges = [];
-    /** index เด็กเล็กที่ลูกค้าติ๊กซื้อที่นั่งเอง (จาก buy ใน URL) ส่วนที่ระบบติ๊กให้คำนวณใหม่ทุกครั้งใน passengerPlan() */
+    /** index เด็กเล็กที่ลูกค้าติ๊กซื้อที่นั่ง (จาก buy ใน URL) */
     #[Locked]
     public array $childBuy = [];
 
@@ -1095,7 +1095,7 @@ class Wizard extends Component
             $this->contactName, $this->contactPhone, $this->emergencyPhone, $this->contactEmail, $this->arrivalBy,
             $this->adults, $this->children, array_map('intval', $this->childAges), $this->pet,
             $this->dropoffPlace, $this->pickupPlace,
-            // สถานะเด็กรายคน (lap/bought/auto/child/adult): ธงซื้อที่นั่งทั้งที่ลูกค้าติ๊กและที่ระบบติ๊กให้
+            // สถานะเด็กรายคน (lap/bought/child/adult): ธงซื้อที่นั่งที่ลูกค้าติ๊ก
             // ซื้อที่นั่งต่างกัน = ข้อมูลการจองต่างกัน = idempotency key ต่างกัน
             $this->passengerPlan()->childStatuses,
         ], JSON_UNESCAPED_UNICODE));
@@ -1117,7 +1117,7 @@ class Wizard extends Component
             'dropoff_place' => $this->dropoffPlace,
             'pickup_place' => $this->pickupPlace,
             'child_ages' => $ages = array_map('intval', $this->childAges),
-            // ส่งเฉพาะที่ลูกค้าติ๊กเอง BookingService คำนวณส่วนที่ระบบติ๊กให้ใหม่
+            // ส่งรายการที่ลูกค้าติ๊ก (ตัดค่าที่ใช้ไม่ได้ทิ้ง) BookingService ตรวจซ้ำอีกครั้ง
             'child_buy' => app(PriceCalculator::class)->validBuy($ages, $this->childBuy),
             'idempotency_key' => $this->idempotencyKey(),
         ];

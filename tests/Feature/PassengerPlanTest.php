@@ -42,22 +42,21 @@ it('ติ๊กซื้อที่นั่งให้เด็กเล็�
     expect($p->childStatuses)->toBe(['bought'])->and(ppCounts($p))->toBe([1, 1, 0, 2, 2]);
 });
 
-it('เด็กเล็กเกินจำนวนผู้ใหญ่: ระบบซื้อที่นั่งให้คนที่เกิน (อายุมากก่อน)', function () {
+it('C5: เด็กเล็กเกินจำนวนผู้ใหญ่ยังฟรีนั่งกับผู้ปกครองทุกคน ไม่มีการซื้อที่นั่งอัตโนมัติ', function () {
     $p = ppPlan(1, [1, 3]);
-    expect($p->childStatuses)->toBe(['lap', 'auto'])->and(ppCounts($p))->toBe([1, 1, 1, 2, 3]);
+    expect($p->childStatuses)->toBe(['lap', 'lap'])->and(ppCounts($p))->toBe([1, 0, 2, 1, 3]);
 
-    // อายุมากก่อน ไม่ว่าอยู่ลำดับไหน
-    expect(ppPlan(1, [4, 0, 2])->childStatuses)->toBe(['auto', 'lap', 'auto']);
-    // อายุเท่ากัน: คนท้ายรายการก่อน
-    expect(ppPlan(1, [2, 2])->childStatuses)->toBe(['lap', 'auto']);
+    // ไม่ว่าอายุเรียงแบบไหน ไม่มี auto
+    expect(ppPlan(1, [4, 0, 2])->childStatuses)->toBe(['lap', 'lap', 'lap']);
+    expect(ppPlan(1, [2, 2])->childStatuses)->toBe(['lap', 'lap']);
 });
 
-it('ลูกค้าติ๊กเองแล้ว ระบบซื้ออัตโนมัติเฉพาะที่ยังเกิน', function () {
+it('C5: ติ๊กเองเฉพาะคนที่ติ๊ก คนที่เหลือนั่งตักฟรี', function () {
     // ผู้ใหญ่ 1 เด็กเล็ก 2: ติ๊กคนแรกเอง อีกคนนั่งตักได้ ไม่มี auto
     expect(ppPlan(1, [1, 3], [0])->childStatuses)->toBe(['bought', 'lap']);
-    // ผู้ใหญ่ 1 เด็กเล็ก 3: ติ๊ก 1 เหลือ 2 คน เกิน 1
+    // ผู้ใหญ่ 1 เด็กเล็ก 3: ติ๊ก 1 คน ที่เหลือ 2 คนนั่งตัก
     $p = ppPlan(1, [1, 2, 3], [0]);
-    expect($p->childStatuses)->toBe(['bought', 'lap', 'auto'])->and(ppCounts($p))->toBe([1, 2, 1, 3, 4]);
+    expect($p->childStatuses)->toBe(['bought', 'lap', 'lap'])->and(ppCounts($p))->toBe([1, 1, 2, 2, 4]);
 });
 
 it('เด็กอายุถึงเกณฑ์จ่ายราคาเด็ก ไม่ถูกนับเป็นผู้ดูแล และเด็กอายุเกิน 11 นับเป็นผู้ใหญ่ ดูแลเด็กเล็กได้', function () {
@@ -90,12 +89,12 @@ it('อายุเริ่มเก็บเงิน = 0: ไม่มีเ�
     expect(fn () => ppPlan(1, [0], [0]))->toThrow(InvalidArgumentException::class);
 });
 
-it('อายุเริ่มเก็บเงิน = 12: เด็ก 0–11 ปีเป็นเด็กเล็กทั้งหมด ไม่มีช่วงราคาเด็กตามอายุ (จ่ายราคาเด็กเฉพาะที่ซื้อที่นั่ง/เกินผู้ใหญ่)', function () {
+it('อายุเริ่มเก็บเงิน = 12: เด็ก 0–11 ปีเป็นเด็กเล็กทั้งหมด ไม่มีช่วงราคาเด็กตามอายุ (จ่ายราคาเด็กเฉพาะที่ติ๊กซื้อที่นั่ง)', function () {
     FerrySettings::setChildChargeStartAge(12);
 
     $p = ppPlan(2, [11, 5]);
     expect($p->childStatuses)->toBe(['lap', 'lap'])->and(ppCounts($p))->toBe([2, 0, 2, 2, 4]);
-    expect(ppPlan(1, [11, 5])->childStatuses)->toBe(['auto', 'lap']);
+    expect(ppPlan(1, [11, 5])->childStatuses)->toBe(['lap', 'lap']);
     expect(ppPlan(1, [11], [0])->childStatuses)->toBe(['bought']);
     // 12 ปีขึ้นไปยังเป็นผู้ใหญ่
     expect(ppPlan(1, [12])->childStatuses)->toBe(['adult']);

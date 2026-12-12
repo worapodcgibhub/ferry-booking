@@ -66,18 +66,23 @@ it('เลือกอายุเด็กเล็กแล้วช่อง�
             $c->set("childAges.$k", '3');
         }
         preg_match_all('/data-buy-seat="(\w+)"/', $c->html(), $m);
-        expect($m[1])->toBe(array_slice(['lap', 'lap', 'auto'], 0, $n));
+        expect($m[1])->toBe(array_fill(0, $n, 'lap')); // C5: ผู้ใหญ่ 2 + เด็กเล็ก 3 คนก็ฟรีทุกคน ไม่มี auto
     }
     $c = Livewire::test(Home::class)->call('addChild')->set('childAges.0', '9');
     expect($c->html())->not->toContain('data-buy-seat');
 });
 
-/** ช่องติ๊กรายคน: [status, มีเครื่องหมายถูก+ข้อความล็อก, wire:key] เรียงตามเด็ก */
+/** ช่องติ๊กรายคน: [status, ติ๊ก (attribute checked), disabled, ผูก wire:model childBuy.i] เรียงตามเด็ก */
 function paxBuyBoxes(string $html): array
 {
-    preg_match_all('/<label[^>]*data-buy-seat="(\w+)"[^>]*wire:key="(buy-\d+-\w+)"[^>]*>(.*?)<\/label>/s', $html, $m, PREG_SET_ORDER);
+    preg_match_all('/<label[^>]*data-buy-seat="(\w+)"[^>]*>(.*?)<\/label>/s', $html, $m, PREG_SET_ORDER);
 
-    return array_map(fn ($x) => [$x[1], str_contains($x[3], 'data-buy-locked-mark') && str_contains($x[3], 'ต้องซื้อที่นั่ง (ผู้ใหญ่ 1 คนดูแลเด็กเล็กได้ 1 คน)'), $x[2]], $m);
+    return array_map(fn ($x) => [
+        $x[1],
+        (bool) preg_match('/<input[^>]*\schecked[\s>]/', $x[2]),
+        (bool) preg_match('/<input[^>]*\sdisabled[\s>]/', $x[2]),
+        (bool) preg_match('/wire:model\.live="childBuy\.\d+"/', $x[2]),
+    ], $m);
 }
 
 function paxHome(int $adults, array $ages)
@@ -96,24 +101,23 @@ function paxHome(int $adults, array $ages)
     return $c;
 }
 
-it('ช่องที่ล็อก: checked disabled มีเครื่องหมายถูกและข้อความในช่องเอง และ wire:key ต่างจากช่องที่ติ๊กเองได้ (กัน morph ทับแล้วไม่ติ๊ก)', function () {
+it('C5: ผู้ใหญ่ 1 + เด็กเล็ก 3 ปี กับ 1 ปี ทั้งสองช่องเป็นช่องธรรมดา ไม่ติ๊กอัตโนมัติ ไม่มีข้อความล็อก', function () {
     $c = paxHome(1, [3, 1]);
-    expect(paxBuyBoxes($c->html()))->toBe([['auto', true, 'buy-0-locked'], ['lap', false, 'buy-1-own']]);
-    expect($c->html())->toMatch('/<input type="checkbox" checked disabled[^>]*aria-describedby="child-care-hint buy-note-0"/')
-        ->and($c->get('childBuy'))->toBe([]);   // ช่องล็อกไม่ผูกกับ state
+    expect(paxBuyBoxes($c->html()))->toBe([['lap', false, false, true], ['lap', false, false, true]])
+        ->and($c->html())->not->toContain('data-buy-locked')->not->toContain('data-care-hint')->not->toContain('ผู้ใหญ่ 1 คนดูแลเด็กเล็กได้ 1 คน')
+        ->and($c->get('childBuy'))->toBe([]);
 
-    // (ก) ติ๊กคนที่ 2 เอง: ผู้ใหญ่ 1 ดูแลคนที่ 1 ได้แล้ว คนที่ 1 ปลดล็อก
+    // ติ๊กคนที่ 2: เฉพาะคนนั้นเป็น bought คนที่ 1 ยังนั่งตัก
     $c->set('childBuy.1', true);
-    expect(paxBuyBoxes($c->html()))->toBe([['lap', false, 'buy-0-own'], ['bought', false, 'buy-1-own']]);
+    expect(array_column(paxBuyBoxes($c->html()), 0))->toBe(['lap', 'bought']);
+    // ติ๊กทั้งคู่
+    $c->set('childBuy.0', true);
+    expect(array_column(paxBuyBoxes($c->html()), 0))->toBe(['bought', 'bought']);
 });
 
-it('(ข) เพิ่มผู้ใหญ่เป็น 2 ช่องที่ล็อกปลดล็อกเอง', function () {
-    $c = paxHome(1, [3, 1]);
-    expect(paxBuyBoxes($c->html())[0][0])->toBe('auto');
+it('C5: ผู้ใหญ่ 1 + เด็กเล็ก 3 คน (3, 1, 4) ไม่ติ๊กเลย ฟรีทุกคน และเพิ่มผู้ใหญ่ไม่เปลี่ยนอะไร', function () {
+    $c = paxHome(1, [3, 1, 4]);
+    expect(array_column(paxBuyBoxes($c->html()), 0))->toBe(['lap', 'lap', 'lap']);
     $c->call('addAdult');
-    expect(paxBuyBoxes($c->html()))->toBe([['lap', false, 'buy-0-own'], ['lap', false, 'buy-1-own']]);
-});
-
-it('(ค) ผู้ใหญ่ 1 เด็กเล็ก 3 คน (3, 1, 4): ล็อก 2 คนที่โตกว่า คนเล็กสุดนั่งตัก', function () {
-    expect(array_column(paxBuyBoxes(paxHome(1, [3, 1, 4])->html()), 0))->toBe(['auto', 'lap', 'auto']);
+    expect(array_column(paxBuyBoxes($c->html()), 0))->toBe(['lap', 'lap', 'lap']);
 });

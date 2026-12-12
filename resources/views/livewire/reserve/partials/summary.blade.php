@@ -102,8 +102,8 @@
             <div class="divide-y divide-slate-100 overflow-hidden rounded-card border border-slate-200" data-price-card>
                 @foreach ($quote->legs as $direction => $leg)
                     @php
-                        // เด็กเล็กที่ซื้อที่นั่ง (ติ๊กเองหรือระบบซื้อให้) แยกบรรทัดจากเด็กตามอายุ ใช้ plan เดียวกับที่คิดเงิน
-                        $bought = $quote->plan ? $quote->plan->count(\App\Support\PassengerPlan::BOUGHT) + $quote->plan->count(\App\Support\PassengerPlan::AUTO) : 0;
+                        // เด็กเล็กที่ลูกค้าติ๊กซื้อที่นั่ง แยกบรรทัดจากเด็กตามอายุ ใช้ plan เดียวกับที่คิดเงิน
+                        $bought = $quote->plan ? $quote->plan->count(\App\Support\PassengerPlan::BOUGHT) : 0;
                         $lines = array_filter([
                             ['ผู้ใหญ่', $leg->adults, $leg->adultPrice],
                             ['เด็ก', $leg->childrenPaid - $bought, $leg->childPrice],

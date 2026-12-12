@@ -14,8 +14,11 @@ final class PassengerPlan
     /** เด็กเล็กที่ลูกค้าติ๊กซื้อที่นั่ง (ราคาเด็ก) */
     public const BOUGHT = 'bought';
 
-    /** เด็กเล็กที่เกินจำนวนผู้ใหญ่ ระบบซื้อที่นั่งให้อัตโนมัติ (ราคาเด็ก) */
-    public const AUTO = 'auto';
+    /**
+     * (เลิกใช้ตั้งแต่ C5) เดิม = เด็กเล็กที่เกินจำนวนผู้ใหญ่ ระบบซื้อที่นั่งให้ plan() ไม่สร้างสถานะนี้แล้ว
+     * เก็บชื่อไว้อ่าน child_seats ของการจองเก่าเท่านั้น (Booking::childSeatCounts นับเป็นซื้อที่นั่ง)
+     */
+    public const LEGACY_AUTO = 'auto';
 
     /** อายุถึงเกณฑ์เก็บเงินแต่ไม่เกิน child_max_age (ราคาเด็ก) */
     public const CHILD = 'child';
@@ -45,10 +48,10 @@ final class PassengerPlan
         return $this->count(self::LAP);
     }
 
-    /** จ่ายราคาเด็ก = เด็กตามอายุ + เด็กเล็กที่ซื้อที่นั่ง (ติ๊กเองหรือระบบให้) */
+    /** จ่ายราคาเด็ก = เด็กตามอายุ + เด็กเล็กที่ลูกค้าติ๊กซื้อที่นั่ง */
     public function childrenPaid(): int
     {
-        return $this->count(self::CHILD) + $this->count(self::BOUGHT) + $this->count(self::AUTO);
+        return $this->count(self::CHILD) + $this->count(self::BOUGHT);
     }
 
     /** ที่นั่งที่ต้องกัน = ผู้ใหญ่ + ผู้จ่ายราคาเด็ก (เด็กเล็กนั่งตักไม่ใช้ที่นั่ง) */

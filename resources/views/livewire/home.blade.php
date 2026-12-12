@@ -116,34 +116,16 @@
                                                 @for ($a = 0; $a <= config('ferry.child_max_age'); $a++)<option value="{{ $a }}">{{ $a }} ปี</option>@endfor
                                             </select>
                                             @error("childAges.$i")<p class="err">{{ $message }}</p>@enderror
-                                            {{-- เด็กเล็ก (ต่ำกว่าอายุเริ่มเก็บเงิน): ติ๊กซื้อที่นั่งราคาเด็กได้ ส่วนที่เกินจำนวนผู้ใหญ่ระบบติ๊กและล็อกให้ (plan()) --}}
+                                            {{-- เด็กเล็ก (ต่ำกว่าอายุเริ่มเก็บเงิน): ฟรีนั่งกับผู้ปกครอง หรือติ๊กซื้อที่นั่งราคาเด็กเองได้ทุกคน (ไม่มีการติ๊กอัตโนมัติ) --}}
                                             @php($status = $childStatuses[$i] ?? null)
-                                            @if (in_array($status, ['lap', 'bought', 'auto'], true))
-                                                {{-- wire:key แยกช่องล็อกกับช่องที่ติ๊กเองได้: ให้ Livewire สร้างช่องใหม่แทนการ morph ทับ
-                                                     (morph เปลี่ยนแค่ attribute checked แต่ไม่เปลี่ยนสถานะติ๊กจริงของช่องเดิม ช่องล็อกเลยดูไม่ติ๊ก) --}}
-                                                @if ($status === 'auto')
-                                                    <label class="mt-1.5 flex items-start gap-2 rounded-control bg-primary-50 p-2 text-sm leading-snug text-navy" data-buy-seat="auto" wire:key="buy-{{ $i }}-locked">
-                                                        <input type="checkbox" checked disabled class="sr-only" aria-describedby="child-care-hint buy-note-{{ $i }}">
-                                                        <span class="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded bg-primary text-white" aria-hidden="true" data-buy-locked-mark>
-                                                            <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
-                                                        </span>
-                                                        <span>
-                                                            <span class="font-bold">ซื้อที่นั่งให้เด็กคนนี้ (ราคาเด็ก)</span>
-                                                            <span id="buy-note-{{ $i }}" class="block text-xs text-slate-600" data-buy-locked-note>ต้องซื้อที่นั่ง (ผู้ใหญ่ 1 คนดูแลเด็กเล็กได้ 1 คน)</span>
-                                                        </span>
-                                                    </label>
-                                                @else
-                                                    <label class="mt-1.5 flex items-start gap-2 p-2 text-sm leading-snug text-navy" data-buy-seat="{{ $status }}" wire:key="buy-{{ $i }}-own">
-                                                        <input type="checkbox" wire:model.live="childBuy.{{ $i }}" class="mt-0.5 h-5 w-5 shrink-0 accent-primary">
-                                                        <span>ซื้อที่นั่งให้เด็กคนนี้ (ราคาเด็ก)</span>
-                                                    </label>
-                                                @endif
+                                            @if (in_array($status, ['lap', 'bought'], true))
+                                                <label class="mt-1.5 flex items-start gap-2 p-2 text-sm leading-snug text-navy" data-buy-seat="{{ $status }}">
+                                                    <input type="checkbox" wire:model.live="childBuy.{{ $i }}" class="mt-0.5 h-5 w-5 shrink-0 accent-primary">
+                                                    <span>ซื้อที่นั่งให้เด็กคนนี้ (ราคาเด็ก)</span>
+                                                </label>
                                             @endif
                                         </div>
                                     @endforeach
-                                    @if ($children > 0 && in_array('auto', $childStatuses, true))
-                                        <p id="child-care-hint" class="text-xs text-slate-500" data-care-hint>ผู้ใหญ่ 1 คนดูแลเด็กเล็กได้ 1 คน เด็กเล็กที่เกินจึงต้องซื้อที่นั่ง</p>
-                                    @endif
                                     @if ($chargeStart > 0)
                                         <p class="text-xs text-slate-500" data-child-rule>เด็ก {{ $chargeStart > 1 ? '0–'.($chargeStart - 1) : '0' }} ปี ฟรี นั่งกับผู้ปกครอง หรือซื้อที่นั่งราคาเด็กได้</p>
                                     @endif

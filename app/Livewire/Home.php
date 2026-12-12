@@ -29,7 +29,7 @@ class Home extends Component
     public int $children = 0;
     /** อายุเด็กรายคน ยาวเท่า $children ('' = ยังไม่ได้เลือก) */
     public array $childAges = [];
-    /** เด็กรายคน (index ตรงกับ $childAges) ที่ลูกค้าติ๊ก "ซื้อที่นั่ง" เอง ส่วนที่ระบบติ๊กให้ (เกินผู้ใหญ่) ไม่เก็บ คำนวณจาก plan() ทุกครั้ง */
+    /** เด็กรายคน (index ตรงกับ $childAges) ที่ลูกค้าติ๊ก "ซื้อที่นั่ง" (ไม่มีการติ๊กอัตโนมัติ) */
     public array $childBuy = [];
     /** เปิดดูเส้นทางอื่นของเกาะ (ท่าอื่น) ใต้ตารางเรือ ไม่เก็บใน URL และไม่ส่งไป /reserve */
     public bool $showOtherRoutes = false;
@@ -288,7 +288,7 @@ class Home extends Component
             'adults' => $this->adults, 'children' => $this->children,
             'ages' => implode(',', array_map('intval', $this->childAges)),
         ]);
-        // เฉพาะเด็กเล็กที่ลูกค้าติ๊กเอง (ส่วนที่ระบบติ๊กให้ /reserve คำนวณใหม่เสมอ) ใส่นอก array_filter เพราะ "0" (เด็กคนแรก) เป็นค่าจริง
+        // เด็กเล็กที่ลูกค้าติ๊กซื้อที่นั่ง ใส่นอก array_filter เพราะ "0" (เด็กคนแรก) เป็นค่าจริง
         if ($bought = $this->childPlan()['bought']) {
             $query['buy'] = implode(',', $bought);
         }

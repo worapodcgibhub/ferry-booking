@@ -45,7 +45,7 @@ class PriceCalculator
 
     /**
      * เก็บเฉพาะ index ที่ติ๊กซื้อที่นั่งได้จริง (เด็กเล็กตามอายุเริ่มเก็บเงินปัจจุบัน ไม่ซ้ำ) เรียงจากน้อยไปมาก
-     * ใช้กับค่าจาก URL/state: ค่าที่ไม่ถูกต้องถูกตัดทิ้ง ไม่ได้สิทธิ์อะไรเพิ่ม (ส่วนที่ระบบติ๊กให้ plan() คำนวณใหม่เสมอ)
+     * ใช้กับค่าจาก URL/state: ค่าที่ไม่ถูกต้องถูกตัดทิ้ง ไม่ได้สิทธิ์อะไรเพิ่ม
      *
      * @param  list<int>  $childAges
      * @param  array<mixed>  $boughtIdx
@@ -89,9 +89,7 @@ class PriceCalculator
      * 1) อายุเกิน child_max_age → adult (ราคาผู้ใหญ่ ดูแลเด็กเล็กได้), อายุ >= อายุเริ่มเก็บเงิน → child (ราคาเด็ก)
      *    อายุต่ำกว่าเกณฑ์ → เด็กเล็ก
      * 2) เด็กเล็กที่อยู่ใน $boughtIdx (ลูกค้าติ๊กซื้อที่นั่ง) → bought (ราคาเด็ก ใช้ที่นั่ง)
-     * 3) ผู้ใหญ่ 1 คนดูแลเด็กเล็กนั่งตักได้ 1 คน เด็กเล็กที่ยังไม่ติ๊กเกินจำนวนผู้ใหญ่ → auto (ราคาเด็ก ใช้ที่นั่ง)
-     *    เลือกคนอายุมากก่อน อายุเท่ากันเลือกคนท้ายรายการก่อน (ราคาเท่ากันทุกคน ลำดับไม่กระทบยอด)
-     * 4) ที่เหลือ → lap (ฟรี ไม่ใช้ที่นั่ง)
+     * 3) เด็กเล็กที่เหลือ → lap (ฟรี นั่งกับผู้ปกครอง ไม่ใช้ที่นั่ง) ไม่จำกัดจำนวนต่อผู้ใหญ่ (C5: ตัดกติกา 1 ต่อ 1 และการซื้อที่นั่งอัตโนมัติ)
      *
      * @param  int  $adults  ผู้ใหญ่ที่แจ้ง (ไม่รวมเด็ก)
      * @param  list<int>  $childAges  อายุเด็กรายคน (ปี)
@@ -116,13 +114,6 @@ class PriceCalculator
         }
 
         $adultCount = $adults + count(array_keys($statuses, PassengerPlan::ADULT, true));
-        $lap = array_keys($statuses, PassengerPlan::LAP, true);
-        if (($excess = count($lap) - $adultCount) > 0) {
-            usort($lap, fn (int $a, int $b) => [$ages[$b], $b] <=> [$ages[$a], $a]);
-            foreach (array_slice($lap, 0, $excess) as $i) {
-                $statuses[$i] = PassengerPlan::AUTO;
-            }
-        }
 
         return new PassengerPlan($adultCount, $statuses, $start);
     }

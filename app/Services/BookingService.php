@@ -53,7 +53,7 @@ class BookingService
         if (count($childAges) > $passengers) {
             throw new BookingException('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร');
         }
-        // กฎเด็กเล็ก: plan เดียวใช้ทั้งกันที่นั่งและคิดเงิน (ส่วนที่ระบบซื้อที่นั่งให้คำนวณใหม่ที่นี่เสมอ)
+        // กฎเด็กเล็ก: plan เดียวใช้ทั้งกันที่นั่งและคิดเงิน (คำนวณใหม่ที่นี่เสมอ ไม่เชื่อยอดจากหน้าเว็บ)
         $plan = $this->passengerPlan($passengers - count($childAges), $childAges, $data['child_buy'] ?? []);
         if ($plan->adults < 1) {
             throw new BookingException('ต้องมีผู้ใหญ่ (อายุ '.((int) config('ferry.child_max_age') + 1).' ปีขึ้นไป) อย่างน้อย 1 คนต่อการจอง');

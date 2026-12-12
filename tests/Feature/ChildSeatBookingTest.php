@@ -18,7 +18,7 @@ use Livewire\Livewire;
 
 /*
  * ระยะ C2: กฎเด็กเล็ก (PassengerPlan) ต่อเข้าการจองจริงและ Wizard
- * ค่าเริ่มต้น อายุเริ่มเก็บเงิน 5: 0–4 นั่งตัก ฟรี ไม่ใช้ที่นั่ง, ผู้ใหญ่ 1 คนดูแลเด็กเล็กนั่งตักได้ 1 คน
+ * ค่าเริ่มต้น อายุเริ่มเก็บเงิน 5: 0–4 นั่งตัก ฟรี ไม่ใช้ที่นั่ง (C5: ไม่จำกัดจำนวนต่อผู้ใหญ่ ไม่มีการซื้อที่นั่งอัตโนมัติ)
  * ราคาในเทสต์: ผู้ใหญ่ 600 เด็ก 400 ความจุ 10
  */
 function c2Trip(): Trip
@@ -67,31 +67,31 @@ it('ติ๊กซื้อที่นั่งให้เด็กเล็�
         ->and($b->child_seats)->toBe(['bought']);
 });
 
-it('เด็กเล็กเกินจำนวนผู้ใหญ่: ระบบซื้อที่นั่งให้คนอายุมากก่อน', function () {
+it('C5: เด็กเล็กเกินจำนวนผู้ใหญ่ยังฟรีนั่งกับผู้ปกครอง ไม่หักที่นั่ง ไม่มีการซื้อให้อัตโนมัติ', function () {
     $trip = c2Trip();
     $b = c2Book($trip, 3, [1, 3]);
 
-    expect($b->child_seats)->toBe(['lap', 'auto'])
-        ->and($trip->fresh()->seats_taken)->toBe(2)
-        ->and($b->total_amount)->toBe(600 + 400)
+    expect($b->child_seats)->toBe(['lap', 'lap'])
+        ->and($trip->fresh()->seats_taken)->toBe(1)
+        ->and($b->total_amount)->toBe(600)
         ->and($b->legs->first()->headcount)->toBe(3);
 
-    // อายุมากก่อน ไม่ว่าอยู่ลำดับไหน: ผู้ใหญ่ 1 เด็กเล็ก 3 คน (4, 0, 2) → 4 และ 2 ขวบได้ที่นั่ง
+    // ผู้ใหญ่ 1 เด็กเล็ก 3 คน (4, 0, 2): ฟรีทุกคน
     $b = c2Book($trip, 4, [4, 0, 2]);
-    expect($b->child_seats)->toBe(['auto', 'lap', 'auto'])->and($b->total_amount)->toBe(600 + 2 * 400);
+    expect($b->child_seats)->toBe(['lap', 'lap', 'lap'])->and($b->total_amount)->toBe(600);
 });
 
-it('headcount นับเด็กเล็กทุกคน (นั่งตัก ซื้อเอง ระบบซื้อให้)', function () {
+it('headcount นับเด็กเล็กทุกคน (นั่งตัก และซื้อเอง)', function () {
     $trip = c2Trip();
-    // ผู้ใหญ่ 2 เด็กเล็ก 4 คน (ติ๊กซื้อคนแรก) เด็ก 8 ขวบ 1: นั่งตัก 2, bought 1, auto 1 (3 ขวบ อายุมากสุด), child 1
+    // ผู้ใหญ่ 2 เด็กเล็ก 4 คน (ติ๊กซื้อคนแรก) เด็ก 8 ขวบ 1: bought 1, นั่งตัก 3, child 1 (C5: ไม่มี auto)
     $b = c2Book($trip, 7, [0, 1, 2, 3, 8], [0]);
     $leg = $b->legs->first();
 
-    expect($b->child_seats)->toBe(['bought', 'lap', 'lap', 'auto', 'child'])
+    expect($b->child_seats)->toBe(['bought', 'lap', 'lap', 'lap', 'child'])
         ->and($leg->headcount)->toBe(7)
-        ->and($leg->passengers)->toBe(5)
-        ->and($trip->fresh()->seats_taken)->toBe(5)
-        ->and($b->total_amount)->toBe(2 * 600 + 3 * 400);
+        ->and($leg->passengers)->toBe(4)
+        ->and($trip->fresh()->seats_taken)->toBe(4)
+        ->and($b->total_amount)->toBe(2 * 600 + 2 * 400);
 });
 
 it('child_buy ที่ผิด (ชี้เด็กที่จ่ายอยู่แล้ว ซ้ำ ไม่ใช่รายการ) ถูกปฏิเสธก่อนกันที่นั่ง', function (mixed $buy) {
@@ -188,17 +188,17 @@ describe('Wizard และ buy ใน URL', function () {
             ->and($s(c2Query(['ages' => '8,3', 'buy' => '0']))->childBuy)->toBe([]);
     });
 
-    it('แก้ buy ใน URL ไม่ได้ส่วนลดเกินสิทธิ์: ระบบติ๊กส่วนที่เกินผู้ใหญ่ให้เสมอ', function () {
+    it('buy ใน URL ที่ว่างหรือขยะถูกตัดทิ้ง: เด็กเล็กทุกคนนั่งตักฟรี (C5 ไม่มีการติ๊กอัตโนมัติ)', function () {
         $trip = c2OutTrip()->load('route');
         $adult = (int) $trip->price;
         $child = (int) ($trip->route->child_price ?? $adult);
 
-        // ผู้ใหญ่ 1 เด็กเล็ก 2 คน ไม่ส่ง buy / ส่ง buy ขยะ: ยังต้องจ่าย 1 ที่นั่งเด็ก (auto คนอายุมาก)
+        // ผู้ใหญ่ 1 เด็กเล็ก 2 คน ไม่ส่ง buy / ส่ง buy ขยะ: จ่ายเฉพาะผู้ใหญ่ ใช้ 1 ที่นั่ง
         foreach ([[], ['buy' => ''], ['buy' => 'x,99'], ['buy' => '-0']] as $extra) {
             $c = c2Summary(c2Query($extra));
-            expect($c->get('shownTotal'))->toBe($adult + $child)
-                ->and(c2Call($c, 'passengerPlan')->childStatuses)->toBe(['lap', 'auto'])
-                ->and(c2Call($c, 'seatsNeeded'))->toBe(2);
+            expect($c->get('shownTotal'))->toBe($adult)
+                ->and(c2Call($c, 'passengerPlan')->childStatuses)->toBe(['lap', 'lap'])
+                ->and(c2Call($c, 'seatsNeeded'))->toBe(1);
         }
 
         // ค่าใน Wizard ล็อกไว้ แก้ผ่านคำขอ Livewire ไม่ได้
@@ -232,7 +232,7 @@ describe('Wizard และ buy ใน URL', function () {
         $none = c2Summary(c2Query($base));
         $second = c2Summary(c2Query($base + ['buy' => '1']));
         $first = c2Summary(c2Query($base + ['buy' => '0']));
-        // ผู้ใหญ่ 1: ระบบติ๊กให้ (lap, auto) ต่างจากผู้ใหญ่ 1 ที่ติ๊กคนแรกเอง (bought, lap)
+        // ผู้ใหญ่ 1 ไม่ติ๊ก (lap, lap; C5 ไม่มี auto) ต่างจากผู้ใหญ่ 1 ที่ติ๊กคนแรกเอง (bought, lap)
         $auto = c2Summary(c2Query());
         $own = c2Summary(c2Query(['buy' => '0']));
 
@@ -255,5 +255,83 @@ describe('Wizard และ buy ใน URL', function () {
         // ติ๊กซื้อที่นั่ง 1 คน: ใช้ 3 ที่นั่ง เหลือ 2 ไม่พอ
         Livewire::withQueryParams($q + ['buy' => '0'])->test(Wizard::class)->set('outDate', '2026-12-06')
             ->assertSee('ที่นั่งไม่พอ (เหลือ 2)')->call('pickOutbound', $trip->id)->assertHasErrors('outTripId');
+    });
+});
+
+// ---------- C5: ตัดกติกาผู้ใหญ่ 1 คนดูแลเด็กเล็กได้ 1 คน ----------
+
+it('C5: ผู้ใหญ่ 1 + เด็กเล็ก 3 คน ไม่ติ๊ก / ติ๊ก 1 คน / ติ๊กทุกคน: ที่นั่งที่หักและยอดตามที่ติ๊กเท่านั้น', function () {
+    $trip = c2Trip();
+
+    $none = c2Book($trip, 4, [1, 3, 4]);
+    expect($trip->fresh()->seats_taken)->toBe(1)
+        ->and($none->total_amount)->toBe(600)
+        ->and($none->child_seats)->toBe(['lap', 'lap', 'lap'])
+        ->and([$none->legs->first()->passengers, $none->legs->first()->headcount, $none->legs->first()->children_paid, $none->legs->first()->children_free])->toBe([1, 4, 0, 3]);
+
+    $one = c2Book($trip, 4, [1, 3, 4], [1]);
+    expect($trip->fresh()->seats_taken)->toBe(1 + 2)
+        ->and($one->total_amount)->toBe(600 + 400)
+        ->and($one->child_seats)->toBe(['lap', 'bought', 'lap'])
+        ->and([$one->legs->first()->passengers, $one->legs->first()->headcount])->toBe([2, 4]);
+
+    $all = c2Book($trip, 4, [1, 3, 4], [0, 1, 2]);
+    expect($trip->fresh()->seats_taken)->toBe(1 + 2 + 4)
+        ->and($all->total_amount)->toBe(600 + 3 * 400)
+        ->and($all->child_seats)->toBe(['bought', 'bought', 'bought'])
+        ->and([$all->legs->first()->passengers, $all->legs->first()->headcount])->toBe([4, 4]);
+});
+
+it('C5: child_buy ผิด (ชี้เด็กที่ไม่ใช่เด็กเล็ก ผู้ใหญ่ index เกิน ซ้ำ) ยังถูกปฏิเสธก่อนกันที่นั่ง', function (array $ages, mixed $buy) {
+    $trip = c2Trip();
+
+    expect(fn () => c2Book($trip, 1 + count($ages), $ages, $buy))->toThrow(\App\Exceptions\BookingException::class);
+    expect($trip->fresh()->seats_taken)->toBe(0)->and(Booking::count())->toBe(0);
+})->with([
+    'เด็ก 8 ขวบ (ราคาเด็กอยู่แล้ว)' => [[1, 8], [1]],
+    'อายุ 12 (นับเป็นผู้ใหญ่)' => [[1, 12], [1]],
+    'index เกินจำนวนเด็ก' => [[1, 3], [2]],
+    'ซ้ำ' => [[1, 3], [0, 0]],
+]);
+
+it('C5: การจองเก่าที่ snapshot เป็น auto (ระบบซื้อให้ตามกฎเดิม) แสดงและคืนที่นั่งเหมือนเดิม', function () {
+    $trip = c2Trip();
+    // จำลองการจองก่อน C5: ผู้ใหญ่ 1 เด็กเล็ก 1,3 → ['lap', 'auto'] ใช้ 2 ที่นั่ง ยอด 1,000
+    $b = c2Book($trip, 3, [1, 3], [1]);
+    $b->update(['child_seats' => ['lap', 'auto']]);
+    $b = $b->fresh('legs');
+
+    expect($b->childSeatCounts())->toBe(['lap' => 1, 'bought' => 1])
+        ->and($b->passengerSummary())->toBe('ผู้โดยสาร 3 คน (ใช้ 2 ที่นั่ง)')
+        ->and($b->total_amount)->toBe(1000)
+        ->and(collect($b->legs->first()->priceLines())->pluck('label')->all())->toContain('เด็กเล็กซื้อที่นั่ง (ราคาเด็ก)')
+        ->and($trip->fresh()->seats_taken)->toBe(2);
+
+    app(BookingService::class)->release($b, 'cancelled');
+    expect($trip->fresh()->seats_taken)->toBe(0);
+});
+
+describe('C5 Wizard', function () {
+    beforeEach(function () {
+        Storage::fake('public');
+        $this->withoutVite();
+        $this->travelTo(Carbon::parse('2026-12-05 09:00', 'Asia/Bangkok'));
+        $this->seed(DatabaseSeeder::class);
+    });
+
+    it('C5: ผู้ใหญ่ 1 + เด็กเล็ก 3 คน ราคาและที่นั่งในหน้าสรุปตามที่ติ๊ก และ fingerprint เปลี่ยนตามการติ๊ก', function () {
+        $trip = c2OutTrip()->load('route');
+        $adult = (int) $trip->price;
+        $child = (int) ($trip->route->child_price ?? $adult);
+        $base = ['children' => '3', 'ages' => '1,3,4'];
+
+        $cases = ['' => [$adult, 1], '1' => [$adult + $child, 2], '0,1,2' => [$adult + 3 * $child, 4]];
+        $fps = [];
+        foreach ($cases as $buy => [$total, $seats]) {
+            $c = c2Summary(c2Query($base + ($buy === '' ? [] : ['buy' => (string) $buy])));
+            expect($c->get('shownTotal'))->toBe($total)->and(c2Call($c, 'seatsNeeded'))->toBe($seats);
+            $fps[] = c2Call($c, 'fingerprint');
+        }
+        expect(array_unique($fps))->toHaveCount(3);
     });
 });

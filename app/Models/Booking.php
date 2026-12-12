@@ -35,7 +35,7 @@ class Booking extends Model
     }
 
     /**
-     * เด็กเล็กของการจองนี้ตาม child_seats ที่แช่แข็งไว้: lap = นั่งตัก (ฟรี), bought = ซื้อที่นั่ง (ติ๊กเองหรือระบบซื้อให้ ราคาเด็ก)
+     * เด็กเล็กของการจองนี้ตาม child_seats ที่แช่แข็งไว้: lap = นั่งตัก (ฟรี), bought = ซื้อที่นั่ง (ราคาเด็ก) ส่วน 'auto' ของการจองก่อน C5 (ระบบซื้อให้) นับเป็น bought ตาม snapshot
      * การจองเก่า (child_seats เป็น null) ได้ 0 ทั้งคู่ = แสดงตามกฎเดิม
      *
      * @return array{lap: int, bought: int}
@@ -46,7 +46,7 @@ class Booking extends Model
 
         return [
             'lap' => count(array_keys($s, 'lap', true)),
-            'bought' => count(array_keys($s, 'bought', true)) + count(array_keys($s, 'auto', true)),
+            'bought' => count(array_keys($s, 'bought', true)) + count(array_keys($s, \App\Support\PassengerPlan::LEGACY_AUTO, true)),
         ];
     }
 

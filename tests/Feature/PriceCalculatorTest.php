@@ -40,8 +40,8 @@ it('เด็กอายุ 4 ปีหนึ่งคนคิด 0 บาท 
     expect($q->total)->toBe(600)
         ->and($q->legs['outbound']->childrenFree)->toBe(1)
         ->and($q->legs['outbound']->childrenPaid)->toBe(0);
-    // C2: ไม่มีผู้ใหญ่ดูแล เด็กเล็กที่เกินผู้ใหญ่ถูกซื้อที่นั่งอัตโนมัติ (ราคาเด็ก)
-    expect(pcQuote(['outbound' => pcTrip()], 0, [4])->total)->toBe(400);
+    // C5: ไม่มีการซื้อที่นั่งอัตโนมัติ เครื่องคิดเลขคิดเด็กเล็กฟรีเสมอ (การจองที่ไม่มีผู้ใหญ่ถูกปฏิเสธที่ BookingService ดู BookingPriceFreezeTest)
+    expect(pcQuote(['outbound' => pcTrip()], 0, [4])->total)->toBe(0);
 });
 
 // C2: มีผู้ใหญ่ 1 คน (600) ให้เด็กเล็กนั่งตักได้ ราคาที่คาด = 600 + ราคาของเด็กตามอายุ
