@@ -243,10 +243,11 @@ it('อายุเด็กสูงสุดอ่านจาก config ferry
 it('ที่นั่งขาไปไม่พอจำนวนผู้โดยสาร: แจ้งชัดเจนและพากลับไปเลือกรอบขาไปใหม่ โดยข้อมูลผู้จองไม่หาย', function () {
     $out = bkOutTrip();
     $c = bkFill(bkAtBooker('oneway', ['adults' => '1', 'children' => '2', 'ages' => '4,9']));
-    $out->update(['seats_taken' => $out->capacity - 2]); // เหลือ 2 ที่ น้อยกว่า 3 คน
+    // C2: เด็ก 4 ขวบนั่งตัก ใช้ 2 ที่นั่ง (ผู้ใหญ่ + เด็ก 9 ขวบ) เหลือ 1 ที่ไม่พอ
+    $out->update(['seats_taken' => $out->capacity - 1]);
 
     $c->call('next')->assertSet('step', 1)->assertSet('outTripId', null)
-        ->assertSee('ที่นั่งไม่พอ')->assertSee('3 คน')
+        ->assertSee('ที่นั่งไม่พอ')->assertSee('ต้องใช้ 2 ที่นั่ง')
         ->assertSet('contactName', 'สมชาย ใจดี')->assertSet('totalPax', 3)->assertSet('childAges', [4, 9]);
 
     // ปุ่มรอบที่ที่นั่งไม่พอเลือกไม่ได้ และเลือกตรงๆ ก็ถูกปฏิเสธ
@@ -261,7 +262,8 @@ it('ที่นั่งขาไปไม่พอจำนวนผู้โ�
 it('ที่นั่งขากลับไม่พอ: กลับไปเลือกรอบขากลับใหม่ ขาไปยังคงไว้', function () {
     $ret = bkRetTrip();
     $c = bkFill(bkAtBooker('round', ['adults' => '1', 'children' => '3', 'ages' => '4,5,6']));
-    $ret->update(['seats_taken' => $ret->capacity - 3]);
+    // C2: เด็ก 4 ขวบนั่งตัก ใช้ 3 ที่นั่ง เหลือ 2 ไม่พอ
+    $ret->update(['seats_taken' => $ret->capacity - 2]);
 
     $c->call('next')->assertSet('step', 1)->assertSet('retTripId', null)->assertSet('outTripId', bkOutTrip()->id)
         ->assertSee('ขากลับ')->assertSee('ที่นั่งไม่พอ');
@@ -270,7 +272,7 @@ it('ที่นั่งขากลับไม่พอ: กลับไป�
 it('ที่นั่งเหลือเท่ากับจำนวนผู้โดยสารพอดี ไปต่อได้', function () {
     $out = bkOutTrip();
     $c = bkFill(bkAtBooker('oneway', ['adults' => '1', 'children' => '2', 'ages' => '4,9']));
-    $out->update(['seats_taken' => $out->capacity - 3]);
+    $out->update(['seats_taken' => $out->capacity - 2]); // C2: ใช้ 2 ที่นั่ง (เด็ก 4 ขวบนั่งตัก)
 
     $c->call('next')->assertHasNoErrors()->assertSet('step', 3);
 });

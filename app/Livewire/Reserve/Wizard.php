@@ -94,6 +94,9 @@ class Wizard extends Component
     /** อายุเด็กรายคน (ปี) ยาวเท่า $children */
     #[Locked]
     public array $childAges = [];
+    /** index เด็กเล็กที่ลูกค้าติ๊กซื้อที่นั่งเอง (จาก buy ใน URL) ส่วนที่ระบบติ๊กให้คำนวณใหม่ทุกครั้งใน passengerPlan() */
+    #[Locked]
+    public array $childBuy = [];
 
     /** no | yes (ตั้งต้นเป็น "ไม่มี") */
     public ?string $pet = 'no';
@@ -192,6 +195,7 @@ class Wizard extends Component
             $this->children = $children;
             $this->childAges = $children > 0 ? array_map('intval', $ages) : [];
             $this->totalPax = $adults + $children;
+            $this->childBuy = \App\Support\ReserveSearch::buyFromQuery($query, $this->childAges);
         }
     }
 
@@ -414,7 +418,7 @@ class Wizard extends Component
         if ($trip->status !== 'open' || $trip->seats_left <= 0) {
             return 'รอบนี้เต็มหรือปิดจองแล้ว กรุณาเลือกรอบอื่น';
         }
-        if ($trip->seats_left < $this->totalPax) {
+        if ($trip->seats_left < $this->seatsNeeded()) {
             return $this->seatsShortMessage($trip, $leg);
         }
 
@@ -424,8 +428,29 @@ class Wizard extends Component
     private function seatsShortMessage(Trip $trip, string $leg = ''): string
     {
         $time = $trip->departs_at->format('H:i');
+        $seats = $this->seatsNeeded();
+        // มีเด็กเล็กนั่งตัก (ที่นั่ง < คน): บอกเป็นจำนวนที่นั่ง ไม่ใช่จำนวนคน (ถ้อยคำหน้าเว็บปรับใน C3)
+        $need = $seats === $this->totalPax ? "มีผู้โดยสาร {$this->totalPax} คน" : "ต้องใช้ {$seats} ที่นั่ง";
 
-        return "ที่นั่งไม่พอ: รอบ{$leg} {$time} น. เหลือ {$trip->seats_left} ที่ แต่มีผู้โดยสาร {$this->totalPax} คน กรุณาเลือกรอบอื่น";
+        return "ที่นั่งไม่พอ: รอบ{$leg} {$time} น. เหลือ {$trip->seats_left} ที่ แต่{$need} กรุณาเลือกรอบอื่น";
+    }
+
+    /**
+     * การจัดผู้โดยสารตามกฎเด็กเล็ก (สูตรเดียวกับ BookingService): ใช้นับที่นั่ง คิดราคา และ fingerprint
+     * อายุที่ยังไม่ผ่านการตรวจถูกอ่านเป็นตัวเลข (ค่า prefill เป็นตัวเลขเสมอ) buy ที่ใช้ไม่ได้แล้วถูกตัดทิ้ง
+     */
+    private function passengerPlan(): \App\Support\PassengerPlan
+    {
+        $ages = array_map('intval', $this->childAges);
+        $calc = app(PriceCalculator::class);
+
+        return $calc->plan($this->adults, $ages, $calc->validBuy($ages, $this->childBuy));
+    }
+
+    /** ที่นั่งที่ต้องใช้ต่อขา (เด็กเล็กนั่งตักไม่ใช้ที่นั่ง) */
+    private function seatsNeeded(): int
+    {
+        return $this->passengerPlan()->seats();
     }
 
     /** ขากลับต้องออกหลังเรือขาไปถึงเกาะ (กฎเดียวกับ BookingService) */
@@ -625,7 +650,7 @@ class Wizard extends Component
     }
 
     /**
-     * ทุกขา (ไป และกลับถ้ามี) ต้องยังจองได้และมีที่นั่งเหลือ >= ผู้โดยสารรวม (ถือว่าเด็กทุกอายุใช้ที่นั่ง)
+     * ทุกขา (ไป และกลับถ้ามี) ต้องยังจองได้และมีที่นั่งเหลือ >= ที่นั่งที่ต้องใช้ (seatsNeeded: เด็กเล็กนั่งตักไม่นับ)
      * ถ้าไม่พอ ล้างรอบของขานั้นแล้วพากลับไปเลือกรอบใหม่ (ขาไปก่อน ถ้าไม่พอทั้งสองขา)
      */
     private function checkSeats(): bool
@@ -655,7 +680,7 @@ class Wizard extends Component
 
     private function legNotice(string $error, ?Trip $trip, string $leg): string
     {
-        return $trip && $trip->seats_left < $this->totalPax && $trip->seats_left > 0
+        return $trip && $trip->seats_left < $this->seatsNeeded() && $trip->seats_left > 0
             ? $this->seatsShortMessage($trip, $leg)
             : "รอบเรือ{$leg}ที่เลือกไว้ใช้ไม่ได้แล้ว: {$error}";
     }
@@ -843,6 +868,7 @@ class Wizard extends Component
             'adults' => $this->adults,
             'children' => $withChildren ? $this->children : null,
             'ages' => $withChildren ? implode(',', $ages) : null,
+            'buy' => $withChildren && $this->childBuy !== [] ? implode(',', $this->childBuy) : null,
         ], fn ($v) => $v !== null));
     }
 
@@ -1069,6 +1095,9 @@ class Wizard extends Component
             $this->contactName, $this->contactPhone, $this->emergencyPhone, $this->contactEmail, $this->arrivalBy,
             $this->adults, $this->children, array_map('intval', $this->childAges), $this->pet,
             $this->dropoffPlace, $this->pickupPlace,
+            // สถานะเด็กรายคน (lap/bought/auto/child/adult): ธงซื้อที่นั่งทั้งที่ลูกค้าติ๊กและที่ระบบติ๊กให้
+            // ซื้อที่นั่งต่างกัน = ข้อมูลการจองต่างกัน = idempotency key ต่างกัน
+            $this->passengerPlan()->childStatuses,
         ], JSON_UNESCAPED_UNICODE));
     }
 
@@ -1087,7 +1116,9 @@ class Wizard extends Component
             'has_pet' => $this->pet === 'yes',
             'dropoff_place' => $this->dropoffPlace,
             'pickup_place' => $this->pickupPlace,
-            'child_ages' => array_map('intval', $this->childAges),
+            'child_ages' => $ages = array_map('intval', $this->childAges),
+            // ส่งเฉพาะที่ลูกค้าติ๊กเอง BookingService คำนวณส่วนที่ระบบติ๊กให้ใหม่
+            'child_buy' => app(PriceCalculator::class)->validBuy($ages, $this->childBuy),
             'idempotency_key' => $this->idempotencyKey(),
         ];
     }
@@ -1202,7 +1233,7 @@ class Wizard extends Component
             $trip->loadMissing('route');
         }
 
-        return app(PriceCalculator::class)->quote($trips, $this->adults, array_map('intval', $this->childAges));
+        return app(PriceCalculator::class)->quotePlan($trips, $this->passengerPlan());
     }
 
     /**
@@ -1216,11 +1247,13 @@ class Wizard extends Component
             return collect();
         }
 
-        return $this->opts()->tripsOn($route, $date)->map(function (Trip $t) use ($selectedId, $after) {
+        $seats = $this->seatsNeeded();
+
+        return $this->opts()->tripsOn($route, $date)->map(function (Trip $t) use ($selectedId, $after, $seats) {
             [$state, $note] = match (true) {
                 $t->departs_at->lte(now()) => ['full', 'ออกแล้ว'],
                 $t->seats_left <= 0 => ['full', 'เต็ม'],
-                $t->seats_left < $this->totalPax => ['full', 'ที่นั่งไม่พอ (เหลือ '.$t->seats_left.')'],
+                $t->seats_left < $seats => ['full', 'ที่นั่งไม่พอ (เหลือ '.$t->seats_left.')'],
                 $after && $t->departs_at->lt($after->arrives_at) => ['full', 'ไม่ทันเรือขาไป'],
                 $t->id === $selectedId => ['selected', 'ว่าง '.$t->seats_left.' ที่'],
                 default => ['default', 'ว่าง '.$t->seats_left.' ที่'],

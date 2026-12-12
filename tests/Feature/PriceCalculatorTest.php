@@ -40,11 +40,13 @@ it('เด็กอายุ 4 ปีหนึ่งคนคิด 0 บาท 
     expect($q->total)->toBe(600)
         ->and($q->legs['outbound']->childrenFree)->toBe(1)
         ->and($q->legs['outbound']->childrenPaid)->toBe(0);
-    expect(pcQuote(['outbound' => pcTrip()], 0, [4])->total)->toBe(0);
+    // C2: ไม่มีผู้ใหญ่ดูแล เด็กเล็กที่เกินผู้ใหญ่ถูกซื้อที่นั่งอัตโนมัติ (ราคาเด็ก)
+    expect(pcQuote(['outbound' => pcTrip()], 0, [4])->total)->toBe(400);
 });
 
+// C2: มีผู้ใหญ่ 1 คน (600) ให้เด็กเล็กนั่งตักได้ ราคาที่คาด = 600 + ราคาของเด็กตามอายุ
 it('ขอบเขตอายุ: 4 ฟรี, 5 ราคาเด็ก, 11 ราคาเด็ก, 12 ราคาผู้ใหญ่', function (int $age, int $price) {
-    expect(pcQuote(['outbound' => pcTrip()], 0, [$age])->total)->toBe($price);
+    expect(pcQuote(['outbound' => pcTrip()], 1, [$age])->total)->toBe(600 + $price);
 })->with([[0, 0], [4, 0], [5, 400], [11, 400], [12, 600]]);
 
 it('เด็กอายุ 12 ปีขึ้นไปถูกนับในจำนวนผู้ใหญ่ของขานั้น', function () {

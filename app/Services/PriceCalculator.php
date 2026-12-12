@@ -12,28 +12,54 @@ use App\Support\PriceQuote;
  * คิดราคาต่อคนต่อเที่ยวตามอายุ: ผู้ใหญ่ = ราคาของรอบ (trips.price), เด็ก = routes.child_price (null = ราคาผู้ใหญ่)
  * อายุต่ำกว่า "อายุเริ่มเก็บเงิน" (FerrySettings, ค่าเริ่มต้น 5) ฟรี, ถึง ferry.child_max_age ราคาเด็ก, มากกว่านั้นราคาผู้ใหญ่
  * กฎเด็กเล็กนั่งตัก/ซื้อที่นั่ง/ซื้ออัตโนมัติและที่นั่งที่ต้องกัน: plan()
- * (ระยะ C1: quote() ยังคิดตาม classify() เหมือนเดิม การต่อ plan() เข้าการจองทำในระยะ C2)
+ * quote() คิดเงินจาก plan(): ผู้ใหญ่ × ราคาผู้ใหญ่ + (เด็กตามอายุ + เด็กเล็กที่ซื้อที่นั่ง) × ราคาเด็ก, เด็กเล็กนั่งตักฟรี
  */
 class PriceCalculator
 {
     /**
      * @param  array<string, ?Trip>  $trips  รอบเรือของแต่ละขา เช่น ['outbound' => Trip, 'return' => ?Trip] (โหลด route ไว้แล้ว)
      * @param  list<int>  $childAges  อายุเด็กรายคน (ปี)
+     * @param  list<int>  $boughtIdx  เด็กเล็กที่ลูกค้าติ๊กซื้อที่นั่ง (ดู plan())
      */
-    public function quote(array $trips, int $adults, array $childAges): PriceQuote
+    public function quote(array $trips, int $adults, array $childAges, array $boughtIdx = []): PriceQuote
     {
-        [$free, $paid, $older] = $this->classify($childAges);
-        $adults += $older;
+        return $this->quotePlan($trips, $this->plan($adults, $childAges, $boughtIdx));
+    }
+
+    /** คิดเงินจากผลการจัดผู้โดยสารที่ได้แล้ว (ใช้ plan เดียวกับที่กันที่นั่ง) */
+    public function quotePlan(array $trips, PassengerPlan $plan): PriceQuote
+    {
+        $paid = $plan->childrenPaid();
+        $free = $plan->lap();
 
         $legs = [];
         foreach (array_filter($trips) as $direction => $trip) {
             $adultPrice = (int) $trip->price;
             $childPrice = (int) ($trip->route?->child_price ?? $adultPrice);
-            $legs[$direction] = new LegPrice($direction, $adults, $adultPrice, $paid, $childPrice, $free,
-                $adults * $adultPrice + $paid * $childPrice);
+            $legs[$direction] = new LegPrice($direction, $plan->adults, $adultPrice, $paid, $childPrice, $free,
+                $plan->adults * $adultPrice + $paid * $childPrice);
         }
 
-        return new PriceQuote($legs, array_sum(array_map(fn (LegPrice $l) => $l->amount, $legs)));
+        return new PriceQuote($legs, array_sum(array_map(fn (LegPrice $l) => $l->amount, $legs)), $plan);
+    }
+
+    /**
+     * เก็บเฉพาะ index ที่ติ๊กซื้อที่นั่งได้จริง (เด็กเล็กตามอายุเริ่มเก็บเงินปัจจุบัน ไม่ซ้ำ) เรียงจากน้อยไปมาก
+     * ใช้กับค่าจาก URL/state: ค่าที่ไม่ถูกต้องถูกตัดทิ้ง ไม่ได้สิทธิ์อะไรเพิ่ม (ส่วนที่ระบบติ๊กให้ plan() คำนวณใหม่เสมอ)
+     *
+     * @param  list<int>  $childAges
+     * @param  array<mixed>  $boughtIdx
+     * @return list<int>
+     */
+    public function validBuy(array $childAges, array $boughtIdx): array
+    {
+        $start = FerrySettings::childChargeStartAge();
+        $ages = array_map('intval', array_values($childAges));
+        $ok = array_filter(array_unique(array_filter($boughtIdx, 'is_int')),
+            fn (int $i) => isset($ages[$i]) && $this->category($ages[$i], $start) === PassengerPlan::LAP);
+        sort($ok);
+
+        return array_values($ok);
     }
 
     /**

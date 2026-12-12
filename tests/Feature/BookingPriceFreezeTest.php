@@ -80,13 +80,13 @@ it('ไป-กลับ ผู้ใหญ่ 2 + เด็ก 8 ขวบ = 3,2
     expect($out->fresh()->seats_taken)->toBe(3)->and($ret->fresh()->seats_taken)->toBe(3);
 });
 
-it('เด็กอายุ 4 ปีไม่คิดเงินแต่ใช้ที่นั่ง', function () {
+it('เด็กอายุ 4 ปีไม่คิดเงิน นั่งกับผู้ปกครอง ไม่ใช้ที่นั่ง (C2)', function () {
     [$out] = freezeTrips();
     $b = app(BookingService::class)->create(freezeData(['outbound_trip_id' => $out->id, 'passengers' => 2, 'child_ages' => [4]]));
 
     $leg = $b->legs->first();
-    expect($b->total_amount)->toBe(600)->and($leg->children_free)->toBe(1)->and($leg->passengers)->toBe(2)
-        ->and($out->fresh()->seats_taken)->toBe(2);
+    expect($b->total_amount)->toBe(600)->and($leg->children_free)->toBe(1)->and($leg->passengers)->toBe(1)
+        ->and($out->fresh()->seats_taken)->toBe(1);
 });
 
 it('แก้ราคารอบและราคาเด็กของเส้นทางทีหลัง การจองเดิมไม่เปลี่ยนยอด', function () {

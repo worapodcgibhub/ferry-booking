@@ -10,6 +10,7 @@ class Booking extends Model
     protected $casts = [
         'expires_at' => 'datetime', 'seats_released_at' => 'datetime', 'confirmed_at' => 'datetime',
         'has_pet' => 'boolean', 'child_ages' => 'array',
+        'child_seats' => 'array', 'child_charge_start_age' => 'integer',
     ];
 
     /** "มาโดย" ของผู้จอง */

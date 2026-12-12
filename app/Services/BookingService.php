@@ -53,13 +53,14 @@ class BookingService
         if (count($childAges) > $passengers) {
             throw new BookingException('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร');
         }
-        [, , $older] = $this->prices->classify($childAges);
-        if ($passengers - count($childAges) + $older < 1) {
+        // กฎเด็กเล็ก: plan เดียวใช้ทั้งกันที่นั่งและคิดเงิน (ส่วนที่ระบบซื้อที่นั่งให้คำนวณใหม่ที่นี่เสมอ)
+        $plan = $this->passengerPlan($passengers - count($childAges), $childAges, $data['child_buy'] ?? []);
+        if ($plan->adults < 1) {
             throw new BookingException('ต้องมีผู้ใหญ่ (อายุ '.((int) config('ferry.child_max_age') + 1).' ปีขึ้นไป) อย่างน้อย 1 คนต่อการจอง');
         }
 
         try {
-            $created = DB::transaction(function () use ($data, $passengers, $details, $childAges) {
+            $created = DB::transaction(function () use ($data, $passengers, $details, $plan) {
                 // ออกเลขจองเป็นคำสั่งแรกของธุรกรรม: ได้ exclusive lock ของตัวนับรายวันก่อนอ่านหรือล็อกอย่างอื่น
                 // ลำดับล็อกจึงเหมือนกันทุกคำขอ (ตัวนับ → รอบเรือเรียงตาม id) และไม่มีการอ่านแบบธรรมดาก่อนล็อก
                 // ซึ่งบน MariaDB (snapshot isolation) จะตอบ 1020 "Record has changed since last read"
@@ -84,12 +85,13 @@ class BookingService
                 $legs = collect(['outbound' => $outbound, 'return' => $return])->filter()
                     ->sortBy(fn (Trip $t) => $t->id);
 
+                // กันเฉพาะที่นั่งที่ใช้จริง (เด็กเล็กนั่งตักไม่ใช้ที่นั่ง)
                 foreach ($legs as $direction => $trip) {
-                    $this->takeSeats($trip, $passengers, $direction);
+                    $this->takeSeats($trip, $plan->seats(), $direction);
                 }
 
                 // คำนวณฝั่งเซิร์ฟเวอร์เสมอจากแถวที่ล็อกไว้ ยอดต้องตรงกับที่ลูกค้ายืนยัน (ไม่ตรง = ย้อนธุรกรรมทั้งหมด)
-                $quote = $this->prices->quote(['outbound' => $outbound, 'return' => $return], $passengers - count($childAges), $childAges);
+                $quote = $this->prices->quotePlan(['outbound' => $outbound, 'return' => $return], $plan);
                 if (isset($data['expected_total']) && (int) $data['expected_total'] !== $quote->total) {
                     throw new PriceChangedException((int) $data['expected_total'], $quote->total);
                 }
@@ -103,6 +105,8 @@ class BookingService
                     'contact_phone' => trim($data['contact_phone']),
                     'contact_email' => trim($data['contact_email']),
                     'passengers' => $passengers,
+                    'child_seats' => $plan->childStatuses === [] ? null : $plan->childStatuses,
+                    'child_charge_start_age' => $plan->startAge,
                     'total_amount' => 0,
                     // ถือที่นั่ง = ต่ำสุดของ hold_minutes กับเวลาก่อนเรือออก (ไม่ถือเลยเวลาออกเดินทางของขาใด)
                     'expires_at' => collect([now()->addMinutes(config('ferry.hold_minutes')), $outbound->departs_at, $return?->departs_at])->filter()->min(),
@@ -116,7 +120,8 @@ class BookingService
                         'unit_price' => $price->adultPrice, 'adults' => $price->adults,
                         'children_paid' => $price->childrenPaid, 'child_unit_price' => $price->childPrice,
                         'children_free' => $price->childrenFree,
-                        'passengers' => $passengers, 'amount' => $price->amount,
+                        // passengers = ที่นั่งที่กันไว้ (release/retake ใช้ค่านี้), headcount = คนบนเรือรวมเด็กเล็กนั่งตัก
+                        'passengers' => $plan->seats(), 'headcount' => $plan->headcount(), 'amount' => $price->amount,
                     ]);
                 }
                 $booking->update(['total_amount' => $quote->total]);
@@ -134,6 +139,23 @@ class BookingService
                 return $existing;
             }
             throw $e;
+        }
+    }
+
+    /**
+     * child_buy: รายการ index (เริ่ม 0) ของเด็กเล็กที่ลูกค้าติ๊กซื้อที่นั่ง ต้องเป็นรายการจำนวนเต็มที่ชี้เด็กเล็กจริง ไม่ซ้ำ
+     * ค่าผิดรูปแบบโยน BookingException ก่อนเริ่มธุรกรรม (ไม่กันที่นั่ง ไม่ออกเลขจอง)
+     */
+    private function passengerPlan(int $adults, array $childAges, mixed $buy): \App\Support\PassengerPlan
+    {
+        $buy = $buy ?? [];
+        if (! is_array($buy) || ! array_is_list($buy)) {
+            throw new BookingException('ข้อมูลการซื้อที่นั่งเด็กไม่ถูกต้อง');
+        }
+        try {
+            return $this->prices->plan($adults, $childAges, $buy);
+        } catch (\InvalidArgumentException $e) {
+            throw new BookingException($e->getMessage());
         }
     }
 
