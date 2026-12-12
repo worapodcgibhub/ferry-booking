@@ -49,6 +49,18 @@ it('จองเที่ยวเดียว คำนวณยอดฝั่
         ->and($b->legs)->toHaveCount(1)->and($out->fresh()->seats_taken)->toBe(3);
 });
 
+// ล็อกพฤติกรรมระยะ C1: กฎเด็กเล็กนั่งตักยังไม่ต่อเข้าการจอง เด็กเล็กยังตัดที่นั่งและฟรีเหมือนเดิม
+// ⚠ ต้องปรับเทสต์นี้ในระยะ C2 (เด็กเล็กนั่งตัก → ที่นั่งที่ตัด = 1, booking_legs.headcount = 2)
+it('C1: ค่าเริ่มต้น ผู้ใหญ่ 1 + เด็ก 3 ขวบ จองใหม่ยังตัด 2 ที่นั่ง ยอดเท่าเดิม', function () {
+    [$out] = ferryFixture();
+    $b = svc()->create(bookingData(['outbound_trip_id' => $out->id, 'passengers' => 2, 'child_ages' => [3]]));
+
+    expect($out->fresh()->seats_taken)->toBe(2)
+        ->and($b->legs->first()->passengers)->toBe(2)
+        ->and($b->legs->first()->children_free)->toBe(1)
+        ->and($b->total_amount)->toBe(450);
+});
+
 it('จองไป–กลับ เก็บราคาแต่ละขา เลขจองเดียว และกันที่ครบทั้งสองขา', function () {
     [$out, $ret] = ferryFixture();
     $b = svc()->create(bookingData(['outbound_trip_id' => $out->id, 'return_trip_id' => $ret->id, 'passengers' => 2]));

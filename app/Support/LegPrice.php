@@ -15,9 +15,9 @@ final class LegPrice
         public readonly int $amount,
     ) {}
 
-    /** จำนวนที่นั่งของขานี้ (เด็กฟรีก็ใช้ที่นั่ง) */
+    /** จำนวนที่นั่งของขานี้ = ผู้ใหญ่ + ผู้จ่ายราคาเด็ก (เด็กเล็กฟรีนั่งกับผู้ปกครอง ไม่ใช้ที่นั่ง ดู PassengerPlan) */
     public function seats(): int
     {
-        return $this->adults + $this->childrenPaid + $this->childrenFree;
+        return $this->adults + $this->childrenPaid;
     }
 }

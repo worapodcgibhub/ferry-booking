@@ -27,6 +27,7 @@
                     ['admin.routes', 'เส้นทาง', true],
                     ['admin.trips', 'รอบเรือ', true],
                     ['admin.users', 'ผู้ใช้งาน', true],
+                    ['admin.settings', 'ตั้งค่า', true],
                 ];
             @endphp
             @foreach ($items as [$r, $label, $ownerOnly])

@@ -56,5 +56,6 @@ Route::prefix('admin')->middleware('auth')->group(function () {
         Route::get('/routes', Admin\Routes::class)->name('admin.routes');
         Route::get('/trips', Admin\Trips::class)->name('admin.trips');
         Route::get('/users', Admin\Users::class)->name('admin.users');
+        Route::get('/settings', Admin\Settings::class)->name('admin.settings');
     });
 });

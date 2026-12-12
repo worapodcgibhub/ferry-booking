@@ -10,7 +10,9 @@ return [
     // เวลาให้ส่งหลักฐานใหม่เมื่อทีมงานแจ้งว่ายอดไม่ตรง (นาที)
     'evidence_minutes' => (int) env('FERRY_EVIDENCE_MINUTES', 1440),
     'max_passengers' => 10,
-    // กฎอายุเด็ก (ปี): 0..child_free_max_age ฟรี (ยังใช้ที่นั่ง), ถึง child_max_age ราคาเด็ก, มากกว่านั้นราคาผู้ใหญ่
+    // กฎอายุเด็ก (ปี): อายุต่ำกว่า "อายุเริ่มเก็บเงิน" ฟรี นั่งกับผู้ปกครอง, ถึง child_max_age ราคาเด็ก, มากกว่านั้นราคาผู้ใหญ่
+    // "อายุเริ่มเก็บเงิน" ตั้งที่หลังบ้าน (App\Support\FerrySettings) ถ้ายังไม่ได้ตั้ง = child_free_max_age + 1
+    // child_free_max_age จึงเป็นแค่ค่าเริ่มต้นของการตั้งค่านั้น (env เดิม ไม่ต้องแก้)
     // ค่าว่าง/ไม่ใช่ตัวเลข → 4 และ 11, อายุฟรีมากกว่าอายุเด็ก → ใช้ค่าเริ่มต้นทั้งคู่ (ดู App\Support\ChildAgeRules)
     'child_free_max_age' => ChildAgeRules::resolve(env('FERRY_CHILD_FREE_MAX_AGE'), env('FERRY_CHILD_MAX_AGE'))[0],
     'child_max_age' => ChildAgeRules::resolve(env('FERRY_CHILD_FREE_MAX_AGE'), env('FERRY_CHILD_MAX_AGE'))[1],
