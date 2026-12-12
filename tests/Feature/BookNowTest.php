@@ -53,11 +53,11 @@ function bnDefaults($wizard)
 
 // ---------- ปุ่มและลิงก์ ----------
 
-it('หน้าแรกมีลิงก์ "จองตั๋ว" ไป /reserve ทั้งเมนูจอใหญ่ เมนูมือถือ และปุ่มในหน้า', function () {
+it('หน้าแรกมีลิงก์ "จองตั๋ว" ไป /reserve เฉพาะเมนูจอใหญ่และเมนูมือถือ (H5: ไม่มีปุ่มในส่วนหัวหน้าแรก ทางเข้าในหน้าคือกล่องค้นหา)', function () {
     $html = $this->get('/')->assertOk()->getContent();
 
     preg_match_all('#<a [^>]*href="'.preg_quote(route('reserve'), '#').'"[^>]*>(.*?)</a>#su', $html, $m);
-    expect(count(array_filter($m[1], fn ($text) => str_contains($text, 'จองตั๋ว'))))->toBe(3);
+    expect(count(array_filter($m[1], fn ($text) => str_contains($text, 'จองตั๋ว'))))->toBe(2);
 });
 
 it('หน้าสถานะที่จองไม่สำเร็จแล้ว: ปุ่ม "จองใหม่" ไป /reserve', function () {

@@ -121,3 +121,21 @@ it('C5: ผู้ใหญ่ 1 + เด็กเล็ก 3 คน (3, 1, 4) �
     $c->call('addAdult');
     expect(array_column(paxBuyBoxes($c->html()), 0))->toBe(['lap', 'lap', 'lap']);
 });
+
+it('H5: ส่วนหัวหน้าแรกไม่มีปุ่ม "จองตั๋ว" ทางเข้าในหน้าคือกล่องค้นหา (form search) ทางเดียว', function () {
+    $html = Livewire::test(Home::class)->html();
+    $hero = substr($html, 0, strpos($html, 'wire:submit="search"'));
+    expect($hero)->not->toContain('จองตั๋ว')->not->toContain(route('reserve'))
+        ->and($html)->toContain('wire:submit="search"');
+});
+
+it('H5: กล่องผู้โดยสารมีปุ่ม "ยืนยัน" หลักท้ายกล่อง (ปิดอย่างเดียว ไม่ผูก wire) และไม่มีปุ่ม "ปิด" เดิม', function () {
+    $html = Livewire::test(Home::class)->html();
+    $box = substr($html, strpos($html, 'data-passengers'));
+    $box = substr($box, 0, strpos($box, 'ค้นหาเที่ยวเรือ'));
+    expect($box)->toMatch('/<button type="button" data-sheet-confirm @click="open = false[^"]*"\s+class="btn-primary mt-3 w-full[^"]*">ยืนยัน<\/button>/')
+        ->and(substr_count($box, 'data-sheet-confirm'))->toBe(1)
+        ->and($box)->not->toMatch('/md:hidden">ปิด<\/button>/');
+    // ปฏิทินวันที่ยังใช้ปุ่ม "ปิด" เฉพาะมือถือเหมือนเดิม
+    expect(substr($html, strpos($html, 'data-date-picker="departDate"'), 12000))->toContain('md:hidden">ปิด</button>');
+});
