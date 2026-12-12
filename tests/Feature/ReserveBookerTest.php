@@ -44,13 +44,13 @@ function bkRetTrip(): Trip
 /** ไปถึงขั้นข้อมูลผู้จอง หน้าย่อย 1/6 (เที่ยวเดียว: ขาไป 6 ธ.ค. 11:00; ไป-กลับ: กลับ 7 ธ.ค. 13:00) */
 function bkAtBooker(string $type = 'oneway')
 {
-    $c = Livewire::test(Wizard::class)->set('tripType', $type)->call('next')->assertSet('step', 2)
-        ->set('outDate', '2026-12-06')->call('pickOutbound', bkOutTrip()->id)->call('next');
+    $c = Livewire::test(Wizard::class)->set('tripType', $type)->assertSet('step', 1)
+        ->set('outDate', '2026-12-06')->call('pickOutbound', bkOutTrip()->id);
     if ($type === 'round') {
-        $c->assertSet('step', 3)->set('retDate', '2026-12-07')->call('pickReturn', bkRetTrip()->id)->call('next');
+        $c->set('retDate', '2026-12-07')->call('pickReturn', bkRetTrip()->id);
     }
 
-    return $c->assertHasNoErrors()->assertSet('step', 4)->assertSet('sub', 1);
+    return $c->call('next')->assertHasNoErrors()->assertSet('step', 2)->assertSet('sub', 1);
 }
 
 /** กรอกหน้าย่อยที่ 1..$upto ด้วยค่าที่ถูกต้องแล้วกดถัดไป */
@@ -73,12 +73,12 @@ function bkFill($c, int $upto)
 
 // ---------- หัวข้อและป้ายหน้าย่อย ----------
 
-it('ขั้นที่ 4 ใช้หัวข้อ "ข้อมูลผู้จอง" ป้ายแสดงหน้าย่อย n/6 และบอกตำแหน่งขั้นของทั้ง flow', function () {
+it('ขั้นที่ 2 ใช้หัวข้อ "ข้อมูลผู้จอง" ป้ายขั้น 2/4 ทุกกรณี และบอกหน้าย่อย n/6 เป็นบรรทัดรอง', function () {
     bkAtBooker()->assertSee('ข้อมูลผู้จอง')->assertDontSee('ข้อมูลผู้โดยสาร')
-        ->assertSeeHtml('data-step="1"')->assertSee('1/6')->assertSee('ขั้นที่ 3 จาก 5');
+        ->assertSeeHtml('data-step="2"')->assertSee('2/4')->assertSee('ส่วนที่ 1 จาก 6');
 
     bkFill(bkAtBooker('round'), 1)->assertSet('sub', 2)
-        ->assertSee('ข้อมูลผู้จอง')->assertSee('2/6')->assertSee('ขั้นที่ 4 จาก 6');
+        ->assertSee('ข้อมูลผู้จอง')->assertSee('2/4')->assertSee('ส่วนที่ 2 จาก 6');
 });
 
 // ---------- 1/6 ชื่อและเบอร์โทร ----------
@@ -201,7 +201,7 @@ it('ที่นั่งขาไปไม่พอจำนวนผู้โ�
     $c = bkFill(bkAtBooker(), 2)->set('totalPax', 3)->set('childAges', [4, 9]);
     $out->update(['seats_taken' => $out->capacity - 2]); // เหลือ 2 ที่ น้อยกว่า 3 คน
 
-    $c->call('next')->assertSet('step', 2)->assertSet('outTripId', null)
+    $c->call('next')->assertSet('step', 1)->assertSet('outTripId', null)
         ->assertSee('ที่นั่งไม่พอ')->assertSee('3 คน')
         ->assertSet('contactName', 'สมชาย ใจดี')->assertSet('totalPax', 3)->assertSet('childAges', [4, 9]);
 
@@ -210,7 +210,7 @@ it('ที่นั่งขาไปไม่พอจำนวนผู้โ�
 
     $other = bkTrip(bkRoute('ท่าเรือตราด', 'ท่าเรือเกาะกูด'), '2026-12-06 14:00');
     $c->call('pickOutbound', $other->id)->call('next')->assertHasNoErrors()
-        ->assertSet('step', 4)->assertSet('sub', 3)
+        ->assertSet('step', 2)->assertSet('sub', 3)
         ->call('next')->assertHasNoErrors()->assertSet('sub', 4);
 });
 
@@ -219,7 +219,7 @@ it('ที่นั่งขากลับไม่พอ: กลับไป�
     $c = bkFill(bkAtBooker('round'), 2)->set('adults', 4); // ผู้ใหญ่ 4 คน ไม่มีเด็ก (รวม 4)
     $ret->update(['seats_taken' => $ret->capacity - 3]);
 
-    $c->call('next')->assertSet('step', 3)->assertSet('retTripId', null)->assertSet('outTripId', bkOutTrip()->id)
+    $c->call('next')->assertSet('step', 1)->assertSet('retTripId', null)->assertSet('outTripId', bkOutTrip()->id)
         ->assertSee('ขากลับ')->assertSee('ที่นั่งไม่พอ');
 });
 
@@ -228,7 +228,7 @@ it('ที่นั่งเหลือเท่ากับจำนวนผ�
     $c = bkFill(bkAtBooker(), 2)->set('totalPax', 3)->set('childAges', [4, 9]);
     $out->update(['seats_taken' => $out->capacity - 3]);
 
-    $c->call('next')->assertHasNoErrors()->assertSet('step', 4)->assertSet('sub', 4);
+    $c->call('next')->assertHasNoErrors()->assertSet('step', 2)->assertSet('sub', 4);
 });
 
 // ---------- 4/6 สัตว์เลี้ยง ----------
@@ -257,8 +257,8 @@ it('6/6 มีภาพประกอบ SVG และปุ่มตรวจ�
     $c = bkFill(bkAtBooker('round'), 5)->assertSet('sub', 6)
         ->assertSeeHtml('data-illustration="booker-ready"')->assertSee('ตรวจสอบข้อมูล');
 
-    $c->call('next')->assertHasNoErrors()->assertSet('step', 5)
-        ->assertSee('ตรวจสอบข้อมูลการจอง')->assertSee('5/6')
+    $c->call('next')->assertHasNoErrors()->assertSet('step', 3)
+        ->assertSee('ตรวจสอบข้อมูลการจอง')->assertSee('3/4')
         ->assertSee('สมชาย ใจดี')->assertSee('081-234-5678')->assertSee('089-765-4321')
         ->assertSeeHtml('somchai@<wbr>example.com')->assertSee('เครื่องบิน')
         ->assertSeeHtml('data-pax="adults">1 คน<')->assertSeeHtml('data-pax="children">2 คน (อายุ 4, 11 ปี)<')
@@ -267,28 +267,28 @@ it('6/6 มีภาพประกอบ SVG และปุ่มตรวจ�
 });
 
 it('ย้อนกลับทุกหน้าย่อยแล้วค่าไม่หาย และเดินหน้าใหม่ได้โดยไม่ต้องกรอกซ้ำ', function () {
-    $c = bkFill(bkAtBooker(), 6)->assertSet('step', 5);
+    $c = bkFill(bkAtBooker(), 6)->assertSet('step', 3);
 
-    $c->call('back')->assertSet('step', 4)->assertSet('sub', 6);
+    $c->call('back')->assertSet('step', 2)->assertSet('sub', 6);
     foreach ([5, 4, 3, 2, 1] as $sub) {
-        $c->call('back')->assertSet('step', 4)->assertSet('sub', $sub);
+        $c->call('back')->assertSet('step', 2)->assertSet('sub', $sub);
     }
-    $c->call('back')->assertSet('step', 2); // เที่ยวเดียว: ย้อนจากหน้าย่อยแรกไปขั้นรอบขาไป
+    $c->call('back')->assertSet('step', 1); // เที่ยวเดียว: ย้อนจากหน้าย่อยแรกไปขั้นรอบขาไป
 
     $c->assertSet('contactName', 'สมชาย ใจดี')->assertSet('contactPhone', '0812345678')
         ->assertSet('contactEmail', 'somchai@example.com')->assertSet('arrivalBy', 'plane')
         ->assertSet('totalPax', 3)->assertSet('childAges', [4, 11])->assertSet('pet', 'yes')
         ->assertSet('dropoffPlace', 'บ้านริมหาด รีสอร์ต');
 
-    $c->call('next')->assertSet('step', 4)->assertSet('sub', 1);
+    $c->call('next')->assertSet('step', 2)->assertSet('sub', 1);
     for ($i = 0; $i < 6; $i++) {
         $c->call('next')->assertHasNoErrors();
     }
-    $c->assertSet('step', 5);
+    $c->assertSet('step', 3);
 });
 
 it('ไป-กลับ: ย้อนจากหน้าย่อยแรกไปขั้นรอบขากลับ', function () {
-    bkAtBooker('round')->call('back')->assertSet('step', 3)->assertSet('retTripId', bkRetTrip()->id);
+    bkAtBooker('round')->call('back')->assertSet('step', 1)->assertSet('retTripId', bkRetTrip()->id);
 });
 
 // ---------- ข้อความ error หายทันทีเมื่อแก้ค่า (ขั้นที่ 5 งานที่ 1) ----------
@@ -362,7 +362,7 @@ it('หน้าสรุปแสดงราคาต่อขาและย�
         $c->assertSet('sub', $sub)->call('next')->assertHasNoErrors();
     }
 
-    $c->assertSet('step', 5)->assertSeeHtml('data-total="3200"')->assertSee('3,200');
+    $c->assertSet('step', 3)->assertSeeHtml('data-total="3200"')->assertSee('3,200');
 
     // แต่ละขาแสดงรายการของตัวเองและยอดของขานั้น (ตรวจใน HTML ที่แสดงผล ไม่ใช่ JSON ของคำตอบ)
     $html = $c->html();
@@ -383,6 +383,6 @@ it('หน้าสรุปเที่ยวเดียว เด็ก 4 ข
         $c->assertSet('sub', $sub)->call('next')->assertHasNoErrors();
     }
 
-    $c->assertSet('step', 5)->assertSee('เด็กเล็ก (ฟรี) 1 × 0 = 0 บาท')->assertDontSee('ขากลับ')
+    $c->assertSet('step', 3)->assertSee('เด็กเล็ก (ฟรี) 1 × 0 = 0 บาท')->assertDontSee('ขากลับ')
         ->assertSeeHtml('data-total="1200"');
 });

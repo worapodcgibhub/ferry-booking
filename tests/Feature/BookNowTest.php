@@ -112,8 +112,7 @@ it('/reserve เติมเส้นทาง ประเภท วันท�
         ->assertSet('outPortId', bnPort('ท่าเรือแหลมงอบ'))->assertSet('outIslandId', $mak)
         ->assertSet('retIslandId', $mak)->assertSet('retPortId', bnPort('ท่าเรือแหลมงอบ'))
         ->assertSet('outDate', '2026-12-10')->assertSet('retDate', '2026-12-12')
-        ->assertSet('adults', 3)->assertSet('children', 0)->assertSet('totalPax', 3)
-        ->call('next')->assertHasNoErrors()->assertSet('step', 2);
+        ->assertSet('adults', 3)->assertSet('children', 0)->assertSet('totalPax', 3)->assertHasNoErrors();
 });
 
 it('เที่ยวเดียว: ไม่ต้องมีวันกลับ', function () {
@@ -122,7 +121,7 @@ it('เที่ยวเดียว: ไม่ต้องมีวันก�
 });
 
 it('เปิดผ่าน HTTP จริงพร้อมค่าใน URL ได้', function () {
-    $this->get(route('reserve', bnQuery()))->assertOk()->assertSee('เลือกข้อมูลเรือ');
+    $this->get(route('reserve', bnQuery()))->assertOk()->assertSee('เลือกรอบเรือ');
 });
 
 it('ค่าที่ผิดใน URL ถูกเมิน ใช้ค่าตั้งต้นเดิม', function (array $query) {

@@ -41,14 +41,14 @@ function iid(string $slug): int
 it('เปิด /reserve ได้ทุกสภาพแวดล้อม และไม่ชนกับหน้าจองเดิม', function () {
     foreach (['local', 'testing', 'production', 'staging'] as $env) {
         app()->detectEnvironment(fn () => $env);
-        $this->get(reserveUrl())->assertOk()->assertSee('เลือกข้อมูลเรือ');
+        $this->get(reserveUrl())->assertOk()->assertSee('เลือกรอบเรือ');
     }
     expect(route('reserve', absolute: false))->toBe('/reserve');
 });
 
-// ---------- ขั้น 1 ----------
+// ---------- ค่าเริ่มต้นและเส้นทาง (ไม่มีหน้าเลือกเรือแล้ว: เส้นทางมาจากหน้าแรก) ----------
 
-it('ค่าเริ่มต้น: ไป-กลับ ท่าแรก เกาะแรก ขากลับจากเกาะเดียวกันกลับท่าเดิม วันนี้', function () {
+it('ค่าเริ่มต้น: ไป-กลับ ท่าแรก เกาะแรก ขากลับจากเกาะเดียวกันกลับท่าเดิม วันนี้ ป้ายขั้น 1/4', function () {
     wz()->assertSet('step', 1)
         ->assertSet('tripType', 'round')
         ->assertSet('outPortId', pid('ท่าเรือตราด'))
@@ -57,59 +57,48 @@ it('ค่าเริ่มต้น: ไป-กลับ ท่าแรก �
         ->assertSet('retPortId', pid('ท่าเรือตราด'))
         ->assertSet('outDate', '2026-12-05')
         ->assertSet('retDate', '2026-12-05')
-        ->assertSee('เลือกข้อมูลเรือ')->assertSee('1/6');
+        ->assertSee('เลือกรอบเรือ')->assertSee('1/4')->assertDontSee('เลือกข้อมูลเรือ');
 });
 
-it('สลับเที่ยวเดียว/ไป-กลับแล้วช่องขากลับซ่อน/แสดง', function () {
-    wz()->assertSeeHtml('data-section="return"')
-        ->set('tripType', 'oneway')->assertDontSeeHtml('data-section="return"')->assertSee('1/5')
-        ->set('tripType', 'round')->assertSeeHtml('data-section="return"')->assertSee('1/6');
+it('ป้ายขั้นเป็น x/4 ทั้งไป-กลับและเที่ยวเดียว ส่วนขากลับซ่อนเมื่อเที่ยวเดียว', function () {
+    wz()->assertSeeHtml('data-section="return"')->assertSee('1/4')
+        ->set('tripType', 'oneway')->assertDontSeeHtml('data-section="return"')->assertSee('1/4')->assertDontSee('1/5')
+        ->set('tripType', 'round')->assertSeeHtml('data-section="return"')->assertSee('1/4');
 });
 
-it('ต้นทางขาไปเป็น dropdown ท่าเรือ ปลายทางเป็น radio เฉพาะเกาะที่มีเส้นทางจริง', function () {
-    wz()->assertSeeHtml('<select id="f-outPortId"')
-        ->assertSeeHtml('name="outIslandId" value="'.iid('koh-kood').'"')
-        ->assertDontSeeHtml('name="outIslandId" value="'.iid('koh-mak').'"')
-        ->set('outPortId', pid('ท่าเรือแหลมงอบ'))
-        ->assertSet('outIslandId', iid('koh-mak'))
-        ->assertSeeHtml('name="outIslandId" value="'.iid('koh-mak').'"')
-        ->assertDontSeeHtml('name="outIslandId" value="'.iid('koh-kood').'"');
+it('ขากลับซ่อนจนกว่าจะเลือกรอบขาไป แล้วจึงแสดงวันและรอบขากลับ', function () {
+    wz()->assertSeeHtml('data-return-hint')->assertDontSee('รอบเรือขากลับ (')
+        ->set('outDate', '2026-12-06')->call('pickOutbound', tripAt(koodRoute(), '2026-12-06 11:00')->id)
+        ->assertDontSeeHtml('data-return-hint')->assertSee('รอบเรือขากลับ (');
 });
 
-it('ขากลับตามเกาะปลายทางขาไปจนกว่าผู้ใช้เลือกเกาะขากลับเอง และท่าปลายทางขากลับมีเฉพาะท่าที่มีเส้นทางจริง', function () {
+it('ขากลับตามเกาะปลายทางขาไปจนกว่าผู้ใช้เลือกเกาะขากลับเอง', function () {
     $c = wz()->set('outPortId', pid('ท่าเรือแหลมงอบ'))
         ->assertSet('retIslandId', iid('koh-mak'))
         ->assertSet('retPortId', pid('ท่าเรือแหลมงอบ'));
 
     // เลือกเกาะขากลับเอง: ไปเกาะหมาก กลับจากเกาะกูดเข้าตราด
-    $c->set('retIslandId', iid('koh-kood'))
-        ->assertSet('retPortId', pid('ท่าเรือตราด'))
-        ->assertViewHas('retPorts', fn ($ports) => $ports->pluck('name')->all() === ['ท่าเรือตราด'])
-        ->assertSeeHtml('<select id="f-retPortId"');
+    $c->set('retIslandId', iid('koh-kood'))->assertSet('retPortId', pid('ท่าเรือตราด'));
 
     // เปลี่ยนท่าขาไปภายหลัง ไม่เขียนทับเกาะขากลับที่ผู้ใช้เลือกเอง
     $c->set('outPortId', pid('ท่าเรือตราด'))->assertSet('retIslandId', iid('koh-kood'));
 });
 
-it('ไปต่อขั้น 2 ได้เมื่อเป็นคู่ที่มีเส้นทางจริง และปฏิเสธคู่ที่ไม่มีเส้นทางด้วยข้อความภาษาไทย', function () {
-    wz()->call('next')->assertHasNoErrors()->assertSet('step', 2);
-
-    wz()->set('outIslandId', iid('koh-mak'))->call('next')
-        ->assertHasErrors(['outIslandId'])->assertSee('ยังไม่มีเรือจากท่านี้ไปเกาะที่เลือก')->assertSet('step', 1);
-
-    wz()->set('retPortId', pid('ท่าเรือแหลมงอบ'))->call('next')
-        ->assertHasErrors(['retPortId'])->assertSee('ยังไม่มีเรือขากลับจากเกาะที่เลือกไปท่านี้')->assertSet('step', 1);
-
-    // เที่ยวเดียวไม่ตรวจขากลับ
-    wz()->set('retPortId', pid('ท่าเรือแหลมงอบ'))->set('tripType', 'oneway')->call('next')
-        ->assertHasNoErrors()->assertSet('step', 2);
+it('แถบสรุปค่าค้นหาแสดงเส้นทาง วัน ผู้โดยสาร และปุ่มแก้ไขพาไปหน้าแรกพร้อมค่าเดิมครบ', function () {
+    $c = wz()->set('outDate', '2026-12-06')->set('retDate', '2026-12-08')->set('adults', 2)->set('totalPax', 3)->set('childAges', [7])
+        ->assertSeeHtml('data-search-summary')->assertSee('ท่าเรือตราด → ท่าเรือเกาะกูด')->assertSee('ไป-กลับ')
+        ->assertSee('ผู้ใหญ่ 2 คน')->assertSee('เด็ก 1 คน')->assertSeeHtml('data-edit-search');
+    $route = koodRoute();
+    $href = route('home', [
+        'origin' => $route->origin_port_id, 'dest' => $route->destination_port_id, 'type' => 'round',
+        'date' => '2026-12-06', 'ret' => '2026-12-08', 'adults' => 2, 'children' => 1, 'ages' => '7',
+    ]);
+    $c->assertSeeHtml('href="'.e($href).'"');
 });
 
-it('เส้นทางที่ถูกปิดใช้งานเลือกไม่ได้', function () {
-    Route::where('origin_port_id', pid('ท่าเรือเกาะกูด'))->update(['is_active' => false]);
-
-    wz()->set('retIslandId', iid('koh-kood'))->call('next')
-        ->assertHasErrors(['retPortId'])->assertSet('step', 1);
+it('คู่เส้นทางที่ไม่มีจริง (ค่าตั้งผิด) ไปต่อไม่ได้ ยังอยู่ขั้น 1 พร้อมข้อความ', function () {
+    wz()->set('outIslandId', iid('koh-mak'))->set('outDate', '2026-12-06')->call('next')
+        ->assertHasErrors(['outTripId'])->assertSet('step', 1);
 });
 
 // ---------- ขั้น 2: วันที่และรอบขาไป ----------
@@ -124,7 +113,7 @@ function tripAt(Route $route, string $at): Trip
     return Trip::where('route_id', $route->id)->where('departs_at', Carbon::parse($at)->format('Y-m-d H:i:s'))->firstOrFail();
 }
 
-/** ไปถึงขั้น 2 ด้วยค่าเริ่มต้น (ตราด → เกาะกูด ไป-กลับ) */
+/** หน้าเลือกรอบด้วยค่าเริ่มต้น (ตราด → เกาะกูด ไป-กลับ) */
 function atStep2(array $set = [])
 {
     $c = wz();
@@ -132,7 +121,7 @@ function atStep2(array $set = [])
         $c->set($k, $v);
     }
 
-    return $c->call('next')->assertSet('step', 2);
+    return $c->assertSet('step', 1);
 }
 
 it('ขั้น 2 แสดงช่องวันที่แบบ พ.ศ. ย่อ ค่าภายในเป็น ISO และจำกัดช่วงตาม config', function () {
@@ -140,7 +129,7 @@ it('ขั้น 2 แสดงช่องวันที่แบบ พ.ศ. 
         ->assertSeeHtml('value="2026-12-05"')
         ->assertSeeHtml('min="2026-12-05"')
         ->assertSeeHtml('max="2027-01-19"') // วันนี้ + 45 วัน
-        ->assertSee('2/6')->assertSeeHtml('data-tone="green"');
+        ->assertSee('1/4')->assertSeeHtml('data-tone="green"');
 
     config(['ferry.booking_max_advance_days' => 10]);
     atStep2()->assertSeeHtml('max="2026-12-15"');
@@ -195,15 +184,15 @@ it('วันที่ไม่มีรอบแสดงข้อความ�
 
     atStep2()->set('outDate', '2026-12-10')
         ->assertSee('วันที่เลือกยังไม่มีรอบเรือ')->assertSee('รอบเรือขาไป (0 รอบต่อวัน)')
-        ->call('next')->assertHasErrors(['outTripId'])->assertSee('กรุณาเลือกรอบเรือขาไป')->assertSet('step', 2);
+        ->call('next')->assertHasErrors(['outTripId'])->assertSee('กรุณาเลือกรอบเรือขาไป')->assertSet('step', 1);
 });
 
 it('ปฏิเสธวันย้อนหลังและวันที่เกินช่วงจองล่วงหน้า', function () {
     atStep2()->set('outDate', '2026-12-04')->call('next')
-        ->assertHasErrors(['outDate'])->assertSee('เลือกวันเดินทางตั้งแต่วันนี้เป็นต้นไป')->assertSet('step', 2);
+        ->assertHasErrors(['outDate'])->assertSee('เลือกวันเดินทางตั้งแต่วันนี้เป็นต้นไป')->assertSet('step', 1);
 
     atStep2()->set('outDate', '2027-01-20')->call('next')
-        ->assertHasErrors(['outDate'])->assertSee('จองล่วงหน้าได้ไม่เกิน 45 วัน')->assertSet('step', 2);
+        ->assertHasErrors(['outDate'])->assertSee('จองล่วงหน้าได้ไม่เกิน 45 วัน')->assertSet('step', 1);
 
     atStep2()->set('outDate', 'ไม่ใช่วันที่')->call('next')
         ->assertHasErrors(['outDate'])->assertSee('กรุณาเลือกวันเดินทาง');
@@ -221,32 +210,32 @@ it('ย้อนกลับแล้วค่าที่เลือกไม�
 
     atStep2(['outPortId' => pid('ท่าเรือตราด')])
         ->set('outDate', '2026-12-06')->call('pickOutbound', $t->id)
+        ->set('tripType', 'oneway')->call('next')->assertSet('step', 2)
         ->call('back')->assertSet('step', 1)
         ->assertSet('outIslandId', iid('koh-kood'))->assertSet('retPortId', pid('ท่าเรือตราด'))
-        ->call('next')->assertSet('step', 2)
         ->assertSet('outDate', '2026-12-06')->assertSet('outTripId', $t->id)->assertSeeHtml('data-state="selected"');
 });
 
-it('เที่ยวเดียวข้ามขั้น 3: เลขขั้นตามตำแหน่งจริง สีตามหน้าจอ', function () {
+it('เที่ยวเดียว: ป้ายขั้น x/4 เหมือนไป-กลับ สีตามหน้าจอ ไม่มีขากลับ', function () {
     $t = tripAt(koodRoute(), '2026-12-06 11:00');
 
-    $c = atStep2(['tripType' => 'oneway'])->assertSee('2/5')
+    $c = atStep2(['tripType' => 'oneway'])->assertSee('1/4')
         ->set('outDate', '2026-12-06')->call('pickOutbound', $t->id)
         ->call('next')->assertHasNoErrors()
-        ->assertSet('step', 4)->assertSee('ขั้นที่ 3 จาก 5')->assertSeeHtml('data-tone="green"')
+        ->assertSet('step', 2)->assertSee('2/4')->assertSeeHtml('data-tone="green"')
         ->assertDontSee('รอบเรือขากลับ');
 
-    $c->call('back')->assertSet('step', 2)->assertSet('outTripId', $t->id);
+    $c->call('back')->assertSet('step', 1)->assertSet('outTripId', $t->id)->assertSee('1/4');
 });
 
 it('หน้าสรุปใช้ปุ่มชำระเงินแยก node จากปุ่มถัดไป และปิดปุ่มระหว่างส่ง', function () {
     $c = atStep2(['tripType' => 'oneway'])->set('outDate', '2026-12-06')
-        ->call('pickOutbound', tripAt(koodRoute(), '2026-12-06 11:00')->id)->call('next')->assertSet('step', 4)
+        ->call('pickOutbound', tripAt(koodRoute(), '2026-12-06 11:00')->id)->call('next')->assertSet('step', 2)
         // ขั้นข้อมูลผู้จองครบ 6 หน้าย่อยแล้วจึงถึงหน้าพักของขั้นสรุป
         ->set('contactName', 'ทดสอบ')->set('contactPhone', '0812345678')->set('emergencyPhone', '0898765432')->call('next')
         ->set('contactEmail', 'a@example.test')->set('arrivalBy', 'car')->call('next')
         ->call('next')->set('pet', 'no')->call('next')->call('next')->call('next')
-        ->assertHasNoErrors()->assertSet('step', 5);
+        ->assertHasNoErrors()->assertSet('step', 3);
 
     // wire:key ต่างจากปุ่มถัดไป เพื่อให้ Livewire เปลี่ยน node ไม่ใช้สถานะของปุ่มเดิมต่อ
     expect($c->html())->toMatch('/<button type="button"(?:[^>"]|"[^"]*")*wire:key="nav-pay"(?:[^>"]|"[^"]*")*x-on:click="[^"]*\$wire\.pay\(\)[^"]*"(?:[^>"]|"[^"]*")*wire:loading\.attr="disabled"/')
@@ -255,13 +244,13 @@ it('หน้าสรุปใช้ปุ่มชำระเงินแย�
 
 // ---------- ขั้น 3: วันที่และรอบขากลับ ----------
 
-/** ไปถึงขั้น 3 โดยเลือกขาไปรอบ $time ของวันที่ $date */
+/** เลือกขาไปรอบ $time ของวันที่ $date แล้ว (ส่วนขากลับแสดงในหน้าเดียวกัน) */
 function atStep3(string $date = '2026-12-06', string $time = '11:00', array $set = [])
 {
     $c = atStep2($set)->set('outDate', $date)
         ->call('pickOutbound', tripAt(koodRoute(), "$date $time")->id);
 
-    return $c->call('next')->assertHasNoErrors()->assertSet('step', 3);
+    return $c->assertHasNoErrors()->assertSet('step', 1);
 }
 
 function koodBack(): Route
@@ -269,15 +258,15 @@ function koodBack(): Route
     return Route::where('origin_port_id', pid('ท่าเรือเกาะกูด'))->where('destination_port_id', pid('ท่าเรือตราด'))->first();
 }
 
-it('ขั้น 3 แสดงรอบขากลับจริงของเส้นทางขากลับ วันกลับเริ่มต้นเท่ากับวันไปและห้ามเลือกก่อนวันไป', function () {
-    atStep3()->assertSee('3/6')->assertSeeHtml('data-tone="green"')
+it('ส่วนขากลับ แสดงรอบขากลับจริงของเส้นทางขากลับ วันกลับเริ่มต้นเท่ากับวันไปและห้ามเลือกก่อนวันไป', function () {
+    atStep3()->assertSee('1/4')->assertSeeHtml('data-tone="green"')
         ->assertSet('retDate', '2026-12-06')->assertSeeHtml('min="2026-12-06"')
         ->assertSee('รอบเรือขากลับ (3 รอบต่อวัน)')->assertSeeInOrder(['10:00', '13:00', '16:00']);
 });
 
 it('วันกลับก่อนวันไปถูกปฏิเสธ', function () {
     atStep3()->set('retDate', '2026-12-05')->call('next')
-        ->assertHasErrors(['retDate'])->assertSee('วันกลับต้องไม่ก่อนวันไป')->assertSet('step', 3);
+        ->assertHasErrors(['retDate'])->assertSee('วันกลับต้องไม่ก่อนวันไป')->assertSet('step', 1);
 });
 
 it('วันเดียวกัน: รอบกลับที่ออกก่อนเรือขาไปถึงเกาะแสดงว่าไม่ทันและเลือกไม่ได้', function () {
@@ -288,14 +277,14 @@ it('วันเดียวกัน: รอบกลับที่ออก�
     atStep3()->assertSee('ไม่ทันเรือขาไป')
         ->call('pickReturn', $early->id)->assertHasErrors(['retTripId'])->assertSee('รอบกลับต้องออกหลังเรือขาไปถึงเกาะ')->assertSet('retTripId', null)
         ->call('pickReturn', $ok->id)->assertHasNoErrors()->assertSet('retTripId', $ok->id)
-        ->call('next')->assertHasNoErrors()->assertSet('step', 4)->assertSee('ขั้นที่ 4 จาก 6');
+        ->call('next')->assertHasNoErrors()->assertSet('step', 2)->assertSee('2/4');
 });
 
 it('วันกลับหลังวันไป เลือกรอบเช้าได้ตามปกติ', function () {
     $t = tripAt(koodBack(), '2026-12-08 10:00');
 
     atStep3()->set('retDate', '2026-12-08')->assertDontSee('ไม่ทันเรือขาไป')
-        ->call('pickReturn', $t->id)->assertHasNoErrors()->call('next')->assertSet('step', 4);
+        ->call('pickReturn', $t->id)->assertHasNoErrors()->call('next')->assertSet('step', 2);
 });
 
 it('ขากลับใช้เส้นทางที่เลือกเองได้ (ไปเกาะกูด กลับจากเกาะหมากเข้าแหลมงอบ)', function () {
@@ -307,7 +296,7 @@ it('ขากลับใช้เส้นทางที่เลือกเ�
         ->call('pickReturn', $t->id)->assertHasNoErrors()->assertSet('retTripId', $t->id);
 });
 
-it('ขั้น 3 ต้องเลือกรอบก่อนไปต่อ และรอบเต็มเลือกไม่ได้', function () {
+it('ขากลับ ต้องเลือกรอบก่อนไปต่อ และรอบเต็มเลือกไม่ได้', function () {
     $full = tripAt(koodBack(), '2026-12-06 16:00');
     $full->update(['seats_taken' => $full->capacity]);
 
@@ -315,23 +304,23 @@ it('ขั้น 3 ต้องเลือกรอบก่อนไปต่�
         ->call('pickReturn', $full->id)->assertHasErrors(['retTripId'])->assertSet('retTripId', null);
 });
 
-it('ย้อนจากขั้น 3 ไปเปลี่ยนรอบขาไปให้ช้าลง รอบกลับที่ไม่ทันแล้วถูกล้าง ส่วนรอบที่ยังทันคงไว้', function () {
+it('เปลี่ยนรอบขาไปให้ช้าลงให้ช้าลง รอบกลับที่ไม่ทันแล้วถูกล้าง ส่วนรอบที่ยังทันคงไว้', function () {
     $ret13 = tripAt(koodBack(), '2026-12-06 13:00');
     $ret16 = tripAt(koodBack(), '2026-12-06 16:00');
 
-    $c = atStep3()->call('pickReturn', $ret13->id)->call('back')->assertSet('step', 2)
+    $c = atStep3()->call('pickReturn', $ret13->id)
         ->call('pickOutbound', tripAt(koodRoute(), '2026-12-06 14:00')->id) // ถึงเกาะ 15:10
         ->assertSet('retTripId', null)
-        ->call('next')->call('pickReturn', $ret16->id)->call('back')
+        ->call('pickReturn', $ret16->id)
         ->call('pickOutbound', tripAt(koodRoute(), '2026-12-06 08:00')->id)
         ->assertSet('retTripId', $ret16->id);
 });
 
-it('ย้อนจากขั้นถัดไปกลับมาขั้น 3 แล้วค่าขากลับไม่หาย', function () {
+it('ย้อนจากขั้นข้อมูลผู้จองกลับมาหน้าเลือกรอบ แล้วค่าขากลับไม่หาย', function () {
     $t = tripAt(koodBack(), '2026-12-07 13:00');
 
-    atStep3()->set('retDate', '2026-12-07')->call('pickReturn', $t->id)->call('next')->assertSet('step', 4)
-        ->call('back')->assertSet('step', 3)->assertSet('retDate', '2026-12-07')->assertSet('retTripId', $t->id);
+    atStep3()->set('retDate', '2026-12-07')->call('pickReturn', $t->id)->call('next')->assertSet('step', 2)
+        ->call('back')->assertSet('step', 1)->assertSet('retDate', '2026-12-07')->assertSet('retTripId', $t->id);
 });
 
 // ---------- เวลาไทย ----------

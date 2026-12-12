@@ -17,7 +17,7 @@ beforeEach(function () {
 });
 
 /** ส่งคำขอ Livewire update แบบเดียวกับเบราว์เซอร์ จาก snapshot ในหน้าที่เปิดมา คืนข้อมูล state หลังเรียกเมธอด */
-function prodLivewireCall($test, string $pageHtml, string $method): array
+function prodLivewireCall($test, string $pageHtml, string|array $method): array
 {
     expect(preg_match('/wire:snapshot="([^"]+)"/', $pageHtml, $m))->toBe(1);
 
@@ -26,7 +26,11 @@ function prodLivewireCall($test, string $pageHtml, string $method): array
         'components' => [[
             'snapshot' => htmlspecialchars_decode($m[1], ENT_QUOTES),
             'updates' => (object) [],
-            'calls' => [['path' => '', 'method' => $method, 'params' => []]],
+            // string = เมธอดเดียวไม่มีพารามิเตอร์, array = รายการ [เมธอด, พารามิเตอร์] เรียกต่อกันในคำขอเดียว
+            'calls' => array_map(
+                fn ($call) => ['path' => '', 'method' => $call[0], 'params' => $call[1]],
+                is_string($method) ? [[$method, []]] : $method,
+            ),
         ]],
     ], ['X-Livewire' => 'true'])->assertOk();
 
@@ -36,15 +40,22 @@ function prodLivewireCall($test, string $pageHtml, string $method): array
 it('production: เปิด /reserve ได้', function () {
     app()->detectEnvironment(fn () => 'production');
 
-    $this->get(reserveUrl())->assertOk()->assertSee('เลือกข้อมูลเรือ');
+    $this->get(reserveUrl())->assertOk()->assertSee('เลือกรอบเรือ');
     $this->get('/reserve')->assertRedirect(route('home')); // ไม่มีค่าค้นหา = กลับหน้าแรก
 });
 
-it('production: คำขอ Livewire ของ wizard ทำงาน (กดถัดไปจากขั้น 1 ไปขั้น 2)', function () {
+it('production: คำขอ Livewire ของ wizard ทำงาน (เลือกรอบแล้วกดถัดไปจากขั้น 1 ไปขั้น 2)', function () {
     app()->detectEnvironment(fn () => 'production');
     $html = $this->get(reserveUrl())->assertOk()->getContent();
 
-    expect(prodLivewireCall($this, $html, 'next')['step'])->toBe(2);
+    // ค่าค้นหาของ reserveUrl(): เส้นทางขาไปแรก เที่ยวเดียว วันนี้ ผู้ใหญ่ 1 คน
+    $options = app(\App\Services\WizardOptions::class);
+    $port = $options->originPorts()->first();
+    $route = $options->outboundRoute($port->id, $options->islandsFrom($port->id)->first()->id);
+    $trip = \App\Models\Trip::where('route_id', $route->id)->where('departs_at', '>', now())
+        ->whereDate('departs_at', today()->toDateString())->orderBy('departs_at')->firstOrFail();
+
+    expect(prodLivewireCall($this, $html, [['pickOutbound', [$trip->id]], ['next', []]])['step'])->toBe(2);
 });
 
 it('นอก local: หน้าคู่มือคอมโพเนนต์สำหรับพัฒนายังปิด', function (string $env) {

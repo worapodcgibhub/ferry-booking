@@ -48,17 +48,17 @@ function smRetTrip(): Trip
 /** เดินทั้ง flow จนถึงหน้าสรุป: ผู้ใหญ่ 2 + เด็ก 8 ขวบ 1 คน */
 function smAtSummary(string $type = 'oneway')
 {
-    $c = Livewire::test(Wizard::class)->set('tripType', $type)->call('next')
-        ->set('outDate', '2026-12-06')->call('pickOutbound', smOutTrip()->id)->call('next');
+    $c = Livewire::test(Wizard::class)->set('tripType', $type)
+        ->set('outDate', '2026-12-06')->call('pickOutbound', smOutTrip()->id);
     if ($type === 'round') {
-        $c->set('retDate', '2026-12-07')->call('pickReturn', smRetTrip()->id)->call('next');
+        $c->set('retDate', '2026-12-07')->call('pickReturn', smRetTrip()->id);
     }
-    $c->set('contactName', 'สมชาย ใจดี')->set('contactPhone', '081-234-5678')->set('emergencyPhone', '089-765-4321')->call('next')
+    $c->call('next')->set('contactName', 'สมชาย ใจดี')->set('contactPhone', '081-234-5678')->set('emergencyPhone', '089-765-4321')->call('next')
         ->set('contactEmail', 'somchai@example.com')->set('arrivalBy', 'car')->call('next')
         ->set('adults', 2)->set('totalPax', 3)->set('childAges', [8])->call('next')
         ->call('next')->set('dropoffPlace', 'บ้านริมหาด')->call('next')->call('next');
 
-    return $c->assertHasNoErrors()->assertSet('step', 5);
+    return $c->assertHasNoErrors()->assertSet('step', 3);
 }
 
 // ---------- A1 ตัวนับเวลาให้กดชำระเงิน ----------
@@ -147,19 +147,19 @@ it('ไป-กลับ: กดชำระเงินแล้วได้ก�
 
 it('แก้อายุเด็กเป็นค่าที่ผิดหลังเข้าหน้าสรุป: ไม่สร้างการจอง และพากลับไปหน้าที่ต้องแก้', function (array $ages) {
     smAtSummary()->set('childAges', $ages)->call('pay')
-        ->assertNoRedirect()->assertSet('step', 4)->assertSet('sub', 3)->assertHasErrors('childAges.0');
+        ->assertNoRedirect()->assertSet('step', 2)->assertSet('sub', 3)->assertHasErrors('childAges.0');
     expect(Booking::count())->toBe(0);
 })->with([[[-1]], [['abc']], [[null]], [[99]]]);
 
 it('เพิ่มจำนวนเด็กหลังเข้าหน้าสรุป (ไม่มีอายุ): ไม่สร้างการจอง', function () {
     smAtSummary()->set('children', 2)->call('pay')
-        ->assertNoRedirect()->assertSet('step', 4)->assertSet('sub', 3)->assertHasErrors('childAges.1');
+        ->assertNoRedirect()->assertSet('step', 2)->assertSet('sub', 3)->assertHasErrors('childAges.1');
     expect(Booking::count())->toBe(0);
 });
 
 it('ข้อมูลเปลี่ยนหลังตรวจสอบ (แม้จะถูกรูปแบบ): หยุดและให้ตรวจสอบใหม่ก่อน กดอีกครั้งจึงจองตามข้อมูลใหม่', function () {
     $c = smAtSummary()->set('childAges', [3])->set('contactName', 'คนอื่น')->call('pay')
-        ->assertNoRedirect()->assertSet('step', 5)->assertSee('ข้อมูลการจองมีการเปลี่ยนแปลง');
+        ->assertNoRedirect()->assertSet('step', 3)->assertSee('ข้อมูลการจองมีการเปลี่ยนแปลง');
     expect(Booking::count())->toBe(0);
 
     $c->call('pay');
@@ -171,7 +171,7 @@ it('ราคาเปลี่ยนระหว่างอยู่หน้�
     $old = $c->get('shownTotal');
     smOutTrip()->update(['price' => smOutTrip()->price + 100]);
 
-    $c->call('pay')->assertNoRedirect()->assertSet('step', 5)
+    $c->call('pay')->assertNoRedirect()->assertSet('step', 3)
         ->assertSee('ราคาเปลี่ยนจาก '.number_format($old).' บาท เป็น '.number_format($old + 300).' บาท')
         ->assertSet('shownTotal', $old + 300);
     expect(Booking::count())->toBe(0);
@@ -184,7 +184,7 @@ it('ที่นั่งไม่พอตอนกดชำระเงิน:
     $c = smAtSummary();
     smOutTrip()->update(['seats_taken' => smOutTrip()->capacity - 2]);
 
-    $c->call('pay')->assertNoRedirect()->assertSet('step', 2)->assertSet('outTripId', null)
+    $c->call('pay')->assertNoRedirect()->assertSet('step', 1)->assertSet('outTripId', null)
         ->assertSee('ที่นั่งไม่พอ')->assertSet('contactName', 'สมชาย ใจดี')->assertSet('childAges', [8]);
     expect(Booking::count())->toBe(0);
 });
@@ -276,7 +276,7 @@ it('ต่อเวลา: ที่นั่งและราคายัง�
     $c = smAtSummary();
     $this->travel(6)->minutes();
 
-    $c->call('extend')->assertSet('step', 5)->assertSet('summaryStartedAt', now()->getTimestamp())
+    $c->call('extend')->assertSet('step', 3)->assertSet('summaryStartedAt', now()->getTimestamp())
         ->assertSeeHtml('data-seconds="300"')->assertDontSee('หมดเวลากดชำระเงิน');
     $c->call('pay');
     expect(Booking::count())->toBe(1);
@@ -287,7 +287,7 @@ it('ต่อเวลา: ที่นั่งไม่พอแล้ว แ�
     $this->travel(6)->minutes();
     smOutTrip()->update(['seats_taken' => smOutTrip()->capacity - 1]);
 
-    $c->call('extend')->assertSet('step', 2)->assertSet('outTripId', null)->assertSee('ที่นั่งไม่พอ')
+    $c->call('extend')->assertSet('step', 1)->assertSet('outTripId', null)->assertSee('ที่นั่งไม่พอ')
         ->assertSet('contactName', 'สมชาย ใจดี')->assertSet('childAges', [8]);
     expect(Booking::count())->toBe(0);
 });
@@ -298,7 +298,7 @@ it('ต่อเวลา: ราคาเปลี่ยน แจ้งรา�
     $this->travel(6)->minutes();
     smOutTrip()->update(['price' => smOutTrip()->price - 50]);
 
-    $c->call('extend')->assertSet('step', 5)->assertSet('shownTotal', $old - 150)
+    $c->call('extend')->assertSet('step', 3)->assertSet('shownTotal', $old - 150)
         ->assertSee('ราคาเปลี่ยนจาก '.number_format($old).' บาท เป็น '.number_format($old - 150).' บาท')
         ->assertSeeHtml('data-seconds="300"');
     expect(Booking::count())->toBe(0);
@@ -313,23 +313,23 @@ it('ย้อนกลับจากหน้าสรุป: ไปหน้�
     $c = smAtSummary();
     $this->travel(3)->minutes();
 
-    $c->call('back')->assertSet('step', 4)->assertSet('sub', 6)
+    $c->call('back')->assertSet('step', 2)->assertSet('sub', 6)
         ->assertSet('contactName', 'สมชาย ใจดี')->assertSet('childAges', [8])->assertSet('dropoffPlace', 'บ้านริมหาด');
-    $c->call('next')->assertSet('step', 5)->assertSet('summaryStartedAt', now()->getTimestamp())->assertSeeHtml('data-seconds="300"');
+    $c->call('next')->assertSet('step', 3)->assertSet('summaryStartedAt', now()->getTimestamp())->assertSeeHtml('data-seconds="300"');
 });
 
 it('ลิงก์แก้ไขต่อหมวดพาไปหน้าที่ถูกต้อง ข้อมูลไม่หาย', function (string $section, int $step, int $sub) {
     $html = smAtSummary('round')->call('edit', $section)->assertSet('step', $step)
         ->assertSet('contactName', 'สมชาย ใจดี')->assertSet('childAges', [8])
         ->assertSet('outTripId', smOutTrip()->id)->assertSet('retTripId', smRetTrip()->id);
-    if ($step === 4) {
+    if ($step === 2) {
         $html->assertSet('sub', $sub);
     }
 })->with([
-    'เที่ยวเรือ' => ['trips', 2, 0],
-    'ผู้จอง' => ['booker', 4, 1],
-    'ผู้โดยสาร' => ['passengers', 4, 3],
-    'ที่พัก' => ['stay', 4, 5],
+    'เที่ยวเรือ' => ['trips', 1, 0],
+    'ผู้จอง' => ['booker', 2, 1],
+    'ผู้โดยสาร' => ['passengers', 2, 3],
+    'ที่พัก' => ['stay', 2, 5],
 ]);
 
 it('หน้าสรุปมีลิงก์แก้ไขครบทุกหมวด', function () {
@@ -345,14 +345,14 @@ it('แก้ไขจำนวนผู้โดยสารแล้วกด�
     $this->travel(2)->minutes();
 
     $c->call('edit', 'passengers')->set('childAges', [1])->call('next')->call('next')->call('next')->call('next')
-        ->assertSet('step', 5)->assertSet('summaryStartedAt', now()->getTimestamp());
+        ->assertSet('step', 3)->assertSet('summaryStartedAt', now()->getTimestamp());
     expect($c->get('shownTotal'))->toBeLessThan($old);
     $c->call('pay');
     expect(Booking::sole()->child_ages)->toBe([1]);
 });
 
 it('หมวดที่ไม่มีอยู่จริงหรือเรียกนอกหน้าสรุป: ไม่เปลี่ยนหน้า', function () {
-    smAtSummary()->call('edit', 'xyz')->assertSet('step', 5);
+    smAtSummary()->call('edit', 'xyz')->assertSet('step', 3);
     Livewire::test(Wizard::class)->call('edit', 'booker')->assertSet('step', 1);
 });
 
@@ -364,17 +364,17 @@ function smTrip(string $from, string $to, string $departs): Trip
 }
 
 it('เดินตามปกติไม่เห็นปุ่มกลับไปหน้าสรุปในทุกขั้น', function () {
-    $c = Livewire::test(Wizard::class)->assertDontSeeHtml('wire:click="backToSummary"')->call('next')
-        ->assertDontSeeHtml('wire:click="backToSummary"')
-        ->set('outDate', '2026-12-06')->call('pickOutbound', smOutTrip()->id)->call('next')
+    $c = Livewire::test(Wizard::class)->assertDontSeeHtml('wire:click="backToSummary"')
+        ->set('outDate', '2026-12-06')->call('pickOutbound', smOutTrip()->id)
+        ->assertDontSeeHtml('wire:click="backToSummary"')->call('next')
         ->assertDontSeeHtml('wire:click="backToSummary"');
     // ย้อนกลับจากหน้าสรุป (ไม่ใช่กดแก้ไข) ก็ไม่ถือว่ามาจากการแก้ไข
-    smAtSummary()->call('back')->assertSet('step', 4)->assertDontSeeHtml('wire:click="backToSummary"');
+    smAtSummary()->call('back')->assertSet('step', 2)->assertDontSeeHtml('wire:click="backToSummary"');
 });
 
 it('กดแก้ไขแล้วเห็นปุ่มกลับไปหน้าสรุปทุกหมวด และเรียก backToSummary ตรงๆ โดยไม่ได้มาจากการแก้ไขไม่มีผล', function (string $section) {
     smAtSummary('round')->call('edit', $section)->assertSeeHtml('wire:click="backToSummary"')->assertSee('กลับไปหน้าสรุป');
-    smAtSummary()->call('back')->call('backToSummary')->assertSet('step', 4)->assertSet('sub', 6);
+    smAtSummary()->call('back')->call('backToSummary')->assertSet('step', 2)->assertSet('sub', 6);
 })->with(['trips', 'booker', 'passengers', 'stay']);
 
 it('กลับไปหน้าสรุปเมื่อข้อมูลครบ: เข้าหน้าสรุป เริ่มนับใหม่ ปุ่มหายไป', function () {
@@ -382,7 +382,7 @@ it('กลับไปหน้าสรุปเมื่อข้อมูล�
     $this->travel(3)->minutes();
 
     $c->call('edit', 'stay')->set('dropoffPlace', 'โรงแรมใหม่')->call('backToSummary')
-        ->assertSet('step', 5)->assertSet('summaryStartedAt', now()->getTimestamp())->assertSeeHtml('data-seconds="300"')
+        ->assertSet('step', 3)->assertSet('summaryStartedAt', now()->getTimestamp())->assertSeeHtml('data-seconds="300"')
         ->assertSee('โรงแรมใหม่')->assertDontSeeHtml('wire:click="backToSummary"');
     $c->call('pay');
     expect(Booking::sole()->dropoff_place)->toBe('โรงแรมใหม่');
@@ -390,7 +390,7 @@ it('กลับไปหน้าสรุปเมื่อข้อมูล�
 
 it('แก้ข้อมูลให้ผิดแล้วกดกลับไปหน้าสรุป: ถูกส่งไปหน้านั้นพร้อม error ไม่เข้าหน้าสรุป', function (string $section, string $field, mixed $value, int $sub) {
     smAtSummary()->call('edit', $section)->set($field, $value)->call('backToSummary')
-        ->assertSet('step', 4)->assertSet('sub', $sub)->assertHasErrors($field)
+        ->assertSet('step', 2)->assertSet('sub', $sub)->assertHasErrors($field)
         ->assertSeeHtml('wire:click="backToSummary"');
     expect(Booking::count())->toBe(0);
 })->with([
@@ -405,7 +405,7 @@ it('แก้จำนวนผู้โดยสารแล้วกลับ�
     $old = $c->get('shownTotal');
     $oldHash = $c->get('confirmedHash');
 
-    $c->call('edit', 'passengers')->set('totalPax', 4)->set('childAges', [8, 9])->call('backToSummary')->assertSet('step', 5);
+    $c->call('edit', 'passengers')->set('totalPax', 4)->set('childAges', [8, 9])->call('backToSummary')->assertSet('step', 3);
     expect($c->get('shownTotal'))->toBeGreaterThan($old)->and($c->get('confirmedHash'))->not->toBe($oldHash);
     $c->assertSeeHtml('data-total="'.$c->get('shownTotal').'"');
 
@@ -418,7 +418,7 @@ it('กลับไปหน้าสรุปไม่ข้ามการต�
     smOutTrip()->update(['seats_taken' => smOutTrip()->capacity - 3]); // เหลือ 3 ที่ พอสำหรับ 3 คนเดิม
 
     $c->call('edit', 'passengers')->set('totalPax', 4)->set('childAges', [8, 9])->call('backToSummary')
-        ->assertSet('step', 2)->assertSet('outTripId', null)->assertSee('ที่นั่งไม่พอ')->assertNotSet('step', 5);
+        ->assertSet('step', 1)->assertSet('outTripId', null)->assertSee('ที่นั่งไม่พอ')->assertNotSet('step', 3);
     expect(Booking::count())->toBe(0);
 });
 
@@ -427,15 +427,15 @@ it('กลับไปหน้าสรุปไม่ข้ามการต�
 /** ไป-กลับวันเดียว: ขาไป 6 ธ.ค. 11:00 (ถึง 12:10) ขากลับ 6 ธ.ค. 13:00 */
 function smSameDayRound()
 {
-    $c = Livewire::test(Wizard::class)->call('next')
-        ->set('outDate', '2026-12-06')->call('pickOutbound', smOutTrip()->id)->call('next')
+    $c = Livewire::test(Wizard::class)
+        ->set('outDate', '2026-12-06')->call('pickOutbound', smOutTrip()->id)
         ->set('retDate', '2026-12-06')->call('pickReturn', smTrip('ท่าเรือเกาะกูด', 'ท่าเรือตราด', '2026-12-06 13:00:00')->id)->call('next')
         ->set('contactName', 'สมชาย ใจดี')->set('contactPhone', '081-234-5678')->set('emergencyPhone', '089-765-4321')->call('next')
         ->set('contactEmail', 'somchai@example.com')->set('arrivalBy', 'car')->call('next')
         ->set('adults', 2)->set('totalPax', 3)->set('childAges', [8])->call('next')
         ->call('next')->call('next')->call('next');
 
-    return $c->assertHasNoErrors()->assertSet('step', 5);
+    return $c->assertHasNoErrors()->assertSet('step', 3);
 }
 
 it('ไป-กลับ: แก้รอบขาไปให้ถึงเกาะหลังรอบขากลับออก แล้วกดกลับไปหน้าสรุป: ไปหน้าเลือกขากลับพร้อมข้อความไทย', function () {
@@ -443,7 +443,7 @@ it('ไป-กลับ: แก้รอบขาไปให้ถึงเก�
         ->call('pickOutbound', smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-06 14:00:00')->id)
         ->call('backToSummary');
 
-    $c->assertSet('step', 3)->assertSet('retTripId', null)->assertNotSet('step', 5)
+    $c->assertSet('step', 1)->assertSet('retTripId', null)->assertNotSet('step', 3)
         ->assertSee('รอบขากลับเดิม (13:00 น.) ออกก่อนเรือขาไปรอบใหม่ถึงเกาะ กรุณาเลือกรอบขากลับใหม่');
     expect(Booking::count())->toBe(0);
 });
@@ -453,7 +453,7 @@ it('ไป-กลับ: แก้วันไปให้ช้ากว่า�
         ->call('pickOutbound', smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-08 11:00:00')->id)
         ->call('backToSummary');
 
-    $c->assertSet('step', 3)->assertSet('retTripId', null)->assertSet('retDate', '2026-12-08')
+    $c->assertSet('step', 1)->assertSet('retTripId', null)->assertSet('retDate', '2026-12-08')
         ->assertSee('วันกลับเดิมอยู่ก่อนวันไปที่แก้ใหม่ จึงเลื่อนวันกลับเป็น 8 ธ.ค. 2569 กรุณาเลือกรอบขากลับใหม่');
     expect(Booking::count())->toBe(0);
 });
@@ -462,7 +462,7 @@ it('ไป-กลับ: ที่นั่งขากลับไม่พอ�
     $c = smAtSummary('round')->call('edit', 'booker');
     smRetTrip()->update(['seats_taken' => smRetTrip()->capacity - 2]);
 
-    $c->call('backToSummary')->assertSet('step', 3)->assertSet('retTripId', null)
+    $c->call('backToSummary')->assertSet('step', 1)->assertSet('retTripId', null)
         ->assertSee('ที่นั่งไม่พอ: รอบขากลับ 13:00 น. เหลือ 2 ที่ แต่มีผู้โดยสาร 3 คน กรุณาเลือกรอบอื่น');
     expect(Booking::count())->toBe(0);
 });
@@ -471,15 +471,15 @@ it('ไป-กลับ: รอบขากลับที่เลือกไ�
     $c = smAtSummary('round')->call('edit', 'stay');
     smRetTrip()->update(['status' => 'closed']);
 
-    $c->call('backToSummary')->assertSet('step', 3)->assertSet('retTripId', null)->assertSee('รอบนี้เต็มหรือปิดจองแล้ว');
+    $c->call('backToSummary')->assertSet('step', 1)->assertSet('retTripId', null)->assertSee('รอบนี้เต็มหรือปิดจองแล้ว');
 });
 
 it('ไป-กลับ: เลือกขากลับใหม่แล้วกลับไปหน้าสรุปได้ (ปุ่มยังอยู่ระหว่างแก้)', function () {
     $c = smSameDayRound()->call('edit', 'trips')
         ->call('pickOutbound', smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-06 14:00:00')->id)
-        ->call('backToSummary')->assertSet('step', 3)->assertSeeHtml('wire:click="backToSummary"')
+        ->call('backToSummary')->assertSet('step', 1)->assertSeeHtml('wire:click="backToSummary"')
         ->call('pickReturn', smTrip('ท่าเรือเกาะกูด', 'ท่าเรือตราด', '2026-12-06 16:00:00')->id)
-        ->call('backToSummary')->assertSet('step', 5);
+        ->call('backToSummary')->assertSet('step', 3);
     $c->call('pay');
     expect(Booking::sole()->legs->pluck('trip_id')->all())->toBe([
         smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-06 14:00:00')->id,
@@ -495,12 +495,12 @@ it('ผู้โดยสารแสดงเป็น "ผู้ใหญ่ |
 
 it('ไม่มีเด็ก: แถวเด็กแสดง "ไม่มี"', function () {
     $c = smAtSummary()->call('edit', 'passengers')->set('totalPax', 2)->call('next')->call('next')->call('next')->call('next')
-        ->assertSet('step', 5)->assertSeeHtml('data-pax="children">ไม่มี<');
+        ->assertSet('step', 3)->assertSeeHtml('data-pax="children">ไม่มี<');
 });
 
 it('อีเมลในข้อมูลผู้จองตัดบรรทัดหลัง @ ก่อน (ไม่ตัดกลางคำ) ทั้งอีเมลสั้นและยาว', function (string $email, string $html) {
     smAtSummary()->call('edit', 'booker')->call('next')->set('contactEmail', $email)->call('backToSummary')
-        ->assertSet('step', 5)
+        ->assertSet('step', 3)
         // แถวอีเมล wrap ได้ และค่ากว้างตามเนื้อหา (flex-auto): ไม่พอข้างป้ายก็ขึ้นบรรทัดใหม่ทั้งค่า (ตรวจในเบราว์เซอร์จริงแล้ว)
         ->assertSeeHtml('<div class="flex gap-3 px-4 py-2.5 flex-wrap gap-y-0.5">')
         ->assertSeeHtml('<dd class="min-w-0 break-words font-semibold flex-auto" data-email>'.$html.'</dd>');
@@ -595,20 +595,20 @@ it('BookingService ปฏิเสธเรื่องที่นั่งข�
         ->assertSee('รอบเรือที่นั่งไม่เพียงพอหรือปิดจองแล้ว')->assertSeeHtml('role="alert"')
         ->assertSet('contactName', 'สมชาย ใจดี')->assertSet('childAges', [8]);
     expect(Booking::count())->toBe(0);
-})->with([['outbound', 2, 'outTripId'], ['return', 3, 'retTripId']]);
+})->with([['outbound', 1, 'outTripId'], ['return', 1, 'retTripId']]);
 
 it('BookingService ปฏิเสธเรื่องอื่น: อยู่หน้าสรุป แสดงข้อความไทยในกล่องแจ้งเตือน', function () {
     $c = smAtSummary();
     $this->partialMock(BookingService::class)->shouldReceive('create')->andThrow(new BookingException('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร'));
 
-    $c->call('pay')->assertNoRedirect()->assertSet('step', 5)
+    $c->call('pay')->assertNoRedirect()->assertSet('step', 3)
         ->assertSee('จองไม่สำเร็จ')->assertSee('จำนวนเด็กมากกว่าจำนวนผู้โดยสาร')->assertSeeHtml('role="alert"');
     expect(Booking::count())->toBe(0);
 });
 
 it('เข้าหน้าสรุปจากหน้าย่อย 6/6 ตรวจข้อมูลทุกหน้าซ้ำ ข้อมูลที่ถูกแก้ให้ผิดจะถูกพากลับไปแก้', function () {
     smAtSummary()->call('back')->set('contactEmail', 'not-an-email')->call('next')
-        ->assertSet('step', 4)->assertSet('sub', 2)->assertHasErrors('contactEmail');
+        ->assertSet('step', 2)->assertSet('sub', 2)->assertHasErrors('contactEmail');
 });
 
 // ---------- 6.2 (1) กดซ้ำ / สองแท็บ ตอนที่นั่งเหลือน้อย: การจองของตัวเองต้องไม่ทำให้ขึ้นว่าเต็ม ----------
@@ -729,7 +729,7 @@ it('ราคาเปลี่ยนหลัง wizard เทียบแล�
     $this->travel(2)->minutes();
     smRaisePriceBeforeTransaction(100);
 
-    $c->call('pay')->assertNoRedirect()->assertSet('step', 5)->assertSet('shownTotal', $old + 300)
+    $c->call('pay')->assertNoRedirect()->assertSet('step', 3)->assertSet('shownTotal', $old + 300)
         ->assertSet('summaryStartedAt', now()->getTimestamp())
         ->assertSee('ราคาเปลี่ยนจาก '.number_format($old).' บาท เป็น '.number_format($old + 300).' บาท');
     expect(smAlertVariant($c->html(), 'ราคาเปลี่ยนจาก'))->toBe('warning')
@@ -787,13 +787,13 @@ function smClashed()
 it('เปลี่ยนขาไปกลับเป็นรอบที่ทันขากลับเดิม: ข้อความเหตุผลเดิมหายไป', function () {
     $c = smClashed()->call('pickOutbound', smOutTrip()->id)->assertSet('retResetReason', null);
 
-    $c->call('next')->assertSet('step', 3)->call('next')->assertHasErrors('retTripId')
+    $c->call('next')->assertSet('step', 1)->assertHasErrors('retTripId')
         ->assertSee('กรุณาเลือกรอบเรือขากลับ')->assertDontSee('รอบขากลับเดิม');
 });
 
 it('ขาไปรอบใหม่ยังไม่ทันขากลับเดิม: ข้อความเหตุผลยังอยู่', function () {
     smClashed()->call('pickOutbound', smTrip('ท่าเรือตราด', 'ท่าเรือเกาะกูด', '2026-12-06 14:00:00')->id)
-        ->call('next')->call('next')->assertSee('รอบขากลับเดิม (13:00 น.)');
+        ->call('next')->assertSee('รอบขากลับเดิม (13:00 น.)');
 });
 
 it('เปลี่ยนเส้นทางขากลับ: ข้อความเหตุผลของรอบขากลับเดิมหายไป', function () {
@@ -824,17 +824,17 @@ it('ที่นั่งไม่พอตอนกดชำระเงิน�
     }
     smOutTrip()->update(['seats_taken' => smOutTrip()->capacity - 1]);
 
-    $c->call($action)->assertSet('step', 2)->assertSeeHtml('wire:click="backToSummary"')
+    $c->call($action)->assertSet('step', 1)->assertSeeHtml('wire:click="backToSummary"')
         ->call('pickOutbound', smOtherOutTrip()->id)->call('backToSummary')
-        ->assertHasNoErrors()->assertSet('step', 5)->assertSet('editing', false)->assertSet('summaryStartedAt', now()->getTimestamp());
+        ->assertHasNoErrors()->assertSet('step', 3)->assertSet('editing', false)->assertSet('summaryStartedAt', now()->getTimestamp());
     $c->call('pay');
     expect(Booking::sole()->legs->first()->trip_id)->toBe(smOtherOutTrip()->id);
 })->with(['pay', 'extend']);
 
 it('ข้อมูลไม่ผ่านตอนกดชำระเงิน: มีปุ่มกลับไปหน้าสรุป', function () {
     smAtSummary()->set('contactEmail', 'not-an-email')->call('pay')
-        ->assertSet('step', 4)->assertSet('sub', 2)->assertSeeHtml('wire:click="backToSummary"')
-        ->set('contactEmail', 'new@example.com')->call('backToSummary')->assertSet('step', 5);
+        ->assertSet('step', 2)->assertSet('sub', 2)->assertSeeHtml('wire:click="backToSummary"')
+        ->set('contactEmail', 'new@example.com')->call('backToSummary')->assertSet('step', 3);
 });
 
 it('BookingService ปฏิเสธเรื่องที่นั่งในธุรกรรม: ถูกส่งไปเลือกรอบพร้อมปุ่มกลับไปหน้าสรุป', function () {
@@ -847,7 +847,7 @@ it('BookingService ปฏิเสธเรื่องที่นั่งใ�
         }
     });
 
-    $c->call('pay')->assertSet('step', 2)->assertSet('outTripId', null)->assertSeeHtml('wire:click="backToSummary"');
+    $c->call('pay')->assertSet('step', 1)->assertSet('outTripId', null)->assertSeeHtml('wire:click="backToSummary"');
     expect(Booking::count())->toBe(0);
 });
 
@@ -855,7 +855,7 @@ it('ถูกส่งกลับแล้วกดกลับไปหน้�
     $c = smAtSummary();
     smOutTrip()->update(['seats_taken' => smOutTrip()->capacity - 1]);
 
-    $c->call('pay')->call('backToSummary')->assertSet('step', 2)->assertHasErrors('outTripId')->assertSet('editing', true);
+    $c->call('pay')->call('backToSummary')->assertSet('step', 1)->assertHasErrors('outTripId')->assertSet('editing', true);
     expect(Booking::count())->toBe(0);
 });
 
@@ -914,7 +914,7 @@ it('ต่อเวลาหลังแก้ข้อมูล: ไม่พ�
     $tab2 = smAtSummary();
     $tab1->call('pay');
 
-    $tab2->set('contactName', 'คนอื่น')->call('extend')->assertNoRedirect()->assertSet('step', 2);
+    $tab2->set('contactName', 'คนอื่น')->call('extend')->assertNoRedirect()->assertSet('step', 1);
     expect(Booking::count())->toBe(1);
 });
 
@@ -957,7 +957,7 @@ it('ไป-กลับ ที่นั่งขากลับถูกกา�
     $tab2 = smAtSummary('round');
     $tab1->call('pay');
 
-    smAssertSentToOnlyBooking($tab2->call('edit', 'trips')->call('next')->assertSet('step', 3)->assertNoRedirect()->call('next'));
+    smAssertSentToOnlyBooking($tab2->call('edit', 'trips')->call('next'));
 });
 
 it('หน้าเลือกรอบที่ค้างอยู่ กดรอบเดิมซ้ำหลังจองจากอีกแท็บ: พาไปการจองเดิม', function () {
@@ -970,12 +970,12 @@ it('ไป-กลับ กดรอบขากลับเดิมซ้ำ�
     $tab2 = smAtSummary('round');
     $tab1->call('pay');
 
-    smAssertSentToOnlyBooking($tab2->call('edit', 'trips')->call('next')->call('pickReturn', smRetTrip()->id));
+    smAssertSentToOnlyBooking($tab2->call('edit', 'trips')->call('pickReturn', smRetTrip()->id));
 });
 
 it('เปลี่ยนข้อมูลระหว่างแก้แล้วที่นั่งไม่พอ: ไม่พาไปการจองเดิม แจ้งที่นั่งไม่พอตามเดิม', function () {
     smStaleSecondTab()->call('edit', 'passengers')->set('totalPax', 4)->set('childAges', [8, 9])->call('backToSummary')
-        ->assertNoRedirect()->assertSet('step', 2)->assertSet('outTripId', null);
+        ->assertNoRedirect()->assertSet('step', 1)->assertSet('outTripId', null);
     expect(Booking::count())->toBe(1);
 });
 
@@ -991,5 +991,5 @@ it('ที่นั่งยังเหลือเยอะ: กลับไ�
     $tab2 = smAtSummary();
     $tab1->call('pay');
 
-    $tab2->call('edit', 'stay')->call('backToSummary')->assertNoRedirect()->assertSet('step', 5);
+    $tab2->call('edit', 'stay')->call('backToSummary')->assertNoRedirect()->assertSet('step', 3);
 });

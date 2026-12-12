@@ -57,7 +57,7 @@ function fiToSummary($wizard)
         ->set('contactName', 'ลูกค้าออกจากเกาะ')->set('contactPhone', '081-234-5678')->set('emergencyPhone', '089-765-4321')->call('next')
         ->set('contactEmail', 'island@example.test')->set('arrivalBy', 'car')->call('next')
         ->call('next')->call('next')->call('next')->call('next')
-        ->assertHasNoErrors()->assertSet('step', 5);
+        ->assertHasNoErrors()->assertSet('step', 3);
 }
 
 it('เปิดจากค่าค้นหาต้นทางเกาะ: ได้ทิศออกจากเกาะ พร้อมเกาะ ท่า วัน และจำนวนคน', function () {
@@ -69,14 +69,13 @@ it('เปิดจากค่าค้นหาต้นทางเกาะ:
         ->assertSet('outIslandId', $kood)->assertSet('outPortId', $sok)
         ->assertSet('retIslandId', $kood)->assertSet('retPortId', $sok)
         ->assertSet('outDate', '2026-12-10')->assertSet('totalPax', 2)
-        ->assertSee('ออกจากเกาะ')->assertSee('เกาะต้นทาง');
+        ->assertSee('ท่าเรือเกาะกูด → ท่าเรือแหลมศอก');
 });
 
 it('เที่ยวเดียวออกจากเกาะ: ถึงหน้าตรวจสอบและกดชำระเงินได้การจองของรอบที่ถูกขา', function () {
     $trip = fiTrip('ท่าเรือเกาะกูด', DemoCatalog::MAINLAND_PORT, '2026-12-10', '09:30');
     $c = Livewire::withQueryParams(fiQuery())->test(Wizard::class)
-        ->call('next')->assertHasNoErrors()->assertSet('step', 2)
-        ->call('pickOutbound', $trip->id)->call('next')->assertSet('step', 4);
+        ->call('pickOutbound', $trip->id)->call('next')->assertSet('step', 2);
 
     fiToSummary($c)->call('pay')->assertRedirect();
 
@@ -89,8 +88,8 @@ it('ไป-กลับออกจากเกาะ: ขาไปเกาะ�
     $out = fiTrip('ท่าเรือเกาะกูด', DemoCatalog::MAINLAND_PORT, '2026-12-10', '09:30');
     $ret = fiTrip(DemoCatalog::MAINLAND_PORT, 'ท่าเรือเกาะกูด', '2026-12-12', '08:30');
     $c = Livewire::withQueryParams(fiQuery(['type' => 'round', 'ret' => '2026-12-12']))->test(Wizard::class)
-        ->call('next')->call('pickOutbound', $out->id)->call('next')->assertSet('step', 3)
-        ->call('pickReturn', $ret->id)->call('next')->assertHasNoErrors()->assertSet('step', 4);
+        ->call('pickOutbound', $out->id)->call('pickReturn', $ret->id)
+        ->call('next')->assertHasNoErrors()->assertSet('step', 2);
 
     fiToSummary($c)->call('pay')->assertRedirect();
 
@@ -107,7 +106,7 @@ it('ขากลับที่ออกก่อนขาไปถึงฝั�
     $early = fiTrip(DemoCatalog::MAINLAND_PORT, 'ท่าเรือเกาะกูด', '2026-12-10', '08:30');
 
     Livewire::withQueryParams(fiQuery(['type' => 'round', 'ret' => '2026-12-10']))->test(Wizard::class)
-        ->call('next')->call('pickOutbound', $out->id)->call('next')
+        ->call('pickOutbound', $out->id)
         ->call('pickReturn', $early->id)->assertSet('retTripId', null)
         ->assertHasErrors('retTripId')->assertSee('ถึงฝั่ง')->assertDontSee('ถึงเกาะ');
 });
@@ -116,10 +115,9 @@ it('เปลี่ยนทิศทาง: ล้างรอบที่เ�
     $trip = fiTrip(DemoCatalog::MAINLAND_PORT, 'ท่าเรือเกาะกูด', '2026-12-10', '08:30');
 
     Livewire::test(Wizard::class)->assertSet('direction', 'to_island')
-        ->set('tripType', 'oneway')->call('next')->set('outDate', '2026-12-10')->call('pickOutbound', $trip->id)
-        ->call('back')->set('direction', 'from_island')
-        ->assertSet('outTripId', null)->call('next')->assertHasNoErrors()->assertSet('step', 2)
-        ->assertSee('09:30');
+        ->set('tripType', 'oneway')->set('outDate', '2026-12-10')->call('pickOutbound', $trip->id)
+        ->set('direction', 'from_island')
+        ->assertSet('outTripId', null)->assertHasNoErrors()->assertSee('09:30');
 });
 
 it('ทิศทางที่ส่งค่าแปลกมา ถูกปรับกลับเป็นไปเกาะ', function () {

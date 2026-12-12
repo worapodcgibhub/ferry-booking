@@ -17,7 +17,10 @@
             <x-ship-logo class="size-8" />
             <span class="text-title">เรือไปเกาะ</span>
         </a>
-        <a href="{{ route('booking.show', $booking->access_token) }}" class="rounded-small text-sm font-semibold text-primary underline focus-visible:outline-2 focus-visible:outline-primary">สถานะการจอง</a>
+        <span class="flex items-center gap-3">
+            <span data-step="4" data-tone="purple" class="inline-flex shrink-0 items-center rounded-full bg-purple px-3 py-1 text-sm font-bold text-white tabular-nums"><span class="sr-only">ขั้นตอนที่ </span>4/4</span>
+            <a href="{{ route('booking.show', $booking->access_token) }}" class="rounded-small text-sm font-semibold text-primary underline focus-visible:outline-2 focus-visible:outline-primary">สถานะการจอง</a>
+        </span>
     </header>
 
     @if ($testMode)

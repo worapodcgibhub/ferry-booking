@@ -18,30 +18,28 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * Wizard จองเรือแบบใหม่: 1 เลือกข้อมูลเรือ, 2 วันและรอบขาไป, 3 วันและรอบขากลับ (เฉพาะไป-กลับ),
- * 4 ข้อมูลผู้จอง (6 หน้าย่อย), 5 ตรวจสอบข้อมูล (ยังเป็นหน้าพัก ยังไม่สร้างการจองจริง)
+ * Wizard จองเรือแบบใหม่ 4 ขั้น (ป้าย x/4 ทุกหน้า ทั้งไป-กลับและเที่ยวเดียว):
+ * 1 รอบเรือขาไป+ขากลับในหน้าเดียว (เส้นทาง วัน ผู้โดยสาร มาจากหน้าแรก), 2 ข้อมูลผู้จอง (6 หน้าย่อย),
+ * 3 ตรวจสอบข้อมูล (นับเวลา 5 นาที), 4 ชำระเงิน (หน้า /booking/{token}/pay หลังกดชำระเงิน)
  * ค่าทั้งหมดอยู่ใน state ของคอมโพเนนต์ ย้อนกลับแล้วค่าไม่หาย ทุกขั้นตรวจฝั่งเซิร์ฟเวอร์ก่อนไปต่อ
  */
 class Wizard extends Component
 {
-    /** หน้าจอของ wizard ทั้ง flow ตามประเภทการเดินทาง (เลขขั้น = ตำแหน่งในรายการนี้) */
-    private const SCREENS = [
-        'round' => ['boat', 'outbound', 'return', 'booker', 'summary', 'sent'],
-        'oneway' => ['boat', 'outbound', 'booker', 'summary', 'sent'],
-    ];
+    /** เลขขั้นภายใน wizard (ขั้น 4 ชำระเงินอยู่นอกคอมโพเนนต์นี้) */
+    private const STEP_TRIPS = 1;
+    private const STEP_BOOKER = 2;
+    private const STEP_SUMMARY = 3;
 
-    /** สีของป้ายขั้นผูกกับหน้าจอ ไม่ใช่ตำแหน่ง */
-    private const TONES = [
-        'boat' => 'blue', 'outbound' => 'green', 'return' => 'green',
-        'booker' => 'green', 'summary' => 'orange', 'sent' => 'purple',
-    ];
+    /** หน้าจอของ flow ทั้งหมด (เลขขั้นที่แสดง = ตำแหน่งในรายการนี้) */
+    private const SCREENS = ['trips', 'booker', 'summary', 'pay'];
 
-    /** step 4 = ข้อมูลผู้จอง (6 หน้าย่อย), step 5 = ตรวจสอบข้อมูล (หน้าพักรอขั้นถัดไปของการพัฒนา) */
-    private const STEP_SCREEN = [1 => 'boat', 2 => 'outbound', 3 => 'return', 4 => 'booker', 5 => 'summary'];
+    /** สีของป้ายขั้นผูกกับหน้าจอ */
+    private const TONES = ['trips' => 'green', 'booker' => 'green', 'summary' => 'orange', 'pay' => 'purple'];
+
+    private const STEP_SCREEN = [self::STEP_TRIPS => 'trips', self::STEP_BOOKER => 'booker', self::STEP_SUMMARY => 'summary'];
 
     private const TITLES = [
-        'boat' => 'เลือกข้อมูลเรือ', 'outbound' => 'เลือกวันและรอบขาไป',
-        'return' => 'เลือกวันและรอบขากลับ', 'booker' => 'ข้อมูลผู้จอง', 'summary' => 'ตรวจสอบข้อมูลการจอง',
+        'trips' => 'เลือกรอบเรือ', 'booker' => 'ข้อมูลผู้จอง', 'summary' => 'ตรวจสอบข้อมูลการจอง',
     ];
 
     /** จำนวนหน้าย่อยของขั้นข้อมูลผู้จอง */
@@ -79,7 +77,7 @@ class Wizard extends Component
     #[Locked]
     public ?string $notice = null;
 
-    // ---------- ขั้น 4: ข้อมูลผู้จอง ----------
+    // ---------- ขั้น 2: ข้อมูลผู้จอง ----------
 
     /** หน้าย่อยของขั้นข้อมูลผู้จอง (1–6) */
     #[Locked]
@@ -105,7 +103,7 @@ class Wizard extends Component
     public string $dropoffPlace = '';
     public string $pickupPlace = '';
 
-    // ---------- ขั้น 5: หน้าสรุป ----------
+    // ---------- ขั้น 3: หน้าสรุป ----------
 
     /** เวลาที่เข้าหน้าสรุป (unix timestamp) ตั้งฝั่งเซิร์ฟเวอร์เท่านั้น ใช้ตัดสินว่าหมดเวลากดชำระเงินหรือยัง */
     #[Locked]
@@ -199,7 +197,7 @@ class Wizard extends Component
         }
     }
 
-    // ---------- ขั้น 1: ตัวเลือกต้องตรงกับเส้นทางจริง ----------
+    // ---------- เส้นทาง: ตัวเลือกต้องตรงกับเส้นทางจริง (ค่าตั้งต้นมาจากหน้าแรก ไม่มีหน้าเลือกใน wizard แล้ว) ----------
 
     /** เส้นทางก่อนผู้ใช้เปลี่ยนตัวเลือกขั้น 1 (ใช้ภายในคำขอเดียว ไม่เก็บใน state) */
     protected ?array $routesBefore = null;
@@ -330,7 +328,7 @@ class Wizard extends Component
         $this->retPortId = $ports->contains('id', $this->outPortId) ? $this->outPortId : $ports->first()?->id;
     }
 
-    // ---------- ขั้น 2–3: วันที่และรอบเรือ ----------
+    // ---------- ขั้น 1: วันที่และรอบเรือ ----------
 
     public function updatedOutDate(): void
     {
@@ -450,20 +448,19 @@ class Wizard extends Component
         $this->notice = null;
 
         $confirmed = $this->unchangedConfirmation();
-        if ($this->step === 4) {
+        if ($this->step === self::STEP_BOOKER) {
             $this->nextBookerPage($confirmed);
 
             return;
         }
+        if ($this->step !== self::STEP_TRIPS) {
+            return;
+        }
 
-        $from = $this->step;
-        $this->step = match (true) {
-            $this->step === 1 && $this->validateBoat() => 2,
-            $this->step === 2 && $this->validateOutbound() => $this->isRound() ? 3 : 4,
-            $this->step === 3 && $this->validateReturn() => 4,
-            default => $this->step,
-        };
-        if ($this->step === $from) {
+        // ขาไปต้องผ่านก่อน จึงตรวจขากลับ (ไป-กลับ) ไม่ผ่านอยู่หน้าเดิมพร้อม error ของช่องนั้น
+        if ($this->validateOutbound() && (! $this->isRound() || $this->validateReturn())) {
+            $this->step = self::STEP_BOOKER;
+        } else {
             $this->goToOwnBooking($confirmed);
         }
     }
@@ -474,22 +471,21 @@ class Wizard extends Component
         $this->notice = null;
 
         // หน้าสรุปย้อนกลับไปหน้าย่อยสุดท้ายของข้อมูลผู้จอง (กลับมาหน้าสรุปอีกครั้งจะเริ่มนับเวลาใหม่)
-        if ($this->step === 5) {
-            $this->step = 4;
+        if ($this->step === self::STEP_SUMMARY) {
+            $this->step = self::STEP_BOOKER;
             $this->sub = self::BOOKER_PAGES;
 
             return;
         }
-        if ($this->step === 4 && $this->sub > 1) {
+        if ($this->step === self::STEP_BOOKER && $this->sub > 1) {
             $this->sub--;
 
             return;
         }
-        // เที่ยวเดียวไม่มีขั้นขากลับ: จากขั้นข้อมูลผู้จองย้อนกลับมาขั้นรอบขาไป
-        $this->step = $this->step === 4 && ! $this->isRound() ? 2 : max(1, $this->step - 1);
+        $this->step = self::STEP_TRIPS;
     }
 
-    // ---------- ขั้น 4: หน้าย่อยข้อมูลผู้จอง ----------
+    // ---------- ขั้น 2: หน้าย่อยข้อมูลผู้จอง ----------
 
     private function nextBookerPage(?string $confirmed): void
     {
@@ -502,7 +498,7 @@ class Wizard extends Component
             5 => $this->validatePlaces(),
             default => true,
         };
-        if (! $valid || $this->step !== 4) {
+        if (! $valid || $this->step !== self::STEP_BOOKER) {
             $this->goToOwnBooking($confirmed);
 
             return;
@@ -521,12 +517,12 @@ class Wizard extends Component
     public function edit(string $section): void
     {
         $target = [
-            'trips' => [2, $this->sub],
-            'booker' => [4, 1],
-            'passengers' => [4, 3],
-            'stay' => [4, 5],
+            'trips' => [self::STEP_TRIPS, $this->sub],
+            'booker' => [self::STEP_BOOKER, 1],
+            'passengers' => [self::STEP_BOOKER, 3],
+            'stay' => [self::STEP_BOOKER, 5],
         ][$section] ?? null;
-        if ($this->step !== 5 || ! $target) {
+        if ($this->step !== self::STEP_SUMMARY || ! $target) {
             return;
         }
         $this->resetErrorBag();
@@ -543,7 +539,7 @@ class Wizard extends Component
      */
     public function backToSummary(): void
     {
-        if (! $this->editing || $this->step === 5) {
+        if (! $this->editing || $this->step === self::STEP_SUMMARY) {
             return;
         }
         $this->resetErrorBag();
@@ -649,7 +645,7 @@ class Wizard extends Component
         if ($error = $out ? $this->tripError($out, $this->outboundRoute(), $this->outDate) : 'กรุณาเลือกรอบเรือขาไป') {
             $this->outTripId = null;
             $this->notice = $this->legNotice($error, $out, 'ขาไป');
-            $this->step = 2;
+            $this->step = self::STEP_TRIPS;
 
             return false;
         }
@@ -659,7 +655,7 @@ class Wizard extends Component
             if ($error) {
                 $this->retTripId = null;
                 $this->notice = $this->legNotice($error, $ret, 'ขากลับ');
-                $this->step = 3;
+                $this->step = self::STEP_TRIPS;
 
                 return false;
             }
@@ -862,6 +858,27 @@ class Wizard extends Component
         return $this->getErrorBag()->isEmpty();
     }
 
+    /** ลิงก์ "แก้ไข" กลับหน้าแรกพร้อมค่าค้นหาเดิมครบ (รูปแบบเดียวกับที่หน้าแรกส่งมา /reserve) */
+    private function searchUrl(?Route $route): string
+    {
+        if (! $route) {
+            return route('home');
+        }
+        $ages = array_map(fn ($a) => is_numeric($a) ? (int) $a : null, $this->childAges);
+        $withChildren = $this->children > 0 && count($ages) === $this->children && ! in_array(null, $ages, true);
+
+        return route('home', array_filter([
+            'origin' => $route->origin_port_id,
+            'dest' => $route->destination_port_id,
+            'type' => $this->tripType,
+            'date' => $this->outDate,
+            'ret' => $this->isRound() ? $this->retDate : null,
+            'adults' => $this->adults,
+            'children' => $withChildren ? $this->children : null,
+            'ages' => $withChildren ? implode(',', $ages) : null,
+        ], fn ($v) => $v !== null));
+    }
+
     private function opts(): WizardOptions
     {
         return app(WizardOptions::class);
@@ -872,12 +889,12 @@ class Wizard extends Component
         return $this->tripType === 'round';
     }
 
-    // ---------- ขั้น 5: ตัวนับเวลาให้กดชำระเงิน (ที่นั่งยังไม่ถูกกันจนกว่าจะกดชำระเงิน) ----------
+    // ---------- ขั้น 3: ตัวนับเวลาให้กดชำระเงิน (ที่นั่งยังไม่ถูกกันจนกว่าจะกดชำระเงิน) ----------
 
     /** เข้าหน้าสรุป (หลังตรวจข้อมูลครบแล้ว) เริ่มนับเวลาใหม่ และจำยอดรวมกับข้อมูลที่ผู้ใช้กำลังจะยืนยัน */
     private function enterSummary(): void
     {
-        $this->step = 5;
+        $this->step = self::STEP_SUMMARY;
         $this->editing = false;
         $this->clearRetResetReason();
         $this->summaryStartedAt = now()->getTimestamp();
@@ -893,7 +910,7 @@ class Wizard extends Component
     {
         $this->resetErrorBag();
         $this->notice = $this->summaryNotice = null;
-        if ($this->step !== 5) {
+        if ($this->step !== self::STEP_SUMMARY) {
             return null;
         }
         // หาการจองเดิมก่อนตรวจเวลาและที่นั่ง
@@ -985,7 +1002,7 @@ class Wizard extends Component
         if ($e->direction === 'outbound' || ($e->direction === 'return' && $this->isRound())) {
             $out = $e->direction === 'outbound';
             $this->{$out ? 'outTripId' : 'retTripId'} = null;
-            $this->step = $out ? 2 : 3;
+            $this->step = self::STEP_TRIPS;
             $this->notice = $e->getMessage();
             $this->offerWayBackToSummary();
 
@@ -1003,7 +1020,7 @@ class Wizard extends Component
     {
         $this->resetErrorBag();
         $this->notice = $this->summaryNotice = null;
-        if ($this->step !== 5) {
+        if ($this->step !== self::STEP_SUMMARY) {
             return;
         }
         // หาการจองเดิมก่อนตรวจที่นั่ง (วิธีเดียวกับ pay)
@@ -1056,15 +1073,15 @@ class Wizard extends Component
     private function revalidate(): bool
     {
         $checks = [
-            [1, 1, fn () => $this->validateBoat()],
-            [2, 1, fn () => $this->validateOutbound()],
-            [3, 1, fn () => ! $this->isRound() || $this->validateReturn()],
-            [4, 1, fn () => $this->validateContact()],
-            [4, 2, fn () => $this->validateEmailAndArrival()],
-            [4, 3, fn () => $this->validatePassengers()],
+            [self::STEP_TRIPS, 1, fn () => $this->validateBoat()],
+            [self::STEP_TRIPS, 1, fn () => $this->validateOutbound()],
+            [self::STEP_TRIPS, 1, fn () => ! $this->isRound() || $this->validateReturn()],
+            [self::STEP_BOOKER, 1, fn () => $this->validateContact()],
+            [self::STEP_BOOKER, 2, fn () => $this->validateEmailAndArrival()],
+            [self::STEP_BOOKER, 3, fn () => $this->validatePassengers()],
             [null, null, fn () => $this->checkSeats()],
-            [4, 4, fn () => $this->validatePet()],
-            [4, 5, fn () => $this->validatePlaces()],
+            [self::STEP_BOOKER, 4, fn () => $this->validatePet()],
+            [self::STEP_BOOKER, 5, fn () => $this->validatePlaces()],
         ];
         foreach ($checks as [$step, $sub, $check]) {
             if (! $check()) {
@@ -1170,7 +1187,7 @@ class Wizard extends Component
     {
         // ที่นั่งของการจองที่หมดเวลาถูกคืนก่อนแสดงจำนวนที่นั่ง (ไม่เกิน 1 ครั้ง/นาที ไม่ต้องรอ cron)
         app(\App\Services\BookingService::class)->expireDueThrottled();
-        $screens = self::SCREENS[$this->tripType];
+        $screens = self::SCREENS;
         $screen = self::STEP_SCREEN[$this->step];
 
         $outRoute = $this->outboundRoute();
@@ -1179,10 +1196,8 @@ class Wizard extends Component
         $retTrip = $this->retTripId ? Trip::find($this->retTripId) : null;
 
         $position = array_search($screen, $screens, true) + 1;
-        // ขั้นข้อมูลผู้จอง: ป้ายบนหัวแสดงหน้าย่อย n/6 ส่วนตำแหน่งขั้นของทั้ง flow แสดงเป็นบรรทัดรองใต้หัว
-        $header = $screen === 'booker'
-            ? ['step' => $this->sub, 'total' => self::BOOKER_PAGES, 'tones' => array_fill(0, self::BOOKER_PAGES, self::TONES['booker'])]
-            : ['step' => $position, 'total' => count($screens), 'tones' => array_map(fn ($s) => self::TONES[$s], $screens)];
+        // ป้ายบนหัวเป็นขั้นของ flow x/4 เสมอ (หน้าย่อยของข้อมูลผู้จองแสดงเป็นบรรทัดรองใต้หัว)
+        $header = ['step' => $position, 'total' => count($screens), 'tones' => array_map(fn ($s) => self::TONES[$s], $screens)];
 
         return view('livewire.reserve.wizard', [
             'header' => $header,
@@ -1190,17 +1205,18 @@ class Wizard extends Component
             'total' => count($screens),
             'tone' => self::TONES[$screen],
             'title' => self::TITLES[$screen],
-            'outPorts' => $this->fromIsland() ? $this->opts()->portsFromIsland($this->outIslandId) : $this->opts()->originPorts(),
-            'outIslands' => $this->fromIsland() ? $this->opts()->returnIslands() : $this->opts()->islandsFrom($this->outPortId),
-            'retIslands' => $this->fromIsland() ? $this->opts()->islandsFrom($this->retPortId) : $this->opts()->returnIslands(),
-            'retPorts' => $this->fromIsland() ? $this->opts()->originPorts() : $this->opts()->portsFromIsland($this->retIslandId),
             'arrivalPlace' => $this->arrivalPlace(),
+            'bookerPages' => self::BOOKER_PAGES,
+            'searchUrl' => $this->searchUrl($outRoute),
+            // วันที่ที่พิมพ์ผิดรูปแบบ (ยังไม่ผ่านการตรวจ) ต้องไม่ทำให้แถบสรุปล้ม
+            'outDateLabel' => ($d = $this->parseDate($this->outDate)) ? thai_date($d) : '-',
+            'retDateLabel' => ($d = $this->parseDate($this->retDate)) ? thai_date($d) : '-',
             'outRoute' => $outRoute,
             'retRoute' => $retRoute,
             'outTrip' => $outTrip,
             'retTrip' => $retTrip,
-            'outSlots' => $this->step === 2 ? $this->slots($outRoute, $this->outDate, $this->outTripId) : collect(),
-            'retSlots' => $this->step === 3 ? $this->slots($retRoute, $this->retDate, $this->retTripId, $outTrip) : collect(),
+            'outSlots' => $this->step === self::STEP_TRIPS ? $this->slots($outRoute, $this->outDate, $this->outTripId) : collect(),
+            'retSlots' => $this->step === self::STEP_TRIPS && $this->isRound() && $outTrip ? $this->slots($retRoute, $this->retDate, $this->retTripId, $outTrip) : collect(),
             'today' => today()->toDateString(),
             'maxDate' => $this->maxDate()->toDateString(),
             'maxPax' => $this->maxPax(),
