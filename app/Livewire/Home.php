@@ -233,12 +233,18 @@ class Home extends Component
 
     public function search()
     {
+        $lastDay = ReserveSearch::lastBookableDate();
+        $badDate = 'รูปแบบวันที่ไม่ถูกต้อง กรุณาเลือกวันจากปฏิทิน';
+        $tooFar = 'จองล่วงหน้าได้ไม่เกิน '.(int) config('ferry.booking_max_advance_days').' วัน (ถึง '.thai_date($lastDay).')';
+        $lastDay = $lastDay->toDateString();
+
         $this->validate([
             'originId' => 'required|integer',
             'destinationId' => 'required|integer|different:originId',
             'tripType' => 'required|in:oneway,round',
-            'departDate' => 'required|date|after_or_equal:today',
-            'returnDate' => 'exclude_unless:tripType,round|required|date|after_or_equal:departDate',
+            // รูปแบบ Y-m-d เท่านั้น (เหมือนที่ /reserve ยอมรับ) และไม่เกินวันสุดท้ายที่จองได้ (ReserveSearch::lastBookableDate จุดเดียวกับ /reserve)
+            'departDate' => ['bail', 'required', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.$lastDay],
+            'returnDate' => ['bail', 'exclude_unless:tripType,round', 'required', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date_format:Y-m-d', 'after_or_equal:departDate', 'before_or_equal:'.$lastDay],
             'adults' => 'required|integer|min:1|max:'.config('ferry.max_passengers'),
             'children' => 'required|integer|min:0|max:'.(config('ferry.max_passengers') - 1),
             'childAges' => 'array|size:'.max(0, $this->children),
@@ -249,6 +255,12 @@ class Home extends Component
             'childAges.*.max' => 'อายุเด็กต้องไม่เกิน '.config('ferry.child_max_age').' ปี (อายุมากกว่านั้นนับเป็นผู้ใหญ่)',
             'departDate.after_or_equal' => 'เลือกวันเดินทางตั้งแต่วันนี้เป็นต้นไป',
             'returnDate.after_or_equal' => 'วันกลับต้องไม่ก่อนวันไป',
+            'departDate.regex' => $badDate,
+            'departDate.date_format' => $badDate,
+            'returnDate.regex' => $badDate,
+            'returnDate.date_format' => $badDate,
+            'departDate.before_or_equal' => $tooFar,
+            'returnDate.before_or_equal' => $tooFar,
             'destinationId.different' => 'ต้นทางและปลายทางต้องไม่ใช่ท่าเดียวกัน',
         ]);
 
@@ -379,6 +391,8 @@ class Home extends Component
             'destPorts' => $destPorts,
             'route' => $route,
             'schedule' => $schedule,
+            // เพดานวันที่เลือกได้ = ค่าเดียวกับที่ /reserve ใช้ (ReserveSearch: booking_max_advance_days)
+            'maxDate' => ReserveSearch::lastBookableDate()->toDateString(),
             'childMaxAge' => (int) config('ferry.child_max_age'),
             'guidePorts' => $guidePorts,
         ])->layout('layouts::app', ['title' => ($island?->headline_text ?? 'จองเรือไปเกาะ').' — เรือไปเกาะ']);

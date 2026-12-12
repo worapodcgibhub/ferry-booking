@@ -32,3 +32,34 @@ if (! function_exists('email_wbr')) {
         return new \Illuminate\Support\HtmlString(str_replace('@', '@<wbr>', e((string) $email)));
     }
 }
+
+if (! function_exists('thai_months')) {
+    /** ชื่อเดือนไทย 12 เดือน (index 0 = มกราคม) */
+    function thai_months(bool $short = false): array
+    {
+        return $short
+            ? ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+            : ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+    }
+}
+
+if (! function_exists('thai_weekdays')) {
+    /** วันในสัปดาห์ เริ่มวันอาทิตย์ (index ตรงกับ Carbon dayOfWeek): เต็ม = วันอาทิตย์.. ย่อ = อา. จ. อ. พ. พฤ. ศ. ส. ($dot=false ตัดจุด) */
+    function thai_weekdays(bool $short = false, bool $dot = true): array
+    {
+        if (! $short) {
+            return ['วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์'];
+        }
+        $d = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+
+        return $dot ? array_map(fn ($x) => $x.'.', $d) : $d;
+    }
+}
+
+if (! function_exists('date_numeric')) {
+    /** วันที่ตัวเลข วัน/เดือน/ปี ค.ศ. เติมศูนย์ เช่น "05/01/2027" (อ่านง่ายสำหรับชาวต่างชาติ) */
+    function date_numeric(CarbonInterface|string|null $d): string
+    {
+        return $d ? Carbon::parse($d)->format('d/m/Y') : '-';
+    }
+}

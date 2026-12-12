@@ -52,6 +52,12 @@ final class ReserveSearch
         return app(PriceCalculator::class)->validBuy($childAges, $idx);
     }
 
+    /** วันสุดท้ายที่จองได้ (วันนี้ + booking_max_advance_days) จุดเดียวที่ใช้ทั้ง /reserve หน้าแรก และ wizard */
+    public static function lastBookableDate(): Carbon
+    {
+        return today()->addDays((int) config('ferry.booking_max_advance_days'));
+    }
+
     public static function fromQuery(array $query, WizardOptions $options): ?self
     {
         $text = fn (string $key) => is_string($query[$key] ?? null) ? trim($query[$key]) : '';
@@ -67,7 +73,7 @@ final class ReserveSearch
             return null;
         }
 
-        $max = today()->addDays((int) config('ferry.booking_max_advance_days'));
+        $max = self::lastBookableDate();
         $date = self::parseDate($text('date'));
         if (! $date || $date->lt(today()) || $date->gt($max)) {
             return null;

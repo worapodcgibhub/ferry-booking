@@ -807,7 +807,7 @@ class Wizard extends Component
 
     private function maxDate(): Carbon
     {
-        return today()->addDays($this->advanceDays());
+        return \App\Support\ReserveSearch::lastBookableDate();
     }
 
     private function outboundRoute(): ?Route

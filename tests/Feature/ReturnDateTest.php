@@ -31,9 +31,11 @@ it('ค่าเริ่มต้นตอนโหลดหน้า: วั�
     Livewire::test(Home::class)->assertSet('departDate', firstSaleDay())->assertSet('returnDate', dayAfter(firstSaleDay()))->assertSet('returnTouched', false);
 });
 
-it('ช่องวันกลับมี min เท่ากับวันไป และเปลี่ยนตามเมื่อเลือกวันไปใหม่', function () {
-    Livewire::test(Home::class)->assertSeeHtml('min="'.day(0).'"')
-        ->set('departDate', day(20))->assertSeeHtml('id="d2"')->assertSeeHtml('min="'.day(20).'"');
+it('ช่องวันกลับผูกกับวันไป (วันก่อนวันไปเลือกไม่ได้ ตามค่าวันไปปัจจุบันเสมอ) และแสดงวันกลับที่ตามวันไปใหม่', function () {
+    // H3: ปฏิทินของเราอ่านวันไปจาก Livewire (startModel) แล้วปิดวันก่อนวันไปเอง; พฤติกรรมในเบราว์เซอร์ตรวจด้วย Playwright
+    $c = Livewire::test(Home::class)->assertSeeHtml('id="d2"')->assertSeeHtml('data-date-picker="returnDate"');
+    expect($c->html())->toMatch('/startModel: [^,]*departDate/')->toMatch('/min: [^,]*'.day(0).'/');
+    $c->set('departDate', day(20))->assertSet('returnDate', day(21))->assertSeeHtml('data-iso="'.day(21).'"');
 });
 
 it('ยังไม่แตะวันกลับ: เปลี่ยนวันไปกี่ครั้ง วันกลับ = วันไป+1 เสมอ (รวมกรณีวันกลับเดิมยังไม่ก่อนวันไป)', function () {
