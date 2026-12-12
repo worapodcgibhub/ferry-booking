@@ -186,6 +186,17 @@ class Wizard extends Component
         if ($pax >= 1 && $pax <= $this->maxPax()) {
             $this->adults = $this->totalPax = $pax;
         }
+        // ผู้ใหญ่/เด็ก/อายุเด็กจากหน้าแรก (ชุดที่ไม่ครบหรือไม่ตรงกันถูกเมิน) การตรวจอายุยังทำตามปกติในหน้าผู้โดยสาร
+        $adults = $number('adults');
+        $children = $number('children');
+        $ages = array_map('trim', explode(',', $text('ages')));
+        if ($adults >= 1 && $adults + $children <= $this->maxPax()
+            && ($children === 0 || (count($ages) === $children && collect($ages)->every(fn ($a) => ctype_digit($a) && strlen($a) <= 2)))) {
+            $this->adults = $adults;
+            $this->children = $children;
+            $this->childAges = $children > 0 ? array_map('intval', $ages) : [];
+            $this->totalPax = $adults + $children;
+        }
     }
 
     // ---------- ขั้น 1: ตัวเลือกต้องตรงกับเส้นทางจริง ----------

@@ -47,12 +47,12 @@ function flow(array $q): \Livewire\Features\SupportTesting\Testable
 }
 
 it('หน้าแรกแสดงเกาะกูดเป็นค่าเริ่มต้น และสลับเกาะแล้วเนื้อหาเปลี่ยนพร้อมกันโดยเก็บวันที่/จำนวนคนไว้', function () {
-    $c = Livewire::test(Home::class)->set('departDate', now()->addDays(4)->toDateString())->set('passengers', 3)
+    $c = Livewire::test(Home::class)->set('departDate', now()->addDays(4)->toDateString())->set('adults', 3)
         ->assertSee('ไปเกาะกูด')->assertSee('ท่าเรือเกาะกูด');
 
     $c->call('selectIsland', 'koh-mak')
         ->assertSee('ไปเกาะหมาก')->assertSee('ท่าเรือเกาะหมาก')->assertDontSee('ไปเกาะกูด')
-        ->assertSet('departDate', now()->addDays(4)->toDateString())->assertSet('passengers', 3)
+        ->assertSet('departDate', now()->addDays(4)->toDateString())->assertSet('adults', 3)
         ->assertSet('originId', Port::where('name', 'ท่าเรือแหลมงอบ')->value('id'));
 });
 

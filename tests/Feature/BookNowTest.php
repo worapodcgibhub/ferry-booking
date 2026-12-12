@@ -86,11 +86,11 @@ it('/book พร้อมค่าค้นหาของเส้นทาง�
 
 it('ฟอร์มค้นหาหน้าแรกพาลูกค้าไปถึง /reserve พร้อมค่าที่เลือก', function () {
     $to = Livewire::test(Home::class)->call('selectIsland', 'koh-mak')
-        ->set('departDate', '2026-12-10')->set('passengers', 3)->call('search')->effects['redirect'];
+        ->set('departDate', '2026-12-10')->set('adults', 3)->call('search')->effects['redirect'];
 
     $this->get($to)->assertOk();
 
-    expect($to)->toStartWith(route('reserve').'?')->toContain('date=2026-12-10')->toContain('pax=3');
+    expect($to)->toStartWith(route('reserve').'?')->toContain('date=2026-12-10')->toContain('adults=3');
 });
 
 it('/book เส้นทางออกจากเกาะก็ส่งต่อไป /reserve เหมือนกัน', function (string $type) {

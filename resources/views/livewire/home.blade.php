@@ -66,13 +66,55 @@
                         @error('returnDate')<p class="err">{{ $message }}</p>@enderror
                     </div>
                 @endif
-                <div class="{{ $tripType === 'round' ? 'col-span-2' : 'col-span-1' }} md:col-span-2">
-                    <label class="label" for="pax">ผู้โดยสาร</label>
-                    <select id="pax" wire:model="passengers" class="field font-bold">
-                        @for ($n = 1; $n <= config('ferry.max_passengers'); $n++)<option value="{{ $n }}">{{ $n }} คน</option>@endfor
-                    </select>
+                {{-- ผู้โดยสาร: ผู้ใหญ่/เด็ก +/− และอายุเด็กรายคน (ส่งต่อไป /reserve ไม่ถามซ้ำ) --}}
+                @php($maxTotal = (int) config('ferry.max_passengers'))
+                <div class="col-span-2 md:col-span-6" data-passengers>
+                    <span class="label">ผู้โดยสาร</span>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="flex items-center justify-between gap-2 rounded-control border border-slate-200 bg-white px-3 py-2">
+                            <div class="min-w-0">
+                                <div class="font-bold">ผู้ใหญ่</div>
+                                <div class="text-xs text-slate-500">อายุ {{ config('ferry.child_max_age') + 1 }} ปีขึ้นไป</div>
+                            </div>
+                            <div class="flex shrink-0 items-center gap-2">
+                                <button type="button" wire:click="removeAdult" @disabled($adults <= 1) aria-label="ลดผู้ใหญ่"
+                                        class="inline-flex size-10 items-center justify-center rounded-full border border-slate-300 text-lg font-bold text-navy hover:bg-sea-50 disabled:opacity-40">−</button>
+                                <span class="w-6 text-center text-lg font-extrabold tabular-nums" data-adults>{{ $adults }}</span>
+                                <button type="button" wire:click="addAdult" @disabled($adults + $children >= $maxTotal) aria-label="เพิ่มผู้ใหญ่"
+                                        class="inline-flex size-10 items-center justify-center rounded-full border border-slate-300 text-lg font-bold text-navy hover:bg-sea-50 disabled:opacity-40">+</button>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 rounded-control border border-slate-200 bg-white px-3 py-2">
+                            <div class="min-w-0">
+                                <div class="font-bold">เด็ก</div>
+                                <div class="text-xs text-slate-500">อายุไม่เกิน {{ config('ferry.child_max_age') }} ปี</div>
+                            </div>
+                            <div class="flex shrink-0 items-center gap-2">
+                                <button type="button" wire:click="removeChild" @disabled($children <= 0) aria-label="ลดเด็ก"
+                                        class="inline-flex size-10 items-center justify-center rounded-full border border-slate-300 text-lg font-bold text-navy hover:bg-sea-50 disabled:opacity-40">−</button>
+                                <span class="w-6 text-center text-lg font-extrabold tabular-nums" data-children>{{ $children }}</span>
+                                <button type="button" wire:click="addChild" @disabled($adults + $children >= $maxTotal) aria-label="เพิ่มเด็ก"
+                                        class="inline-flex size-10 items-center justify-center rounded-full border border-slate-300 text-lg font-bold text-navy hover:bg-sea-50 disabled:opacity-40">+</button>
+                            </div>
+                        </div>
+                    </div>
+                    @error('adults')<p class="err">{{ $message }}</p>@enderror
+                    @if ($children > 0)
+                        <div class="mt-2 grid grid-cols-2 gap-2">
+                            @foreach ($childAges as $i => $age)
+                                <div wire:key="child-age-{{ $i }}">
+                                    <label class="label" for="child-age-{{ $i }}">อายุเด็กคนที่ {{ $i + 1 }}</label>
+                                    <select id="child-age-{{ $i }}" wire:model="childAges.{{ $i }}" class="field">
+                                        <option value="">เลือกอายุ</option>
+                                        @for ($a = 0; $a <= config('ferry.child_max_age'); $a++)<option value="{{ $a }}">{{ $a }} ปี</option>@endfor
+                                    </select>
+                                    @error("childAges.$i")<p class="err">{{ $message }}</p>@enderror
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
-                <div class="col-span-2 flex items-end md:col-span-4">
+                <div class="col-span-2 flex items-end md:col-span-12">
                     <button class="btn-primary w-full py-3.5 text-lg" wire:loading.attr="disabled" wire:target="search">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                         ค้นหาเที่ยวเรือ

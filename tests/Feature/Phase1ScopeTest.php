@@ -50,13 +50,13 @@ it('สลับเกาะ: ภาพปก ชื่อเกาะ ปลา
     $hero = fn ($c) => preg_match('/<img[^>]*data-hero-cover[^>]*src="([^"]+)"/', $c->html(), $m) ? $m[1] : null;
     $coverOf = fn (string $slug) => \App\Models\Island::where('slug', $slug)->first()->cover_url;
 
-    $c = Livewire::test(Home::class)->set('departDate', now()->addDays(4)->toDateString())->set('passengers', 3)
+    $c = Livewire::test(Home::class)->set('departDate', now()->addDays(4)->toDateString())->set('adults', 3)
         ->assertSee('ไปเกาะกูด')->assertSee('ท่าเรือเกาะกูด')->assertSee('450');
     expect($hero($c))->toBe($coverOf('koh-kood'));
 
     $c->call('selectIsland', 'koh-mak')
         ->assertSee('ไปเกาะหมาก')->assertSee('ท่าเรือเกาะหมาก')->assertDontSee('ท่าเรือเกาะกูด')->assertSee('400')
-        ->assertSet('departDate', now()->addDays(4)->toDateString())->assertSet('passengers', 3);
+        ->assertSet('departDate', now()->addDays(4)->toDateString())->assertSet('adults', 3);
     expect($hero($c))->toBe($coverOf('koh-mak'))->not->toBe($coverOf('koh-kood'));
 });
 

@@ -6,6 +6,8 @@ use App\Models\Island;
 use App\Models\Port;
 use App\Models\Route;
 use App\Models\Trip;
+use App\Services\WizardOptions;
+use App\Support\ReserveSearch;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Url;
@@ -23,16 +25,71 @@ class Home extends Component
     public ?string $returnDate = null;
     /** true เฉพาะเมื่อผู้ใช้แก้ช่องวันกลับเองจริง (updatedReturnDate ถูกเรียกจากฝั่งเบราว์เซอร์ ไม่ใช่เมื่อโค้ดตั้งค่าให้) */
     public bool $returnTouched = false;
-    public int $passengers = 2;
+    public int $adults = 2;
+    public int $children = 0;
+    /** อายุเด็กรายคน ยาวเท่า $children ('' = ยังไม่ได้เลือก) */
+    public array $childAges = [];
 
     public function mount(): void
     {
+        // กลับมาจากปุ่ม "แก้ไข" ของ /reserve: เติมค่าที่เคยเลือกไว้
+        $this->applySearch(ReserveSearch::fromQuery(request()->query(), app(WizardOptions::class)));
         $island = $this->island();
         $this->islandSlug = $island?->slug;
         // วันตั้งต้น = วันแรกที่มีรอบเปิดขายและยังไม่ออกเดินทาง (ไม่มีรอบเลย = ว่าง ให้ลูกค้าเลือกเอง)
         $this->departDate ??= $this->firstBookableDate($island);
         $this->returnDate ??= $this->departDate ? Carbon::parse($this->departDate)->addDay()->toDateString() : null;
-        $this->syncRoute(null, null);
+        $this->syncRoute($this->originId, $this->destinationId);
+    }
+
+    private function applySearch(?ReserveSearch $search): void
+    {
+        if (! $search) {
+            return;
+        }
+        $this->islandSlug = $search->route->island?->slug ?? $this->islandSlug;
+        $this->originId = $search->route->origin_port_id;
+        $this->destinationId = $search->route->destination_port_id;
+        $this->tripType = $search->tripType;
+        $this->departDate = $search->date;
+        $this->returnDate = $search->ret;
+        $this->returnTouched = $search->ret !== null;
+        $this->adults = $search->adults;
+        $this->children = count($search->childAges);
+        $this->childAges = array_map('strval', $search->childAges);
+    }
+
+    private function maxPassengers(): int
+    {
+        return max(1, (int) config('ferry.max_passengers'));
+    }
+
+    public function addAdult(): void
+    {
+        if ($this->adults + $this->children < $this->maxPassengers()) {
+            $this->adults++;
+        }
+    }
+
+    public function removeAdult(): void
+    {
+        $this->adults = max(1, $this->adults - 1);
+    }
+
+    public function addChild(): void
+    {
+        if ($this->adults + $this->children < $this->maxPassengers()) {
+            $this->children++;
+            $this->childAges[] = '';
+        }
+    }
+
+    public function removeChild(): void
+    {
+        if ($this->children > 0) {
+            $this->children--;
+            array_pop($this->childAges);
+        }
     }
 
     /** วันที่ (Y-m-d) ของรอบเปิดขายที่ใกล้ที่สุดที่ยังไม่ออกเดินทางในเส้นทางที่เปิดของเกาะนี้ ไม่มี = null */
@@ -142,12 +199,24 @@ class Home extends Component
             'tripType' => 'required|in:oneway,round',
             'departDate' => 'required|date|after_or_equal:today',
             'returnDate' => 'exclude_unless:tripType,round|required|date|after_or_equal:departDate',
-            'passengers' => 'required|integer|min:1|max:'.config('ferry.max_passengers'),
+            'adults' => 'required|integer|min:1|max:'.config('ferry.max_passengers'),
+            'children' => 'required|integer|min:0|max:'.(config('ferry.max_passengers') - 1),
+            'childAges' => 'array|size:'.max(0, $this->children),
+            'childAges.*' => 'required|integer|min:0|max:'.config('ferry.child_max_age'),
         ], [
+            'childAges.*.required' => 'เลือกอายุเด็กให้ครบทุกคน',
+            'childAges.*.integer' => 'เลือกอายุเด็กให้ครบทุกคน',
+            'childAges.*.max' => 'อายุเด็กต้องไม่เกิน '.config('ferry.child_max_age').' ปี (อายุมากกว่านั้นนับเป็นผู้ใหญ่)',
             'departDate.after_or_equal' => 'เลือกวันเดินทางตั้งแต่วันนี้เป็นต้นไป',
             'returnDate.after_or_equal' => 'วันกลับต้องไม่ก่อนวันไป',
             'destinationId.different' => 'ต้นทางและปลายทางต้องไม่ใช่ท่าเดียวกัน',
         ]);
+
+        if ($this->adults + $this->children > $this->maxPassengers()) {
+            $this->addError('adults', 'จองได้ไม่เกิน '.$this->maxPassengers().' คนต่อครั้ง');
+
+            return;
+        }
 
         $route = Route::where('origin_port_id', $this->originId)->where('destination_port_id', $this->destinationId)->where('is_active', true)->first();
         if (! $route) {
@@ -164,7 +233,8 @@ class Home extends Component
         return $this->redirectRoute('reserve', array_filter([
             'origin' => $this->originId, 'dest' => $this->destinationId, 'type' => $this->tripType,
             'date' => $this->departDate, 'ret' => $this->tripType === 'round' ? $this->returnDate : null,
-            'pax' => $this->passengers,
+            'adults' => $this->adults, 'children' => $this->children,
+            'ages' => implode(',', array_map('intval', $this->childAges)),
         ]));
     }
 

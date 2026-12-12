@@ -108,7 +108,7 @@ it('แถบ "เว็บทดลอง" ปิดเป็นค่าเร
     $this->withoutVite();
     $this->artisan('ferry:demo-bookings')->assertSuccessful();
     $b = Booking::where('booking_status', 'pending')->where('payment_status', 'unpaid')->firstOrFail();
-    $pages = ['/', '/reserve', route('booking.show', $b->access_token), route('booking.lookup')];
+    $pages = ['/', reserveUrl(), route('booking.show', $b->access_token), route('booking.lookup')];
 
     foreach ($pages as $p) {
         $this->get($p)->assertOk()->assertDontSee('data-demo-banner', false);

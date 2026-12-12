@@ -31,7 +31,7 @@ Route::get('/pay/return/{returnToken}', PaymentReturnController::class)->name('p
 Route::post('/webhooks/omise', OmiseWebhookController::class)->name('webhooks.omise')->middleware('throttle:120,1');
 
 // Wizard จองเรือแบบใหม่ (mobile-first)
-Route::get('/reserve', Reserve\Wizard::class)->name('reserve');
+Route::get('/reserve', Reserve\Wizard::class)->name('reserve')->middleware(\App\Http\Middleware\RequireSearch::class);
 
 // Style guide of the shared UI components: local environment only (404 everywhere else, checked per request)
 Route::get('/dev/styleguide', fn () => app()->isLocal() ? view('dev.styleguide') : abort(404))->name('dev.styleguide');

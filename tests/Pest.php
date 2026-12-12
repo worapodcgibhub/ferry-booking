@@ -48,3 +48,19 @@ function something()
 {
     // ..
 }
+
+/**
+ * URL /reserve ที่ผ่านการตรวจค่าค้นหา (เส้นทางขาไปจริงแรกที่เปิดอยู่ วันนี้ เที่ยวเดียว ผู้ใหญ่ 1 คน)
+ * /reserve ต้องมีค่าจากหน้าแรกเสมอ ไม่งั้นถูกส่งกลับหน้าแรก
+ */
+function reserveUrl(array $override = []): string
+{
+    $options = app(\App\Services\WizardOptions::class);
+    $port = $options->originPorts()->first();
+    $route = $options->outboundRoute($port->id, $options->islandsFrom($port->id)->first()->id);
+
+    return route('reserve', array_merge([
+        'origin' => $route->origin_port_id, 'dest' => $route->destination_port_id,
+        'type' => 'oneway', 'date' => today()->toDateString(), 'adults' => 1,
+    ], $override));
+}

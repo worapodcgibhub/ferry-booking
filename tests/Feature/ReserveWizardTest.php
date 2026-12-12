@@ -41,7 +41,7 @@ function iid(string $slug): int
 it('เปิด /reserve ได้ทุกสภาพแวดล้อม และไม่ชนกับหน้าจองเดิม', function () {
     foreach (['local', 'testing', 'production', 'staging'] as $env) {
         app()->detectEnvironment(fn () => $env);
-        $this->get('/reserve')->assertOk()->assertSee('เลือกข้อมูลเรือ');
+        $this->get(reserveUrl())->assertOk()->assertSee('เลือกข้อมูลเรือ');
     }
     expect(route('reserve', absolute: false))->toBe('/reserve');
 });

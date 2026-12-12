@@ -36,12 +36,13 @@ function prodLivewireCall($test, string $pageHtml, string $method): array
 it('production: เปิด /reserve ได้', function () {
     app()->detectEnvironment(fn () => 'production');
 
-    $this->get('/reserve')->assertOk()->assertSee('เลือกข้อมูลเรือ');
+    $this->get(reserveUrl())->assertOk()->assertSee('เลือกข้อมูลเรือ');
+    $this->get('/reserve')->assertRedirect(route('home')); // ไม่มีค่าค้นหา = กลับหน้าแรก
 });
 
 it('production: คำขอ Livewire ของ wizard ทำงาน (กดถัดไปจากขั้น 1 ไปขั้น 2)', function () {
     app()->detectEnvironment(fn () => 'production');
-    $html = $this->get('/reserve')->assertOk()->getContent();
+    $html = $this->get(reserveUrl())->assertOk()->getContent();
 
     expect(prodLivewireCall($this, $html, 'next')['step'])->toBe(2);
 });
