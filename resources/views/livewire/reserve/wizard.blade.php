@@ -26,16 +26,16 @@
     <div x-data x-on:scroll-to-error.window="$nextTick(() => { const el = document.querySelector('[aria-invalid=\'true\'], [data-field-error]'); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (el.matches('input, select, textarea')) el.focus({ preventScroll: true }); })" hidden></div>
     {{--
         มือถือ: ขั้น 1 flex gap-7 (order ย้ายสรุปค่าค้นหาขึ้นบนสุด) · ขั้น 2 space-y-7 เดิม · ขั้น 3 flex gap-5 (order ย้ายตัวนับเวลา/ราคามาตำแหน่งเดิม)
-        ใช้ gap แทน space-y ระยะล่างจึงบวกระยะ margin เดิมของลูกตัวแรกให้เท่าเดิม: pb-39 = 8rem + 1.75rem, pb-55 = 12rem + 1.75rem
+        แถบปุ่มมือถือ (R2b): ขั้น 1 และ 3 ติดล่างสูง ~60px (ปุ่ม 44px) เว้นท้ายฟอร์ม pb-28 (editing มีปุ่ม "กลับไปหน้าสรุป" เพิ่ม pb-40)
+        ขั้น 2 ไม่ติดล่าง: แถบปุ่มอยู่ท้ายฟอร์ม (pb-8)
         split ขึ้นไปทุกขั้น: grid สองคอลัมน์ ซ้าย minmax(0,1fr) ขวา 280px (lg: 360px)
     --}}
     <form wire:submit="next" @class([
         'px-4 pt-2',
         'flex flex-col gap-7' => $step === 1,
-        ($editing ? 'pb-55' : 'pb-39') => $step === 1,
-        'space-y-7 split:space-y-0' => $step === 2,
-        ($editing ? 'pb-48' : 'pb-32') => $step === 2,
-        'flex flex-col gap-5 pb-39' => $step === 3,
+        ($editing ? 'pb-40' : 'pb-28') => $step === 1,
+        'space-y-7 pb-8 split:space-y-0' => $step === 2,
+        'flex flex-col gap-5 pb-28' => $step === 3,
         'split:grid split:grid-cols-[minmax(0,1fr)_280px] split:items-start split:gap-x-6 split:px-6 split:pb-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-8',
     ]) novalidate>
         @if ($step === 1)
@@ -137,10 +137,15 @@
             @endif
 
         {{-- ปุ่มนำทาง ติดขอบล่างของกรอบมือถือ (node เดียวทุกขนาดจอ: split ขึ้นไปอยู่ในคอลัมน์ขวาแบบ static ปุ่มเรียงลง ปุ่มหลักอยู่บน) --}}
-        <div class="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[480px] border-t border-slate-200 bg-white px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] split:static split:z-auto split:max-w-none split:rounded-card split:border split:p-4" data-wizard-nav>
+        {{-- มือถือ: ขั้น 1/3 ติดล่าง (บรรทัดเดียว ปุ่มสูง 44px) · ขั้น 2 ไม่ติดล่าง อยู่ท้ายฟอร์ม (R2b) --}}
+        <div @class([
+            'mx-auto w-full max-w-[480px] split:static split:z-auto split:max-w-none split:rounded-card split:border split:border-slate-200 split:bg-white split:p-4',
+            'fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]' => $step !== 2,
+            'static max-split:mt-7' => $step === 2,
+        ]) data-wizard-nav>
             {{-- มาจากลิงก์ "แก้ไข" บนหน้าสรุป หรือถูกส่งกลับตอนกดชำระเงิน/ต่อเวลา: กลับไปหน้าสรุปได้ทันที (เซิร์ฟเวอร์ตรวจทุกขั้นซ้ำ ไม่ผ่านจะพาไปหน้าที่ต้องแก้) --}}
             @if ($editing && $step < 3)
-                <x-ui.button variant="outline" block class="mb-3" wire:key="nav-back-to-summary"
+                <x-ui.button variant="outline" block class="mb-2 max-split:!min-h-11 max-split:!py-2" wire:key="nav-back-to-summary"
                              wire:click="backToSummary" wire:loading.attr="disabled" wire:target="backToSummary" data-back-to-summary>
                     <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
                     กลับไปหน้าสรุป
@@ -148,7 +153,8 @@
             @endif
             <div class="flex gap-3 split:flex-col-reverse">
                 @if ($step > 1)
-                    <x-ui.button variant="outline" wire:click="back" class="flex-1">ย้อนกลับ</x-ui.button>
+                    {{-- มือถือ: ปุ่มย้อนกลับพอดีตัวอักษร อยู่ซ้าย ปุ่มหลักยืดเต็มที่เหลือ · split: เรียงแนวตั้งเต็มความกว้างเหมือนเดิม --}}
+                    <x-ui.button variant="outline" wire:click="back" class="flex-none max-split:!min-h-11 max-split:!px-4 max-split:!py-2">ย้อนกลับ</x-ui.button>
                 @endif
                 {{--
                     wire:loading.attr ล้าง disabled ออกหลังโหลดเสร็จ (ทำหลัง morph บน node เดิม)
@@ -156,19 +162,19 @@
                 --}}
                 @if ($step === 3 && $expired)
                     {{-- หมดเวลา: ปุ่มที่กดไม่ได้เป็นคนละ node และไม่มี wire:loading (ไม่งั้นจะลบ disabled หลัง morph) ต้องกดต่อเวลาก่อน --}}
-                    <x-ui.button type="button" class="flex-[2]" wire:key="nav-pay-expired" disabled>ชำระเงิน</x-ui.button>
+                    <x-ui.button type="button" class="flex-1 max-split:!min-h-11 max-split:!py-2" wire:key="nav-pay-expired" disabled>ชำระเงิน</x-ui.button>
                 @elseif ($step === 3)
                     {{--
                         กันกดซ้ำฝั่งเบราว์เซอร์: Alpine flag ตั้งทันทีที่กด (ก่อนคำขอออก) และปลดเมื่อคำขอจบ
                         ถ้าพาไปหน้าการจอง flag ค้างไว้ ปุ่มจึงกดไม่ได้จนเปลี่ยนหน้า ฝั่งเซิร์ฟเวอร์กันด้วย idempotency key
                     --}}
-                    <x-ui.button type="button" class="flex-[2]" wire:key="nav-pay"
+                    <x-ui.button type="button" class="flex-1 max-split:!min-h-11 max-split:!py-2" wire:key="nav-pay"
                                  x-data="{ busy: false }" x-on:click="if (busy) return; busy = true; $wire.pay().finally(() => busy = false)"
                                  x-bind:disabled="busy" wire:loading.attr="disabled" wire:target="pay">
                         ชำระเงิน
                     </x-ui.button>
                 @else
-                    <x-ui.button type="submit" class="flex-[2]" wire:key="nav-next" wire:loading.attr="disabled">
+                    <x-ui.button type="submit" class="flex-1 max-split:!min-h-11 max-split:!py-2" wire:key="nav-next" wire:loading.attr="disabled">
                         {{ $step === 2 ? 'ตรวจสอบข้อมูล' : 'ถัดไป' }}
                     </x-ui.button>
                 @endif

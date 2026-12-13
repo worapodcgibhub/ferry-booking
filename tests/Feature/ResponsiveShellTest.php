@@ -100,7 +100,7 @@ it('ขั้น 1: กล่องสรุปค่าค้นหาและ
     // มือถือ: กล่องสรุปขึ้นบนสุดด้วย order-first, รอบที่เลือกซ่อน, ปุ่มนำทาง fixed · split: สองคอลัมน์
     expect($html)->toMatch('/<div class="order-first split:order-none">\s*(<!--.*?-->\s*)*<div[^>]*data-search-summary/')
         ->toMatch('/<section class="hidden [^"]*split:block"[^>]*data-selected-trips/')
-        ->toMatch('/class="fixed inset-x-0 bottom-0 [^"]*split:static[^"]*" data-wizard-nav/')
+        ->toMatch('/<div class="[^"]*split:static[^"]*fixed inset-x-0 bottom-0 [^"]*" data-wizard-nav/')
         ->toContain('split:grid split:grid-cols-[minmax(0,1fr)_280px]')->toContain('lg:grid-cols-[minmax(0,1fr)_360px]')->toContain('lg:sticky');
 
     // ยังไม่เลือกรอบ → "ยังไม่เลือก" · เลือกแล้ว → วันที่และเวลา ไม่มีราคา
@@ -129,7 +129,9 @@ it('ขั้น 2: ฟอร์มซ้าย + สรุปค่าค้น
         ->and($html)->not->toContain('data-edit-search')->not->toContain('split:max-w-[480px]')->not->toContain('data-total')
         ->toContain('split:grid split:grid-cols-[minmax(0,1fr)_280px]')->toContain('lg:grid-cols-[minmax(0,1fr)_360px]')
         ->toMatch('/<div class="hidden split:block">\s*(<!--.*?-->\s*)*<div[^>]*data-search-summary/')
-        ->toMatch('/class="fixed inset-x-0 bottom-0 [^"]*split:static[^"]*" data-wizard-nav/');
+        // ขั้น 2 (R2b): ไม่ติดล่างบนมือถือ แถบปุ่มอยู่ท้ายฟอร์ม · ปุ่มย้อนกลับพอดีตัวอักษร ปุ่มหลักยืดเต็มที่เหลือ
+        ->toMatch('/<div class="[^"]*split:static[^"]*\bstatic max-split:mt-7" data-wizard-nav/')->not->toMatch('/<div class="[^"]*\bfixed\b[^"]*" data-wizard-nav/')
+        ->toContain('flex-none max-split:!min-h-11')->toContain('flex-1 max-split:!min-h-11');
     $pos = fn ($x) => strpos($html, $x);
     expect($pos('data-booker-form'))->toBeLessThan($pos('data-wizard-aside'))
         ->and($pos('data-wizard-aside'))->toBeLessThan($pos('data-search-summary'))
@@ -150,7 +152,10 @@ it('ขั้น 3: เนื้อหาซ้าย · ตัวนับเ�
         ->and(preg_match_all('/>\s*ชำระเงิน\s*<\/button>/u', $html))->toBe(1)
         ->and(substr_count($html, 'type="submit"'))->toBe(0)
         ->and(substr_count($html, 'data-search-summary'))->toBe(0)
-        ->and($html)->toContain('flex flex-col gap-5 pb-39')->toContain('split:grid split:grid-cols-[minmax(0,1fr)_280px]');
+        ->and($html)->toContain('flex flex-col gap-5 pb-28')
+        // ขั้น 3 (R2b): แถบติดล่างบรรทัดเดียว ปุ่มย้อนกลับพอดีตัวอักษร ปุ่มชำระเงินยืดเต็มที่เหลือ
+        ->toMatch('/<div class="[^"]*split:static[^"]*fixed inset-x-0 bottom-0 [^"]*" data-wizard-nav/')
+        ->toContain('flex-none max-split:!min-h-11')->toContain('flex-1 max-split:!min-h-11')->toContain('split:grid split:grid-cols-[minmax(0,1fr)_280px]');
     // DOM: ซ้าย (เที่ยวเรือ ผู้จอง ผู้โดยสาร ที่พัก กันที่นั่ง) → ขวา (ตัวนับเวลา → ราคา/ยอดรวม → ปุ่มชำระเงิน)
     $pos = fn ($x) => strpos($html, $x);
     expect($pos('data-wizard-main'))->toBeLessThan($pos('sum-trips'))
