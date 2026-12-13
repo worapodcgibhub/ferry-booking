@@ -52,7 +52,7 @@
             <p class="rounded-card bg-primary-50 p-4">คุณส่งสลิปการโอนไว้แล้ว ทีมงานกำลังตรวจยอด</p>
             <x-ui.button :href="route('booking.show', $booking->access_token)" block>ดูสถานะการจอง</x-ui.button>
         @else
-            <div>
+            <div data-pay-head>
                 <h1 class="text-2xl font-bold">ชำระเงิน</h1>
                 <p class="mt-1 text-slate-600">เลขจอง <span class="font-semibold text-navy">{{ $booking->reference }}</span> · {{ $booking->passengers }} คน</p>
                 <p class="mt-2 text-3xl font-bold text-primary tabular-nums" data-amount>{{ number_format($booking->total_amount) }} บาท</p>
@@ -69,30 +69,23 @@
             @if ($error)<div class="rounded-control bg-danger-50 p-3 font-semibold text-danger" role="alert" data-pay-error>{{ $error }}</div>@endif
             @if ($info)<div class="rounded-control bg-primary-50 p-3" role="status">{{ $info }}</div>@endif
 
-            @if ($active)
-                @if ($active->method === 'promptpay')
-                    <section class="space-y-3 rounded-card border-2 border-primary p-4 text-center" data-promptpay x-data="{ saved: false, failed: false, async save() { this.saved = false; this.failed = false; try { const img = $refs.qr; if (!img || !img.complete || !img.naturalWidth) { throw new Error('qr not ready'); } const size = 720, pad = 48; const c = document.createElement('canvas'); c.width = size; c.height = size; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.drawImage(img, pad, pad, size - 2 * pad, size - 2 * pad); const blob = await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('blob')), 'image/png')); const file = new File([blob], 'promptpay-qr.png', { type: 'image/png' }); if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); this.saved = true; return; } catch (e) { if (e && e.name === 'AbortError') { return; } } } const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'promptpay-qr.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); this.saved = true; } catch (e) { this.failed = true; } } }">
-                        <h2 class="text-title">สแกน QR ด้วยแอปธนาคาร</h2>
-                        <img x-ref="qr" src="{{ route('booking.pay.qr', ['token' => $booking->access_token, 'payment' => $active->id]) }}" alt="QR PromptPay สำหรับชำระ {{ number_format($booking->total_amount) }} บาท" width="240" height="240" class="mx-auto size-60 rounded-control border border-slate-200 bg-white p-2">
-                        <x-ui.countdown :seconds="$qrLeft" label="QR หมดอายุใน" note="ชำระแล้วหน้านี้จะอัปเดตเอง ไม่ต้องกดอะไร" />
-                        <div class="space-y-2 rounded-control bg-slate-50 p-3 text-left text-sm" data-qr-help>
-                            <p class="font-semibold">ใช้โทรศัพท์เครื่องนี้ชำระ?</p>
-                            <p>แอปธนาคารสแกนหน้าจอตัวเองไม่ได้ ให้กด "บันทึกภาพ QR" แล้วเปิดแอปธนาคาร เลือกสแกนจากรูปภาพ/อัลบั้ม หรือใช้ปุ่มแอปธนาคารด้านล่าง</p>
-                            <button type="button" x-on:click="save()" class="btn-line w-full" data-save-qr>บันทึกภาพ QR</button>
-                            <p x-show="saved" x-cloak class="font-semibold text-green-800" role="status">บันทึกภาพ QR แล้ว เปิดแอปธนาคาร แล้วเลือกสแกนจากรูปภาพ/อัลบั้ม</p>
-                            <p x-show="failed" x-cloak class="font-semibold text-danger" role="alert">บันทึกภาพไม่ได้ในเครื่องนี้ ให้ใช้ปุ่มแอปธนาคารด้านล่างแทน หรือแคปหน้าจอ</p>
-                        </div>
-                    </section>
-                @else
-                    <section class="space-y-3 rounded-card border-2 border-primary p-4" data-mobile-banking>
-                        <h2 class="text-title">{{ $active->method_label }}</h2>
-                        <p>กดปุ่มด้านล่างเพื่อไปอนุมัติการชำระเงินในแอปธนาคาร เสร็จแล้วระบบจะพากลับมาที่หน้านี้</p>
-                        <x-ui.button variant="orange" block wire:click="goToBank({{ $active->id }})" wire:loading.attr="disabled">ไปอนุมัติที่แอปธนาคาร</x-ui.button>
-                        <x-ui.countdown :seconds="$left" label="ถือที่นั่งไว้ให้อีก" note="ถ้าชำระไม่ทัน ที่นั่งอาจถูกคืนและต้องจองใหม่" />
-                    </section>
-                @endif
-                <x-ui.button variant="outline" block wire:click="check" wire:loading.attr="disabled">ตรวจสอบสถานะ</x-ui.button>
-                <p class="text-center text-sm text-slate-500">ปิดหน้านี้แล้วกลับมาทีหลังได้ ที่ลิงก์เดิมในอีเมล</p>
+            @php
+                // จัดหน้าอย่างเดียว: 3 การ์ดเรียงลงมา (แอปธนาคาร / PromptPay / โอน+สลิป) ทุกปุ่มยังเรียก choose() / goToBank() / check() เดิม
+                $qrActive = $active && $active->method === 'promptpay';
+                $bankActive = $active && ! $qrActive;
+                $bankMethods = collect($methods)->filter(fn ($m) => $m['kind'] === 'redirect');
+                $hasQr = isset($methods['promptpay']);
+                // ไอคอน PromptPay ข้างหัวการ์ด: public/images/pay/promptpay.png (หรือ .svg) ไม่มีไฟล์ = หัวการ์ดเป็นตัวอักษรอย่างเดียว
+                $promptpayLogo = collect(['png', 'svg'])->map(fn ($ext) => "images/pay/promptpay.{$ext}")->first(fn ($path) => is_file(public_path($path)));
+                // เลขการ์ดคิดก่อน (อย่าใช้ ++ ใน prop ของคอมโพเนนต์ Blade ประเมินนิพจน์ซ้ำ)
+                $showBank = $bankActive || ($payable && $bankMethods->isNotEmpty());
+                $showQr = $qrActive || ($payable && $hasQr);
+                $qrNo = $showBank ? 2 : 1;
+                $transferNo = 1 + (int) $showBank + (int) $showQr;
+            @endphp
+
+            @if ($payable && ! $qrActive)
+                <x-ui.countdown :seconds="$left" label="ถือที่นั่งไว้ให้อีก" note="ถ้าไม่ชำระภายในเวลานี้ ระบบจะคืนที่นั่ง" />
             @endif
 
             @if ($last && ! $active)
@@ -102,33 +95,74 @@
                 </div>
             @endif
 
-            @if ($payable)
-                <section class="space-y-3" aria-label="เลือกวิธีชำระเงิน">
-                    <h2 class="text-title">{{ $active ? 'เปลี่ยนวิธีชำระเงิน' : 'เลือกวิธีชำระเงิน' }}</h2>
-                    @php($bankMethods = collect($methods)->filter(fn ($m, $k) => $m['kind'] === 'redirect' && ! ($active && $active->method === $k)))
-                    @php($qrMethods = collect($methods)->filter(fn ($m, $k) => $m['kind'] !== 'redirect' && ! ($active && $active->method === $k)))
-                    @if ($bankMethods->isNotEmpty())
-                        <div class="space-y-2" data-group="bank">
-                            <h3 class="text-sm font-bold text-slate-600">แอปธนาคาร</h3>
-                            @foreach ($bankMethods as $key => $m)
-                                <x-ui.button :variant="$active ? 'outline' : 'primary'" block wire:click="choose('{{ $key }}')" wire:loading.attr="disabled" data-method="{{ $key }}">{{ $m['label'] }}</x-ui.button>
-                            @endforeach
-                        </div>
+            @if ($payable || $active)
+                <div class="space-y-4" data-pay-methods>
+                    @if ($showBank)
+                        <x-pay.method-card number="1" title="ชำระผ่านแอปธนาคาร" group="bank" :current="$bankActive">
+                            @if ($bankActive)
+                                <div class="space-y-3" data-mobile-banking>
+                                    <p><span class="font-semibold">รออนุมัติใน{{ $active->method_label }}</span> กดปุ่มด้านล่างเพื่อไปอนุมัติการชำระเงินในแอปธนาคาร เสร็จแล้วระบบจะพากลับมาที่หน้านี้</p>
+                                    <x-ui.button variant="orange" block wire:click="goToBank({{ $active->id }})" wire:loading.attr="disabled">ไปอนุมัติที่แอปธนาคาร</x-ui.button>
+                                    <x-ui.button variant="outline" block wire:click="check" wire:loading.attr="disabled">ตรวจสอบสถานะ</x-ui.button>
+                                    <p class="text-center text-sm text-slate-500">ปิดหน้านี้แล้วกลับมาทีหลังได้ ที่ลิงก์เดิมในอีเมล</p>
+                                </div>
+                            @endif
+                            @if ($payable && $bankMethods->isNotEmpty())
+                                <p class="text-sm text-slate-600">{{ $bankActive ? 'หรือเปลี่ยนเป็นแอปธนาคารอื่น' : 'เลือกธนาคาร ระบบจะพาไปอนุมัติในแอป แล้วกลับมาที่หน้านี้' }}</p>
+                                <div class="grid grid-cols-3 gap-2" data-bank-grid>
+                                    @foreach ($bankMethods as $key => $m)
+                                        <x-pay.bank-tile :method="$key" :label="$m['label']" :current="$bankActive && $active->method === $key" wire:click="choose('{{ $key }}')" wire:loading.attr="disabled" />
+                                    @endforeach
+                                </div>
+                            @endif
+                        </x-pay.method-card>
                     @endif
-                    <div class="space-y-2" data-group="qr">
-                        <h3 class="text-sm font-bold text-slate-600">สแกน QR / โอนเงิน</h3>
-                        @foreach ($qrMethods as $key => $m)
-                            <x-ui.button :variant="$active ? 'outline' : 'primary'" block wire:click="choose('{{ $key }}')" wire:loading.attr="disabled" data-method="{{ $key }}">{{ $m['label'] }}</x-ui.button>
-                        @endforeach
-                        @if (! $methods)
-                            <p class="rounded-card bg-slate-100 p-4">ขณะนี้ยังไม่เปิดชำระเงินออนไลน์ กรุณาโอนเงินและแนบสลิป</p>
-                        @endif
-                        <x-ui.button :href="route('booking.show', $booking->access_token).'#pay'" variant="outline" block data-method="transfer">โอนเงินและแนบสลิป</x-ui.button>
-                    </div>
-                </section>
-                @if (! $active)
-                    <x-ui.countdown :seconds="$left" label="ถือที่นั่งไว้ให้อีก" note="ถ้าไม่ชำระภายในเวลานี้ ระบบจะคืนที่นั่ง" />
-                @endif
+
+                    @if ($showQr)
+                        <x-pay.method-card :number="$qrNo" title="PromptPay สแกน QR" group="promptpay" :current="$qrActive" :icon="$promptpayLogo ? asset($promptpayLogo) : null" icon-alt="PromptPay">
+                            @if ($qrActive)
+                                <div class="space-y-3 text-center" data-promptpay x-init="$nextTick(() => $el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))" x-data="{ saved: false, failed: false, async save() { this.saved = false; this.failed = false; try { const img = $refs.qr; if (!img || !img.complete || !img.naturalWidth) { throw new Error('qr not ready'); } const size = 720, pad = 48; const c = document.createElement('canvas'); c.width = size; c.height = size; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.drawImage(img, pad, pad, size - 2 * pad, size - 2 * pad); const blob = await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('blob')), 'image/png')); const file = new File([blob], 'promptpay-qr.png', { type: 'image/png' }); if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); this.saved = true; return; } catch (e) { if (e && e.name === 'AbortError') { return; } } } const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'promptpay-qr.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); this.saved = true; } catch (e) { this.failed = true; } } }">
+                                    <p class="font-semibold">สแกน QR ด้วยแอปธนาคาร</p>
+                                    <img x-ref="qr" src="{{ route('booking.pay.qr', ['token' => $booking->access_token, 'payment' => $active->id]) }}" alt="QR PromptPay สำหรับชำระ {{ number_format($booking->total_amount) }} บาท" width="240" height="240" class="mx-auto size-60 rounded-control border border-slate-200 bg-white p-2">
+                                    <x-ui.countdown :seconds="$qrLeft" label="QR หมดอายุใน" note="ชำระแล้วหน้านี้จะอัปเดตเอง ไม่ต้องกดอะไร" />
+                                    <div class="space-y-2 rounded-control bg-slate-50 p-3 text-left text-sm" data-qr-help>
+                                        <p class="font-semibold">ใช้โทรศัพท์เครื่องนี้ชำระ?</p>
+                                        <p>แอปธนาคารสแกนหน้าจอตัวเองไม่ได้ ให้กด "บันทึกภาพ QR" แล้วเปิดแอปธนาคาร เลือกสแกนจากรูปภาพ/อัลบั้ม หรือใช้ปุ่มแอปธนาคารด้านบน</p>
+                                        <button type="button" x-on:click="save()" class="btn-line w-full" data-save-qr>บันทึกภาพ QR</button>
+                                        <p x-show="saved" x-cloak class="font-semibold text-green-800" role="status">บันทึกภาพ QR แล้ว เปิดแอปธนาคาร แล้วเลือกสแกนจากรูปภาพ/อัลบั้ม</p>
+                                        <p x-show="failed" x-cloak class="font-semibold text-danger" role="alert">บันทึกภาพไม่ได้ในเครื่องนี้ ให้ใช้ปุ่มแอปธนาคารด้านบนแทน หรือแคปหน้าจอ</p>
+                                    </div>
+                                    <x-ui.button variant="outline" block wire:click="check" wire:loading.attr="disabled">ตรวจสอบสถานะ</x-ui.button>
+                                    <p class="text-sm text-slate-500">ปิดหน้านี้แล้วกลับมาทีหลังได้ ที่ลิงก์เดิมในอีเมล</p>
+                                </div>
+                            @elseif ($payable)
+                                <p class="text-sm text-slate-600">สแกนจ่ายด้วยแอปธนาคารใดก็ได้ กด "แสดง QR" แล้วสแกนเพื่อชำระ {{ number_format($booking->total_amount) }} บาท</p>
+                                <x-ui.button block wire:click="choose('promptpay')" wire:loading.attr="disabled" data-method="promptpay">แสดง QR</x-ui.button>
+                            @endif
+                        </x-pay.method-card>
+                    @endif
+
+                    @if ($payable)
+                        <x-pay.method-card :number="$transferNo" title="โอนเงินแล้วแนบสลิป" group="transfer">
+                            @if (! $methods)
+                                <p class="rounded-control bg-slate-100 p-3">ขณะนี้ยังไม่เปิดชำระเงินออนไลน์ กรุณาโอนเงินและแนบสลิป</p>
+                            @endif
+                            @if ($bank)
+                                <dl class="space-y-1 rounded-control bg-slate-50 p-3" data-transfer-account>
+                                    <div class="flex justify-between gap-3"><dt class="text-slate-500">ธนาคาร</dt><dd class="min-w-0 break-words text-right font-semibold">{{ $bank['name'] }}</dd></div>
+                                    <div class="flex justify-between gap-3"><dt class="text-slate-500">ชื่อบัญชี</dt><dd class="min-w-0 break-words text-right font-semibold">{{ $bank['account_name'] }}</dd></div>
+                                    <div class="flex justify-between gap-3"><dt class="text-slate-500">เลขบัญชี</dt><dd class="text-right text-xl font-bold tabular-nums">{{ $bank['account_no'] }}</dd></div>
+                                    <div class="flex justify-between gap-3"><dt class="text-slate-500">ยอดที่ต้องโอน</dt><dd class="text-right font-bold text-primary tabular-nums">{{ number_format($booking->total_amount) }} บาท</dd></div>
+                                </dl>
+                                <x-copy-box :text="$bank['account_no']" label="คัดลอกเลขบัญชี" btn-class="btn-line w-full" />
+                            @else
+                                <p class="rounded-control border border-orange/30 bg-orange-50 p-3" data-transfer-contact>ติดต่อร้านเพื่อรับเลขบัญชีก่อนโอนเงิน ยอดที่ต้องชำระ <span class="font-bold">{{ number_format($booking->total_amount) }} บาท</span></p>
+                            @endif
+                            <p class="text-sm text-slate-600">โอนแล้วกด "แนบสลิป" เพื่อส่งหลักฐานในหน้าสถานะการจอง ทีมงานจะตรวจยอดแล้วยืนยันการจอง</p>
+                            <x-ui.button :href="route('booking.show', $booking->access_token).'#pay'" variant="outline" block data-method="transfer">แนบสลิป</x-ui.button>
+                        </x-pay.method-card>
+                    @endif
+                </div>
             @endif
         @endif
 

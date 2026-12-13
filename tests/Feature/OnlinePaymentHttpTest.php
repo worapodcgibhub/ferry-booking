@@ -177,7 +177,7 @@ it('หน้าจ่ายเงิน: โทเคนผิด 404, ไม�
     $this->get('/booking/'.str_repeat('z', 48).'/pay')->assertNotFound();
     $r = $this->get(route('booking.pay', $b->access_token))->assertOk()
         ->assertSee('โหมดทดสอบ ไม่มีการตัดเงินจริง')->assertSee(number_format($b->total_amount).' บาท')
-        ->assertSee('PromptPay QR')->assertSee('แอป SCB Easy')->assertSee('โอนเงินและแนบสลิป');
+        ->assertSee('PromptPay สแกน QR')->assertSee('แสดง QR')->assertSee('ไทยพาณิชย์')->assertSee('SCB Easy')->assertSee('โอนเงินแล้วแนบสลิป')->assertSee('แนบสลิป');
     expect($r->headers->get('Cache-Control'))->toContain('no-store');
 });
 

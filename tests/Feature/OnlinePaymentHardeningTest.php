@@ -401,15 +401,16 @@ it('ข้อ 11: production ไม่ตั้ง OMISE_WEBHOOK_SECRET → webh
 
 // ---------- หน้าตา (ขั้น 10.1) ----------
 
-it('หน้าจ่ายเงิน: มีสรุปเส้นทาง/วัน/เวลาทุกขา, ปุ่มจัดกลุ่ม "แอปธนาคาร" กับ "สแกน QR / โอนเงิน", ปุ่มบันทึกภาพ QR เมื่อมี QR', function () {
+it('หน้าจ่ายเงิน: มีสรุปเส้นทาง/วัน/เวลาทุกขา, 3 การ์ดเรียง แอปธนาคาร → PromptPay → โอน+สลิป, ปุ่มบันทึกภาพ QR เมื่อมี QR', function () {
     $out = Trip::where('departs_at', '>', now()->addDays(2))->orderBy('departs_at')->firstOrFail();
     $ret = Trip::where('route_id', '!=', $out->route_id)->where('departs_at', '>', $out->arrives_at)->orderBy('departs_at')->first();
     $b = app(BookingService::class)->create(['outbound_trip_id' => $out->id, 'return_trip_id' => $ret?->id, 'passengers' => 2, 'contact_name' => 'ก', 'contact_phone' => '0812345678',
         'contact_email' => 'ui@example.test', 'idempotency_key' => bin2hex(random_bytes(8))]);
 
     $html = $this->get(route('booking.pay', $b->access_token))->assertOk()->assertSee('ค่าโดยสารเรือ')->assertSee($out->route->label)
-        ->assertSee($out->departs_at->format('H:i').' น.')->assertSee('แอปธนาคาร')->assertSee('สแกน QR / โอนเงิน')->assertDontSee('data-save-qr', false)->getContent();
-    expect(strpos($html, 'data-group="bank"'))->toBeLessThan(strpos($html, 'data-group="qr"'));
+        ->assertSee($out->departs_at->format('H:i').' น.')->assertSee('ชำระผ่านแอปธนาคาร')->assertSee('PromptPay สแกน QR')->assertSee('โอนเงินแล้วแนบสลิป')->assertDontSee('data-save-qr', false)->getContent();
+    expect(strpos($html, 'data-group="bank"'))->toBeLessThan(strpos($html, 'data-group="promptpay"'))
+        ->and(strpos($html, 'data-group="promptpay"'))->toBeLessThan(strpos($html, 'data-group="transfer"'));
     if ($ret) {
         expect($b->legs)->toHaveCount(2);
         $this->get(route('booking.pay', $b->access_token))->assertSee($ret->route->label);

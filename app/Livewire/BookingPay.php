@@ -12,6 +12,7 @@ use App\Payments\PaymentGateway;
 use App\Services\BookingService;
 use App\Services\OnlinePaymentService;
 use App\Services\PaymentConfirmer;
+use App\Support\ContactInfo;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -154,6 +155,7 @@ class BookingPay extends Component
             'active' => $payments->first(fn (OnlinePayment $p) => $p->status === 'pending'),
             'refund' => $payments->first(fn (OnlinePayment $p) => in_array($p->status, ['refund_required', 'refunded'], true)),
             'last' => $payments->first(fn (OnlinePayment $p) => in_array($p->status, ['failed', 'expired'], true)),
+            'bank' => ContactInfo::bank(), // บัญชีรับโอนของการ์ด "โอนเงินแล้วแนบสลิป" (แสดงผลอย่างเดียว)
         ])->layout('components.layouts.mobile', ['title' => 'ชำระเงิน — เรือไปเกาะ']);
     }
 }
