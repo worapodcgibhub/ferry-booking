@@ -18,10 +18,11 @@
 
         <div class="relative z-10 mx-auto -mt-28 max-w-6xl px-4">
             {{-- แท็บเกาะ --}}
-            <div class="mb-3 flex flex-wrap gap-2">
+            {{-- มือถือ (< md): แท็บเรียงแถวเดียว กว้างเท่ากัน ข้อความไม่ตกบรรทัด · md ขึ้นไปเหมือนเดิม --}}
+            <div class="mb-3 grid auto-cols-fr grid-flow-col gap-2 md:flex md:flex-wrap">
                 @foreach ($islands as $i)
                     <button type="button" wire:click="selectIsland('{{ $i->slug }}')" wire:key="tab-{{ $i->id }}"
-                        class="flex items-center gap-2 rounded-card px-5 py-3 text-lg font-extrabold shadow transition {{ $i->id === $island?->id ? 'bg-primary text-white' : 'bg-white text-navy hover:bg-primary-50' }}">
+                        class="flex items-center justify-center gap-2 whitespace-nowrap rounded-card px-3 py-2.5 text-lg font-extrabold shadow transition md:justify-start md:px-5 md:py-3 {{ $i->id === $island?->id ? 'bg-primary text-white' : 'bg-white text-navy hover:bg-primary-50' }}">
                         <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22V10M12 10C9 9 6 10 4 12M12 10c3-1 6 0 8 2M12 10c0-3-2-5-5-5M12 10c0-3 2-5 5-5"/></svg>
                         {{ $i->name }}
                     </button>
@@ -57,14 +58,15 @@
                     @error('tripType')<p class="err">{{ $message }}</p>@enderror
                 </div>
 
-                <div class="col-span-1 {{ $tripType === 'round' ? 'md:col-span-3' : 'md:col-span-4' }}">
+                {{-- มือถือ (< md): ช่องวันไป/กลับแยกแถวเต็มความกว้าง เห็นวันที่ dd/mm/yyyy ครบ --}}
+                <div class="col-span-2 {{ $tripType === 'round' ? 'md:col-span-3' : 'md:col-span-4' }}">
                     <label class="label" for="d1">วันเดินทาง{{ $tripType === 'round' ? 'ไป' : '' }}</label>
                     <x-ui.date-picker id="d1" model="departDate" :value="$departDate" :min="now()->toDateString()" :max="$maxDate"
                                       :end-model="$tripType === 'round' ? 'returnDate' : null" label="เลือกวันเดินทางไป" />
                     @error('departDate')<p class="err">{{ $message }}</p>@enderror
                 </div>
                 @if ($tripType === 'round')
-                    <div class="col-span-1 md:col-span-3">
+                    <div class="col-span-2 md:col-span-3">
                         <label class="label" for="d2">วันเดินทางกลับ</label>
                         <x-ui.date-picker id="d2" model="returnDate" :value="$returnDate" :min="now()->toDateString()" :max="$maxDate"
                                           start-model="departDate" label="เลือกวันเดินทางกลับ" />

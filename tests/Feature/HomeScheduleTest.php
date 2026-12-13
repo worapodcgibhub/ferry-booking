@@ -190,10 +190,10 @@ it('ตารางแสดงเวลาออก ที่ว่าง (ห�
     hsTrip($r['out'], '2026-12-06 08:00', 500, 3);   // เหลือ 37
     hsTrip($r['out'], '2026-12-06 11:00', 500, 40);  // เต็ม
 
-    hsHome('koh-kood', 'oneway')->assertSee('เหลือ 37 ที่')->assertSee('เต็ม')->assertSee('เด็ก 5–11 ปี');
+    hsHome('koh-kood', 'oneway')->assertSeeHtml('เหลือ 37 <span class="max-md:hidden">ที่</span>')->assertSee('เต็ม')->assertSeeHtml('>5–11 ปี</span>');  // หัวคอลัมน์เด็ก: "เด็ก" + ช่วงอายุเป็น span แยก (มือถือขึ้นบรรทัดเล็กใต้คำว่าเด็ก)
 
     FerrySettings::setChildChargeStartAge(3);
-    hsHome('koh-kood', 'oneway')->assertSee('เด็ก 3–11 ปี')->assertSee('เด็ก 0–2 ปี ฟรี');
+    hsHome('koh-kood', 'oneway')->assertSeeHtml('>3–11 ปี</span>')->assertSee('เด็ก 0–2 ปี ฟรี');
 });
 
 it('ข้อความเด็กฟรีแสดงครั้งเดียวต่อเส้นทาง ไม่อยู่ในแถวรอบ', function () {
