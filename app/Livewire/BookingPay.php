@@ -156,6 +156,6 @@ class BookingPay extends Component
             'refund' => $payments->first(fn (OnlinePayment $p) => in_array($p->status, ['refund_required', 'refunded'], true)),
             'last' => $payments->first(fn (OnlinePayment $p) => in_array($p->status, ['failed', 'expired'], true)),
             'bank' => ContactInfo::bank(), // บัญชีรับโอนของการ์ด "โอนเงินแล้วแนบสลิป" (แสดงผลอย่างเดียว)
-        ])->layout('components.layouts.mobile', ['title' => 'ชำระเงิน — เรือไปเกาะ']);
+        ])->layout('components.layouts.mobile', ['title' => 'ชำระเงิน — เรือไปเกาะ', 'wide' => true]); // wide: เปลือก responsive (มือถือหน้าตาเดิม) จัดหน้าอย่างเดียว
     }
 }

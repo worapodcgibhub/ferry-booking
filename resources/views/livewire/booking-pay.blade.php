@@ -10,10 +10,16 @@
     };
     $left = $booking->expires_at ? max(0, (int) now()->diffInSeconds($booking->expires_at, false)) : 0;
     $qrLeft = $active?->expires_at ? max(0, (int) now()->diffInSeconds($active->expires_at, false)) : $left;
+    // จัดหน้าอย่างเดียว (R2): หน้าเลือกวิธีชำระ (เงื่อนไขเดียวกับ @else ของรายการสถานะด้านล่าง) เป็นสองคอลัมน์ตั้งแต่ split
+    //   ซ้าย = วิธีชำระ (3 การ์ด) · ขวา = ยอด/สรุปขา + ตัวนับเวลาถือที่นั่ง (sticky ตั้งแต่ lg)
+    //   มือถือ: flex-col + order-1..8 ให้ลำดับเหมือนเดิม (หัว 1 · error 2 · info 3 · ตัวนับเวลา 4 · ชำระไม่สำเร็จ 5 · วิธีชำระ 6 · ติดต่อ 7 · หมายเหตุ 8)
+    //   สถานะอื่น (สำเร็จ/คืนเงิน/หมดเวลา/แจ้งโอนแล้ว): คอลัมน์เดียวกว้างไม่เกิน max-w-2xl
+    $payLayout = $status === 'pending' && ! $refund && $booking->payment_status !== 'submitted';
 @endphp
-<div class="flex min-h-dvh flex-col" @if ($active) wire:poll.4s="refresh" @endif>
-    <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-        <a href="{{ route('home') }}" class="flex items-center gap-2 rounded-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+<div class="flex min-h-dvh flex-col split:min-h-0 split:rounded-card split:border split:border-slate-200 split:bg-white split:shadow-sm" @if ($active) wire:poll.4s="refresh" @endif>
+    {{-- split ขึ้นไป: โลโก้อยู่ใน header เว็บไซต์แล้ว แถบนี้เหลือป้ายขั้น 4/4 กับลิงก์สถานะการจอง --}}
+    <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 split:justify-end split:px-6">
+        <a href="{{ route('home') }}" class="flex items-center gap-2 split:hidden rounded-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
             <x-ship-logo class="size-8" />
             <span class="text-title">เรือไปเกาะ</span>
         </a>
@@ -27,7 +33,11 @@
         <div data-test-mode-badge class="bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-800" role="note">โหมดทดสอบ ไม่มีการตัดเงินจริง</div>
     @endif
 
-    <div class="flex-1 space-y-4 px-4 py-5">
+    <div @class([
+        'flex-1 px-4 py-5',
+        'flex flex-col gap-4 split:grid split:grid-cols-[minmax(0,1fr)_280px] split:items-start split:gap-x-6 split:gap-y-4 split:px-6 split:pb-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-8' => $payLayout,
+        'space-y-4 split:mx-auto split:w-full split:max-w-2xl split:px-6' => ! $payLayout,
+    ])>
         @if ($status === 'confirmed')
             <h1 class="text-2xl font-bold text-green">ชำระเงินสำเร็จ ยืนยันการจองแล้ว</h1>
             <p class="rounded-card bg-green-50 p-4" role="status">เรารับชำระเงินของเลขจอง <span class="font-bold">{{ $booking->reference }}</span> แล้ว และส่งอีเมลยืนยันไปที่ <span class="font-semibold break-words" data-email>{{ email_wbr($booking->contact_email) }}</span> มาถึงท่าก่อนเรือออกอย่างน้อย 30 นาที</p>
@@ -52,7 +62,9 @@
             <p class="rounded-card bg-primary-50 p-4">คุณส่งสลิปการโอนไว้แล้ว ทีมงานกำลังตรวจยอด</p>
             <x-ui.button :href="route('booking.show', $booking->access_token)" block>ดูสถานะการจอง</x-ui.button>
         @else
-            <div data-pay-head>
+            {{-- คอลัมน์ขวา: ยอด/สรุปขา + ตัวนับเวลาถือที่นั่ง (มือถือ contents: order ไปตำแหน่งเดิม) --}}
+            <div class="contents split:col-start-2 split:row-start-1 split:flex split:flex-col split:gap-4 lg:sticky lg:top-20" data-pay-aside>
+            <div data-pay-head class="order-1 split:order-none split:rounded-card split:border split:border-slate-200 split:p-4">
                 <h1 class="text-2xl font-bold">ชำระเงิน</h1>
                 <p class="mt-1 text-slate-600">เลขจอง <span class="font-semibold text-navy">{{ $booking->reference }}</span> · {{ $booking->passengers }} คน</p>
                 <p class="mt-2 text-3xl font-bold text-primary tabular-nums" data-amount>{{ number_format($booking->total_amount) }} บาท</p>
@@ -66,8 +78,6 @@
                 </div>
             </div>
 
-            @if ($error)<div class="rounded-control bg-danger-50 p-3 font-semibold text-danger" role="alert" data-pay-error>{{ $error }}</div>@endif
-            @if ($info)<div class="rounded-control bg-primary-50 p-3" role="status">{{ $info }}</div>@endif
 
             @php
                 // จัดหน้าอย่างเดียว: 3 การ์ดเรียงลงมา (แอปธนาคาร / PromptPay / โอน+สลิป) ทุกปุ่มยังเรียก choose() / goToBank() / check() เดิม
@@ -85,18 +95,24 @@
             @endphp
 
             @if ($payable && ! $qrActive)
-                <x-ui.countdown :seconds="$left" label="ถือที่นั่งไว้ให้อีก" note="ถ้าไม่ชำระภายในเวลานี้ ระบบจะคืนที่นั่ง" />
+                <x-ui.countdown :seconds="$left" label="ถือที่นั่งไว้ให้อีก" note="ถ้าไม่ชำระภายในเวลานี้ ระบบจะคืนที่นั่ง" class="order-4 split:order-none" />
             @endif
+            </div>
+
+            {{-- คอลัมน์ซ้าย: ข้อความแจ้ง + 3 การ์ดวิธีชำระเรียงลงมา --}}
+            <div class="contents split:col-start-1 split:row-start-1 split:flex split:min-w-0 split:flex-col split:gap-4" data-pay-main>
+            @if ($error)<div class="order-2 split:order-none rounded-control bg-danger-50 p-3 font-semibold text-danger" role="alert" data-pay-error>{{ $error }}</div>@endif
+            @if ($info)<div class="order-3 split:order-none rounded-control bg-primary-50 p-3" role="status">{{ $info }}</div>@endif
 
             @if ($last && ! $active)
-                <div class="rounded-card border border-danger bg-danger-50 p-4" role="alert" data-pay-failed>
+                <div class="order-5 split:order-none rounded-card border border-danger bg-danger-50 p-4" role="alert" data-pay-failed>
                     <p class="font-bold text-danger">{{ $failure($last) }}</p>
                     <p class="mt-1 text-sm">ลองใหม่หรือเลือกวิธีอื่นได้ ไม่ต้องจองใหม่ ที่นั่งยังถูกกันไว้ให้</p>
                 </div>
             @endif
 
             @if ($payable || $active)
-                <div class="space-y-4" data-pay-methods>
+                <div class="order-6 split:order-none space-y-4" data-pay-methods>
                     @if ($showBank)
                         <x-pay.method-card number="1" title="ชำระผ่านแอปธนาคาร" group="bank" :current="$bankActive">
                             @if ($bankActive)
@@ -109,7 +125,7 @@
                             @endif
                             @if ($payable && $bankMethods->isNotEmpty())
                                 <p class="text-sm text-slate-600">{{ $bankActive ? 'หรือเปลี่ยนเป็นแอปธนาคารอื่น' : 'เลือกธนาคาร ระบบจะพาไปอนุมัติในแอป แล้วกลับมาที่หน้านี้' }}</p>
-                                <div class="grid grid-cols-3 gap-2" data-bank-grid>
+                                <div class="grid grid-cols-3 gap-2 split:max-w-[30rem]" data-bank-grid>{{-- split: จำกัดความกว้างกริด ไทล์ไม่ยืดเกินพอดี (3 คอลัมน์เท่าเดิม) --}}
                                     @foreach ($bankMethods as $key => $m)
                                         <x-pay.bank-tile :method="$key" :label="$m['label']" :current="$bankActive && $active->method === $key" wire:click="choose('{{ $key }}')" wire:loading.attr="disabled" />
                                     @endforeach
@@ -164,9 +180,10 @@
                     @endif
                 </div>
             @endif
+            </div>
         @endif
 
-        <x-contact-line />
-        <p class="text-center text-sm text-slate-500">ลิงก์หน้านี้เป็นของคุณคนเดียว อย่าแชร์ให้ผู้อื่น</p>
+        @if ($payLayout)<x-contact-line class="order-7 split:order-none split:col-start-1" />@else<x-contact-line />@endif
+        <p @class(['text-center text-sm text-slate-500', 'order-8 split:order-none split:col-start-1' => $payLayout])>ลิงก์หน้านี้เป็นของคุณคนเดียว อย่าแชร์ให้ผู้อื่น</p>
     </div>
 </div>

@@ -67,14 +67,17 @@ it('หน้า wizard ใช้เปลือก wide: header เว็บไ
         ->and(substr_count($html, 'data-site-header'))->toBe(1);
 });
 
-it('หน้าอื่นที่ใช้เปลือกเดียวกัน (ชำระเงิน สถานะ) ยังเป็นกรอบ 480px เดิม ไม่มี header เว็บไซต์ (ยังไม่อยู่ใน R1)', function () {
+it('หน้าสถานะการจอง (R3) ยังเป็นกรอบ 480px เดิม ไม่มี header เว็บไซต์ · หน้าชำระเงินใช้เปลือก wide (R2)', function () {
     $b = app(BookingService::class)->create(['outbound_trip_id' => rspvOutTrip()->id, 'passengers' => 1, 'contact_name' => 'ทดสอบ',
         'contact_phone' => '0812345678', 'contact_email' => 'rs@example.test', 'idempotency_key' => bin2hex(random_bytes(8))]);
 
-    foreach ([route('booking.show', $b->access_token), route('booking.pay', $b->access_token)] as $url) {
-        $html = $this->get($url)->assertOk()->getContent();
-        expect($html)->toContain('max-w-[480px]')->not->toContain('data-shell="wide"')->not->toContain('data-site-header')->not->toContain('split:');
-    }
+    $html = $this->get(route('booking.show', $b->access_token))->assertOk()->getContent();
+    expect($html)->toContain('max-w-[480px]')->not->toContain('data-shell="wide"')->not->toContain('data-site-header')->not->toContain('split:');
+
+    $html = $this->get(route('booking.pay', $b->access_token))->assertOk()->getContent();
+    expect($html)->toContain('data-shell="wide"')->toContain('max-w-[480px]')
+        ->toMatch('/<header class="[^"]*\bhidden split:block\b[^"]*"[^>]*data-site-header/')
+        ->and(substr_count($html, 'data-site-header'))->toBe(1);
 });
 
 it('ขั้น 1: กล่องสรุปค่าค้นหาและรอบที่เลือกอยู่คอลัมน์ขวา (element เดียว ไม่ render ซ้ำ) ปุ่ม submit มีตัวเดียว', function () {
@@ -116,22 +119,76 @@ it('เที่ยวเดียว: กล่องรอบที่เล�
     expect($html)->toContain('data-selected-trip="out"')->not->toContain('data-selected-trip="ret"');
 });
 
-it('ขั้น 2 และ 3: ยังเป็นกรอบ 480px (R2) ปุ่ม submit / data-total / ปุ่มชำระเงิน มีตัวเดียว ไม่มีกล่องสรุปขวา', function () {
-    $c = Livewire::withQueryParams(['adults' => '2'])->test(Wizard::class)->set('tripType', 'oneway')
-        ->set('outDate', '2026-12-06')->call('pickOutbound', rspvOutTrip()->id)->call('next')->assertSet('step', 2);
-    $html = $c->html();
-    expect(substr_count($html, 'type="submit"'))->toBe(1)
-        ->and($html)->toContain('split:max-w-[480px]')->not->toContain('data-selected-trips')->not->toContain('split:grid')
-        ->toMatch('/class="fixed inset-x-0 bottom-0 [^"]*max-w-\[480px\][^"]*" data-wizard-nav/');
+it('ขั้น 2: ฟอร์มซ้าย + สรุปค่าค้นหา/รอบที่เลือกขวา (ซ่อนบนมือถือ ไม่มีปุ่มแก้ไขกลับหน้าแรก) submit ตัวเดียว ไม่มีกรอบ 480 กลางจอ', function () {
+    $html = Livewire::withQueryParams(['adults' => '2'])->test(Wizard::class)->set('tripType', 'oneway')
+        ->set('outDate', '2026-12-06')->call('pickOutbound', rspvOutTrip()->id)->call('next')->assertSet('step', 2)->html();
 
-    $html = $c->set('contactName', 'สมชาย ใจดี')->set('contactPhone', '081-234-5678')->set('emergencyPhone', '089-765-4321')
+    expect(substr_count($html, 'type="submit"'))->toBe(1)
+        ->and(substr_count($html, 'data-search-summary'))->toBe(1)
+        ->and(substr_count($html, 'data-selected-trips'))->toBe(1)
+        ->and($html)->not->toContain('data-edit-search')->not->toContain('split:max-w-[480px]')->not->toContain('data-total')
+        ->toContain('split:grid split:grid-cols-[minmax(0,1fr)_280px]')->toContain('lg:grid-cols-[minmax(0,1fr)_360px]')
+        ->toMatch('/<div class="hidden split:block">\s*(<!--.*?-->\s*)*<div[^>]*data-search-summary/')
+        ->toMatch('/class="fixed inset-x-0 bottom-0 [^"]*split:static[^"]*" data-wizard-nav/');
+    $pos = fn ($x) => strpos($html, $x);
+    expect($pos('data-booker-form'))->toBeLessThan($pos('data-wizard-aside'))
+        ->and($pos('data-wizard-aside'))->toBeLessThan($pos('data-search-summary'))
+        ->and($pos('data-selected-trips'))->toBeLessThan($pos('data-wizard-nav'))
+        ->and($pos('data-wizard-nav'))->toBeLessThan($pos('</form>'));
+});
+
+it('ขั้น 3: เนื้อหาซ้าย · ตัวนับเวลา + ราคา/ยอดรวม + ปุ่มชำระเงินขวา อย่างละตัวเดียว มือถือเรียงด้วย order เหมือนเดิม', function () {
+    $html = Livewire::withQueryParams(['adults' => '2'])->test(Wizard::class)->set('tripType', 'oneway')
+        ->set('outDate', '2026-12-06')->call('pickOutbound', rspvOutTrip()->id)->call('next')
+        ->set('contactName', 'สมชาย ใจดี')->set('contactPhone', '081-234-5678')->set('emergencyPhone', '089-765-4321')
         ->set('contactEmail', 'somchai@example.com')->set('arrivalBy', 'car')->set('dropoffPlace', 'บ้านริมหาด')
         ->call('next')->assertSet('step', 3)->html();
+
     expect(substr_count($html, 'data-total='))->toBe(1)
+        ->and(substr_count($html, 'role="timer"'))->toBe(1)
         ->and(substr_count($html, 'wire:key="nav-pay"'))->toBe(1)
         ->and(preg_match_all('/>\s*ชำระเงิน\s*<\/button>/u', $html))->toBe(1)
+        ->and(substr_count($html, 'type="submit"'))->toBe(0)
         ->and(substr_count($html, 'data-search-summary'))->toBe(0)
-        ->and($html)->not->toContain('split:grid');
+        ->and($html)->toContain('flex flex-col gap-5 pb-39')->toContain('split:grid split:grid-cols-[minmax(0,1fr)_280px]');
+    // DOM: ซ้าย (เที่ยวเรือ ผู้จอง ผู้โดยสาร ที่พัก กันที่นั่ง) → ขวา (ตัวนับเวลา → ราคา/ยอดรวม → ปุ่มชำระเงิน)
+    $pos = fn ($x) => strpos($html, $x);
+    expect($pos('data-wizard-main'))->toBeLessThan($pos('sum-trips'))
+        ->and($pos('data-hold-notice'))->toBeLessThan($pos('data-wizard-aside'))
+        ->and($pos('data-wizard-aside'))->toBeLessThan($pos('role="timer"'))
+        ->and($pos('role="timer"'))->toBeLessThan($pos('data-total='))
+        ->and($pos('data-total='))->toBeLessThan($pos('wire:key="nav-pay"'));
+    // มือถือ: order 1..8 ตามลำดับเดิม (ตัวนับเวลา 2 · ราคา 6) ทุกตัวคืนค่าเป็น order-none ตั้งแต่ split
+    // ตัวนับเวลา: กล่องนอกสุดของ x-ui.countdown ได้ order-2 (ตัวแรกที่มี order-2 อยู่ก่อน role="timer" อยู่ในกล่องเดียวกัน ระยะไม่เกิน 2000 ตัวอักษร)
+    $o2 = strpos($html, 'order-2 split:order-none');
+    expect($o2)->toBeLessThan($pos('role="timer"'))->and($pos('role="timer"') - $o2)->toBeLessThan(2000);
+    expect($html)->toMatch('/aria-labelledby="sum-trips" class="order-3 split:order-none"/')
+        ->toMatch('/aria-labelledby="sum-booker" class="order-4 split:order-none"/')
+        ->toMatch('/aria-labelledby="sum-pax" class="order-5 split:order-none"/')
+        ->toMatch('/aria-labelledby="sum-price" class="order-6 split:order-none"/')
+        ->toMatch('/aria-labelledby="sum-stay" class="order-7 split:order-none"/')
+        ->toMatch('/class="[^"]*order-8 split:order-none[^"]*"[^>]*data-hold-notice|data-hold-notice[^>]*class="[^"]*order-8 split:order-none/');
+});
+
+it('ขั้น 4 ชำระเงิน: ขวา = ยอด/สรุปขา + ตัวนับเวลา · ซ้าย = 3 การ์ด · ตารางธนาคาร 3 คอลัมน์จำกัดกว้าง · มือถือ order เดิม', function () {
+    config(['services.omise.secret_key' => 'skey_test_notarealkey0000', 'services.omise.public_key' => 'pkey_test_notarealkey0000', 'services.omise.webhook_secret' => '']);
+    $this->app->instance(\App\Payments\PaymentGateway::class, new \Tests\Support\FakePaymentGateway);
+    $b = app(BookingService::class)->create(['outbound_trip_id' => rspvOutTrip()->id, 'passengers' => 2, 'contact_name' => 'ทดสอบ',
+        'contact_phone' => '0812345678', 'contact_email' => 'rs@example.test', 'idempotency_key' => bin2hex(random_bytes(8))]);
+
+    $html = $this->get(route('booking.pay', $b->access_token))->assertOk()->getContent();
+    $pos = fn ($x) => strpos($html, $x);
+    expect($pos('data-pay-aside'))->toBeLessThan($pos('data-pay-head'))
+        ->and($pos('data-pay-head'))->toBeLessThan($pos('role="timer"'))
+        ->and($pos('role="timer"'))->toBeLessThan($pos('data-pay-main'))
+        ->and($pos('data-pay-main'))->toBeLessThan($pos('data-pay-methods'))
+        ->and(substr_count($html, 'data-amount'))->toBe(1)
+        ->and(substr_count($html, 'role="timer"'))->toBe(1)
+        ->and($html)->toContain('split:grid split:grid-cols-[minmax(0,1fr)_280px]')
+        ->toContain('class="grid grid-cols-3 gap-2 split:max-w-[30rem]" data-bank-grid')
+        ->toContain('data-pay-head class="order-1 split:order-none')
+        ->toMatch('/class="order-6 split:order-none space-y-4" data-pay-methods/')
+        ->toMatch('/<section data-contact-line class="order-7 split:order-none split:col-start-1"|<section[^>]*class="order-7 split:order-none split:col-start-1"[^>]*data-contact-line|data-contact-line[^>]*order-7/');
 });
 
 it('popover-sheet: ค่าเริ่มต้นชิดซ้ายทุกขนาดเหมือนเดิม · end-tablet ชิดขวาเฉพาะ md ถึงก่อน lg (กล่องผู้โดยสารหน้าแรกไม่ล้นขอบที่ 768)', function () {

@@ -1,4 +1,9 @@
-{{-- หน้าสรุป: ข้อมูลที่เลือก/กรอกทั้งหมด ราคาจาก PriceCalculator ตัวนับเวลา และลิงก์แก้ไขต่อหมวด (ปุ่มชำระเงินอยู่แถบล่าง) --}}
+{{--
+    หน้าสรุป (คอลัมน์ซ้าย): ข้อมูลที่เลือก/กรอกทั้งหมด และลิงก์แก้ไขต่อหมวด
+    ตัวนับเวลาและราคา/ยอดรวมอยู่ใน partials/summary-aside (คอลัมน์ขวา) ปุ่มชำระเงินอยู่แถบปุ่มนำทาง
+    มือถือ: wrapper เป็น contents ลูกเป็นแถวของฟอร์ม (flex-col gap-5) order-1..8 เรียงเหมือนเดิม:
+      แจ้งเตือน 1 · ตัวนับเวลา 2 · เที่ยวเรือ 3 · ผู้จอง 4 · ผู้โดยสาร 5 · ราคา 6 · ที่พัก 7 · กันที่นั่ง 8
+--}}
 @php
     $legs = array_filter([
         'ขาไป' => [$outRoute, $outTrip],
@@ -16,25 +21,12 @@
     $ages = collect($childAges)->map(fn ($a) => (int) $a)->join(', ');
 @endphp
 
-<div class="space-y-5">
+<div class="contents split:col-start-1 split:row-start-1 split:flex split:min-w-0 split:flex-col split:gap-5" data-wizard-main>
     @if ($summaryNotice)
-        <x-ui.alert :variant="$summaryNoticeVariant" title="กรุณาตรวจสอบ" data-summary-notice>{{ $summaryNotice }}</x-ui.alert>
+        <x-ui.alert :variant="$summaryNoticeVariant" title="กรุณาตรวจสอบ" data-summary-notice class="order-1 split:order-none">{{ $summaryNotice }}</x-ui.alert>
     @endif
 
-    @if ($expired)
-        <div class="space-y-3" data-expired>
-            <x-ui.alert variant="warning" title="หมดเวลากดชำระเงิน">
-                ที่นั่งยังไม่ได้ถูกกันไว้ กด "ต่อเวลา" เพื่อตรวจที่นั่งและราคาล่าสุดอีกครั้ง แล้วจึงชำระเงินได้
-            </x-ui.alert>
-            <x-ui.button type="button" variant="outline" class="w-full" wire:click="extend" wire:loading.attr="disabled" wire:target="extend">
-                ต่อเวลา
-            </x-ui.button>
-        </div>
-    @else
-        <x-ui.countdown :seconds="$secondsLeft" label="กดชำระเงินภายใน" wire:key="countdown-{{ $summaryStartedAt }}" />
-    @endif
-
-    <section aria-labelledby="sum-trips">
+    <section aria-labelledby="sum-trips" class="order-3 split:order-none">
         <div class="mb-1 flex items-center justify-between gap-3">
             <h2 id="sum-trips" class="font-semibold">เที่ยวเรือ</h2>
             <button type="button" wire:click="edit('trips')" class="-mr-2 min-h-11 min-w-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-trips">แก้ไข</button>
@@ -52,7 +44,7 @@
         </dl>
     </section>
 
-    <section aria-labelledby="sum-booker">
+    <section aria-labelledby="sum-booker" class="order-4 split:order-none">
         <div class="mb-1 flex items-center justify-between gap-3">
             <h2 id="sum-booker" class="font-semibold">ข้อมูลผู้จอง</h2>
             <button type="button" wire:click="edit('booker')" class="-mr-2 min-h-11 min-w-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-booker">แก้ไข</button>
@@ -70,7 +62,7 @@
         </dl>
     </section>
 
-    <section aria-labelledby="sum-pax">
+    <section aria-labelledby="sum-pax" class="order-5 split:order-none">
         <div class="mb-1 flex items-center justify-between gap-3">
             <h2 id="sum-pax" class="font-semibold">ผู้โดยสาร {{ $totalPax }} คน@if ($seatsUsed !== $totalPax) <span class="font-normal text-slate-600" data-seats-used>(ใช้ {{ $seatsUsed }} ที่นั่ง)</span>@endif</h2>
             {{-- ผู้โดยสารแก้ที่หน้าแรกเท่านั้น (ข้อมูลที่กรอกไว้จะหาย จึงถามยืนยันก่อน) --}}
@@ -95,43 +87,7 @@
         </dl>
     </section>
 
-    @if ($quote)
-        <section aria-labelledby="sum-price">
-            <h2 id="sum-price" class="mb-2 font-semibold">ราคา <span class="font-normal text-slate-500">(ต่อคนต่อเที่ยว)</span></h2>
-            {{-- overflow-hidden: แถวยอดรวมพื้นเทาไม่ล้นขอบมนของการ์ด --}}
-            <div class="divide-y divide-slate-100 overflow-hidden rounded-card border border-slate-200" data-price-card>
-                @foreach ($quote->legs as $direction => $leg)
-                    @php
-                        // เด็กเล็กที่ลูกค้าติ๊กซื้อที่นั่ง แยกบรรทัดจากเด็กตามอายุ ใช้ plan เดียวกับที่คิดเงิน
-                        $bought = $quote->plan ? $quote->plan->count(\App\Support\PassengerPlan::BOUGHT) : 0;
-                        $lines = array_filter([
-                            ['ผู้ใหญ่', $leg->adults, $leg->adultPrice],
-                            ['เด็ก', $leg->childrenPaid - $bought, $leg->childPrice],
-                            ['เด็กเล็กซื้อที่นั่ง (ราคาเด็ก)', $bought, $leg->childPrice],
-                            ['เด็กเล็ก (ฟรี นั่งกับผู้ปกครอง)', $leg->childrenFree, 0],
-                        ], fn ($l) => $l[1] > 0);
-                    @endphp
-                    <div class="px-4 py-3" data-price-leg="{{ $direction }}">
-                        <h3 class="font-semibold">{{ $direction === 'return' ? 'ขากลับ' : 'ขาไป' }}</h3>
-                        <ul class="mt-1 space-y-0.5 text-slate-600">
-                            @foreach ($lines as [$label, $count, $unit])
-                                <li class="flex justify-between gap-3 tabular-nums">
-                                    <span>{{ $label }} {{ $count }} × {{ number_format($unit) }} = {{ number_format($count * $unit) }} บาท</span>
-                                </li>
-                            @endforeach
-                        </ul>
-                        <p class="mt-1 flex justify-between font-semibold tabular-nums"><span>รวม{{ $direction === 'return' ? 'ขากลับ' : 'ขาไป' }}</span><span>{{ number_format($leg->amount) }} บาท</span></p>
-                    </div>
-                @endforeach
-                <p class="flex items-baseline justify-between bg-slate-50 px-4 py-3 font-bold tabular-nums" data-total="{{ $quote->total }}">
-                    <span>ยอดรวมทั้งหมด</span><span class="text-title text-danger">{{ number_format($quote->total) }} บาท</span>
-                </p>
-            </div>
-            @if ($pet === 'yes')<p class="mt-2 text-sm text-slate-500">ไม่รวมค่าบริการสัตว์เลี้ยง (ชำระที่เคาน์เตอร์)</p>@endif
-        </section>
-    @endif
-
-    <section aria-labelledby="sum-stay">
+    <section aria-labelledby="sum-stay" class="order-7 split:order-none">
         <div class="mb-1 flex items-center justify-between gap-3">
             <h2 id="sum-stay" class="font-semibold">ที่พักให้รถรับ-ส่ง</h2>
             <button type="button" wire:click="edit('stay')" class="-mr-2 min-h-11 min-w-11 rounded-control px-2 font-semibold text-primary underline underline-offset-2 hover:bg-primary-50" aria-describedby="sum-stay">แก้ไข</button>
@@ -146,7 +102,7 @@
         </dl>
     </section>
 
-    <x-ui.alert variant="info" data-hold-notice>
+    <x-ui.alert variant="info" data-hold-notice class="order-8 split:order-none">
         ที่นั่งจะถูกกันไว้เมื่อกดชำระเงิน และต้องชำระภายใน {{ (int) config('ferry.hold_minutes') }} นาที
     </x-ui.alert>
 </div>

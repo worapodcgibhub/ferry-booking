@@ -1,5 +1,5 @@
 {{-- ขั้นข้อมูลผู้จอง: ฟอร์มเดียว ค่าทั้งหมดอยู่ใน state ของ Wizard (ย้อนกลับแล้วไม่หาย) ตรวจฝั่งเซิร์ฟเวอร์ครั้งเดียวตอนกดตรวจสอบข้อมูล --}}
-<div data-booker-form class="space-y-7">
+<div data-booker-form class="space-y-7 lg:max-w-2xl">
     <section data-booker-section="1" class="space-y-6">
         <header>
             <h2 class="text-title">ผู้จองและเบอร์ติดต่อ</h2>
