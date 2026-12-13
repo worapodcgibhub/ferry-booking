@@ -1226,7 +1226,7 @@ class Wizard extends Component
             'secondsLeft' => $secondsLeft = $screen === 'summary' ? $this->secondsLeft() : null,
             'expired' => $secondsLeft === 0,
             'arrivalLabels' => Booking::ARRIVAL_LABELS,
-        ])->layout('components.layouts.mobile', ['title' => self::TITLES[$screen].' — เรือไปเกาะ']);
+        ])->layout('components.layouts.mobile', ['title' => self::TITLES[$screen].' — เรือไปเกาะ', 'wide' => true]); // wide: เปลือก responsive (มือถือหน้าตาเดิม)
     }
 
     /**

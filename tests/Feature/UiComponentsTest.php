@@ -209,7 +209,19 @@ it('renders the mobile layout with a 480px frame and room for the bottom nav', f
 
     expect($html)
         ->toContain('<title>ทดสอบ</title>')->toContain('max-w-[480px]')->toContain('pb-20')
-        ->toContain('เนื้อหา')->toContain('aria-label="เมนูหลัก"');
+        ->toContain('เนื้อหา')->toContain('aria-label="เมนูหลัก"')
+        // ค่าเริ่มต้นไม่ wide: ไม่มี header เว็บไซต์และไม่มีคลาส split: (หน้าชำระเงิน/สถานะ หน้าตาเดิม)
+        ->not->toContain('data-site-header')->not->toContain('split:')->not->toContain('data-shell="wide"');
+});
+
+it('renders the wide mobile layout: same 480px frame below split, site header and max-w-site from split up', function () {
+    $html = ui('<x-layouts.mobile title="ทดสอบ" :wide="true"><p>เนื้อหา</p></x-layouts.mobile>');
+
+    expect($html)
+        ->toContain('data-shell="wide"')
+        ->toMatch('/class="mx-auto flex min-h-dvh w-full max-w-\[480px\] flex-col bg-white shadow-sm [^"]*split:max-w-site[^"]*"/')
+        ->toMatch('/<header class="[^"]*\bhidden split:block\b[^"]*"[^>]*data-site-header/')
+        ->toContain('split:max-w-none')->not->toContain('wide="')->not->toContain('active="');
 });
 
 it('hides the style guide outside the local environment', function (string $env) {

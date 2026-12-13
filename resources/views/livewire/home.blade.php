@@ -85,7 +85,7 @@
                             <svg class="size-4 shrink-0 text-slate-500 transition" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                         </button>
 
-                        <x-ui.popover-sheet label="เลือกจำนวนผู้โดยสาร" width="md:w-96" confirm="ยืนยัน">
+                        <x-ui.popover-sheet label="เลือกจำนวนผู้โดยสาร" width="md:w-96" confirm="ยืนยัน" align="end-tablet">
                             <div class="space-y-1">
                                 @foreach ([
                                     ['key' => 'adult', 'title' => 'ผู้ใหญ่', 'desc' => 'อายุ '.(config('ferry.child_max_age') + 1).' ปีขึ้นไป', 'n' => $adults, 'data' => 'data-adults', 'minus' => 'removeAdult', 'plus' => 'addAdult', 'offMinus' => $adults <= 1],

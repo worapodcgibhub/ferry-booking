@@ -1,7 +1,15 @@
-{{-- Wizard จองเรือ (mobile-first) ใช้ token/คอมโพเนนต์ x-ui.* จากธีม CI เท่านั้น --}}
-<div>
+{{--
+    Wizard จองเรือ (mobile-first) ใช้ token/คอมโพเนนต์ x-ui.* จากธีม CI เท่านั้น
+    Responsive (R1): ต่ำกว่าจุดเปลี่ยน split หน้าตาเดิมทุกอย่าง · ตั้งแต่ split ขั้น 1 = ซ้ายรอบเรือ + ขวากล่องสรุป (sticky ตั้งแต่ lg)
+    ขั้น 2-3 ยังเป็นกรอบ 480px กลางจอ (ทำใน R2) · ย้ายตำแหน่งด้วย CSS เท่านั้น ไม่ render ส่วนใดซ้ำ (E2E หา element เป็นตัวเดียว)
+--}}
+@php($wideStep = $step === 1)
+<div @class([
+    'split:rounded-card split:border split:border-slate-200 split:bg-white split:shadow-sm' => $wideStep,
+    'split:mx-auto split:min-h-[calc(100dvh-8rem)] split:max-w-[480px] split:bg-white split:shadow-sm' => ! $wideStep,
+])>
     {{-- ป้ายขั้น x/4 ทุกหน้า --}}
-    <x-ui.step-header :step="$header['step']" :total="$header['total']" :tone="$tone" :tones="$header['tones']" :title="$title" />
+    <x-ui.step-header :step="$header['step']" :total="$header['total']" :tone="$tone" :tones="$header['tones']" :title="$title" class="{{ $wideStep ? 'split:px-6 split:pt-5' : '' }}" />
     @if ($step === 2)
         <p class="-mt-1 flex items-center gap-1.5 px-4 pb-2 text-sm text-slate-500" data-flow-position>
             <span class="inline-flex items-center gap-1 text-green">
@@ -17,11 +25,21 @@
 
     {{-- ตรวจไม่ผ่าน: เลื่อนและโฟกัสไปช่องแรกที่ผิด (ตามลำดับในฟอร์ม) หลังหน้าอัปเดตเสร็จ --}}
     <div x-data x-on:scroll-to-error.window="$nextTick(() => { const el = document.querySelector('[aria-invalid=\'true\'], [data-field-error]'); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (el.matches('input, select, textarea')) el.focus({ preventScroll: true }); })" hidden></div>
-    <form wire:submit="next" @class(['space-y-7 px-4 pt-2', $editing && $step < 3 ? 'pb-48' : 'pb-32']) novalidate>
+    {{--
+        ขั้น 1: flex คอลัมน์เดียว (มือถือ) / grid สองคอลัมน์ (split) · ขั้น 2-3: space-y เดิม
+        ขั้น 1 ใช้ gap แทน space-y (ต้องใช้ order ย้ายกล่องสรุปขึ้นบนสุดบนมือถือ) ระยะล่างจึงบวก 1.75rem ให้เท่าเดิม (pb-39 = 8rem + 1.75rem, pb-55 = 12rem + 1.75rem)
+    --}}
+    <form wire:submit="next" @class([
+        'px-4 pt-2',
+        'space-y-7' => ! $wideStep,
+        ($editing && $step < 3 ? 'pb-48' : 'pb-32') => ! $wideStep,
+        'flex flex-col gap-7' => $wideStep,
+        ($editing ? 'pb-55' : 'pb-39') => $wideStep,
+        'split:grid split:grid-cols-[minmax(0,1fr)_280px] split:items-start split:gap-x-6 split:px-6 split:pb-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-8' => $wideStep,
+    ]) novalidate>
         @if ($step === 1)
-            {{-- ค่าค้นหาจากหน้าแรก (เส้นทาง วัน ผู้โดยสาร) พร้อมปุ่มแก้ไขกลับหน้าแรก --}}
-            @include('livewire.reserve.partials.search-summary')
-
+            {{-- คอลัมน์ซ้าย: ขาไป/ขากลับ (มือถือ: contents = ลูกเป็นแถวของฟอร์มตรงๆ เหมือนเดิม) --}}
+            <div class="contents split:col-start-1 split:row-start-1 split:flex split:min-w-0 split:flex-col split:gap-7" data-wizard-main>
             {{-- ขาไป --}}
             <section data-section="outbound" aria-labelledby="leg-out" class="space-y-4">
                 <h2 id="leg-out" class="flex items-center gap-2 text-title">
@@ -65,6 +83,7 @@
                     ])
                 </section>
             @endif
+            </div>
         @endif
 
         @if ($step === 2)
@@ -75,8 +94,41 @@
             @include('livewire.reserve.partials.summary')
         @endif
 
-        {{-- ปุ่มนำทาง ติดขอบล่างของกรอบมือถือ --}}
-        <div class="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[480px] border-t border-slate-200 bg-white px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+        {{--
+            คอลัมน์ขวา (ขั้น 1 ตั้งแต่ split): กล่องสรุปค่าค้นหา + รอบที่เลือก + ปุ่มนำทาง sticky ตั้งแต่ lg
+            มือถือ/ขั้น 2-3: contents = ไม่มีกล่อง ลูกเป็นแถวของฟอร์มตรงๆ (กล่องสรุปขึ้นบนสุดด้วย order-first ปุ่มนำทาง fixed ล่างจอเหมือนเดิม)
+        --}}
+        <div @class(['contents', 'split:col-start-2 split:row-start-1 split:flex split:flex-col split:gap-4 lg:sticky lg:top-20' => $wideStep]) data-wizard-aside>
+            @if ($step === 1 && $outRoute)
+                {{-- ค่าค้นหาจากหน้าแรก (เส้นทาง วัน ผู้โดยสาร) พร้อมปุ่มแก้ไขกลับหน้าแรก: element เดียว มือถืออยู่บนสุด split อยู่ขวา --}}
+                <div class="order-first split:order-none">
+                    @include('livewire.reserve.partials.search-summary')
+                </div>
+                {{-- รอบที่เลือก (เฉพาะ split: มือถือเห็นสถานะรอบที่ปุ่มรอบเรืออยู่แล้ว) ใช้ $outTrip/$retTrip ที่โหลดอยู่แล้ว ไม่เพิ่ม query --}}
+                <section class="hidden rounded-card border border-slate-200 bg-white px-4 py-3 split:block" aria-labelledby="sel-trips" data-selected-trips>
+                    <h2 id="sel-trips" class="text-sm font-semibold text-slate-600">รอบที่เลือก</h2>
+                    <dl class="mt-2 space-y-2 text-sm">
+                        @foreach (array_filter(['ขาไป' => [$outTrip, 'out'], 'ขากลับ' => $tripType === 'round' ? [$retTrip, 'ret'] : null]) as $legLabel => [$legTrip, $legKey])
+                            <div data-selected-trip="{{ $legKey }}">
+                                <dt class="text-slate-500">{{ $legLabel }}</dt>
+                                <dd class="font-semibold text-navy tabular-nums">
+                                    @if ($legTrip)
+                                        {{ date_numeric($legTrip->departs_at) }} · {{ $legTrip->departs_at->format('H:i') }} → {{ $legTrip->arrives_at->format('H:i') }}
+                                    @else
+                                        <span class="font-normal text-slate-500">ยังไม่เลือก</span>
+                                    @endif
+                                </dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                </section>
+            @endif
+
+        {{-- ปุ่มนำทาง ติดขอบล่างของกรอบมือถือ (node เดียวทุกขนาดจอ: ขั้น 1 ตั้งแต่ split อยู่ในคอลัมน์ขวาแบบ static) --}}
+        <div @class([
+            'fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[480px] border-t border-slate-200 bg-white px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]',
+            'split:static split:z-auto split:max-w-none split:rounded-card split:border split:p-4' => $wideStep,
+        ]) data-wizard-nav>
             {{-- มาจากลิงก์ "แก้ไข" บนหน้าสรุป หรือถูกส่งกลับตอนกดชำระเงิน/ต่อเวลา: กลับไปหน้าสรุปได้ทันที (เซิร์ฟเวอร์ตรวจทุกขั้นซ้ำ ไม่ผ่านจะพาไปหน้าที่ต้องแก้) --}}
             @if ($editing && $step < 3)
                 <x-ui.button variant="outline" block class="mb-3" wire:key="nav-back-to-summary"
@@ -112,6 +164,7 @@
                     </x-ui.button>
                 @endif
             </div>
+        </div>
         </div>
     </form>
 </div>

@@ -2,6 +2,7 @@
     'label' => '',          // ชื่อกล่องสำหรับ screen reader (aria-label)
     'width' => 'md:w-80',   // ความกว้างบน desktop (คลาส Tailwind)
     'confirm' => null,      // ข้อความปุ่มปิดแบบหลัก (สีน้ำเงิน เต็มความกว้าง ทุกขนาดจอ) ไม่ใส่ = ปุ่ม "ปิด" เฉพาะมือถือ
+    'align' => 'start',     // start = ชิดซ้ายของปุ่มทุกขนาด · end-tablet = ชิดขวาของปุ่มช่วง md ถึงก่อน lg (ปุ่มอยู่ครึ่งขวาของจอแท็บเล็ต กล่องกว้างกว่าปุ่มจะล้นขอบจอ) lg ขึ้นไปชิดซ้ายเหมือน start
 ])
 {{--
     เปลือกกล่องเลื่อนเปิด: desktop (md ขึ้นไป) = popover ใต้ปุ่ม, มือถือ = bottom sheet พร้อมฉากหลังมืดและปุ่ม "ปิด" (หรือปุ่ม "ยืนยัน" ถ้าส่ง confirm)
@@ -15,7 +16,9 @@
      x-effect="document.body.classList.toggle('overflow-hidden', open && window.innerWidth < 768)"
      {{ $attributes->class([
          'fixed inset-x-0 bottom-0 z-50 max-h-[90vh] overflow-y-auto rounded-t-2xl bg-white p-4 pb-6 shadow-2xl',
-         'md:absolute md:inset-x-auto md:bottom-auto md:left-0 md:top-full md:mt-2 md:max-h-none md:overflow-visible md:rounded-card md:border md:border-slate-200 md:p-3 md:pb-3 md:shadow-xl',
+         'md:absolute md:inset-x-auto md:bottom-auto md:top-full md:mt-2 md:max-h-none md:overflow-visible md:rounded-card md:border md:border-slate-200 md:p-3 md:pb-3 md:shadow-xl',
+         'md:left-0' => $align !== 'end-tablet',
+         'md:right-0 lg:right-auto lg:left-0' => $align === 'end-tablet',
          $width,
      ]) }}>
     {{ $slot }}

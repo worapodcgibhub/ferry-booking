@@ -32,6 +32,15 @@
     --color-danger-50: #fef0ef;
     --color-navy: #14193a;
 
+    /*
+     * เลย์เอาต์ฝั่งลูกค้า (แก้ที่นี่ที่เดียว)
+     *   split  จุดเปลี่ยนจาก 1 คอลัมน์ (มือถือ) เป็นฟอร์มซ้าย + กล่องสรุปขวา และ header เว็บไซต์ ใช้เป็น prefix `split:`
+     *          ตอนนี้ 48rem = 768px (แท็บเล็ต) เลื่อนเป็น 64rem (1024px) ได้โดยแก้ค่านี้ค่าเดียว
+     *   site   ความกว้างสูงสุดของเนื้อหาเว็บไซต์ (`max-w-site` + px-4 = เนื้อหา ~1248px)
+     */
+    --breakpoint-split: 48rem;
+    --container-site: 80rem;
+
     /* สีป้ายขั้นตอน n/6 (คอมโพเนนต์ x-ui.step-header อ่านจากชุดนี้) */
     --color-step-1: var(--color-primary);
     --color-step-2: var(--color-green);
