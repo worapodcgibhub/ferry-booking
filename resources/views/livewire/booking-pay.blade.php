@@ -18,14 +18,15 @@
 @endphp
 <div class="flex min-h-dvh flex-col split:min-h-0 split:rounded-card split:border split:border-slate-200 split:bg-white split:shadow-sm" @if ($active) wire:poll.4s="refresh" @endif>
     {{-- split ขึ้นไป: โลโก้อยู่ใน header เว็บไซต์แล้ว แถบนี้เหลือป้ายขั้น 4/4 กับลิงก์สถานะการจอง --}}
-    <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 split:justify-end split:px-6">
-        <a href="{{ route('home') }}" class="flex items-center gap-2 split:hidden rounded-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-            <x-ship-logo class="size-8" />
-            <span class="text-title">เรือไปเกาะ</span>
+    {{-- มือถือ (< split, R2c): ทุกชิ้นบรรทัดเดียว (whitespace-nowrap) ลดขนาดชื่อเว็บ/โลโก้/ช่องไฟให้พอดีถึง 360 (ตัวอักษร 125% ก็พอดี) · split ขึ้นไปเหมือนเดิม --}}
+    <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 max-split:gap-2 split:justify-end split:px-6">
+        <a href="{{ route('home') }}" class="flex min-w-0 items-center gap-2 split:hidden rounded-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            <x-ship-logo class="size-8 max-split:size-7" />
+            <span class="whitespace-nowrap text-title max-split:text-lg">เรือไปเกาะ</span>
         </a>
-        <span class="flex items-center gap-3">
-            <span data-step="4" data-tone="purple" class="inline-flex shrink-0 items-center rounded-full bg-purple px-3 py-1 text-sm font-bold text-white tabular-nums"><span class="sr-only">ขั้นตอนที่ </span>4/4</span>
-            <a href="{{ route('booking.show', $booking->access_token) }}" class="rounded-small text-sm font-semibold text-primary underline focus-visible:outline-2 focus-visible:outline-primary">สถานะการจอง</a>
+        <span class="flex shrink-0 items-center gap-3 max-split:gap-2">
+            <span data-step="4" data-tone="purple" class="inline-flex shrink-0 items-center rounded-full bg-purple px-3 py-1 text-sm font-bold text-white tabular-nums max-split:px-2.5"><span class="sr-only">ขั้นตอนที่ </span>4/4</span>
+            <a href="{{ route('booking.show', $booking->access_token) }}" class="whitespace-nowrap rounded-small text-sm font-semibold text-primary underline focus-visible:outline-2 focus-visible:outline-primary max-split:text-[0.8125rem]">สถานะการจอง</a>
         </span>
     </header>
 
