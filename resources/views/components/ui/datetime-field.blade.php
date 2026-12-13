@@ -1,17 +1,17 @@
 @props([
     'label',
     'name',
-    'value' => null,       // ค่า Y-m-d\TH:i (ค.ศ.) ส่วนที่แสดงเป็น พ.ศ.
+    'value' => null,       // ค่า Y-m-d\TH:i (ค.ศ.) ส่วนที่แสดงเป็น dd/mm/yyyy HH:mm
     'max' => null,
 ])
 
 @php
     $id = 'f-'.$name;
     $error = isset($errors) ? $errors->first($name) : null;
-    $shown = is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/', $value) && strtotime($value) !== false ? thai_datetime($value).' น.' : null;
+    $shown = is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/', $value) && strtotime($value) !== false ? datetime_numeric($value).' น.' : null;
 @endphp
 
-{{-- แบบเดียวกับ x-ui.date-field: ข้อความที่เห็นเป็น พ.ศ. มี <input type="datetime-local"> โปร่งใสวางทับเต็มช่อง --}}
+{{-- แบบเดียวกับ x-ui.date-field: ข้อความที่เห็นเป็น dd/mm/yyyy HH:mm มี <input type="datetime-local"> โปร่งใสวางทับเต็มช่อง --}}
 <div {{ $attributes->only('class') }}>
     <label for="{{ $id }}" class="mb-1.5 block font-semibold">{{ $label }}</label>
     <div class="relative">

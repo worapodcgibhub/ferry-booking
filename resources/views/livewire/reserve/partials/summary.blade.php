@@ -45,7 +45,7 @@
                     <dt class="font-semibold">{{ $leg }}</dt>
                     <dd class="text-slate-600">
                         {{ $route?->label }}
-                        @if ($trip)<span class="block tabular-nums">{{ thai_date($trip->departs_at) }} เวลา {{ $trip->departs_at->format('H:i') }}–{{ $trip->arrives_at->format('H:i') }}</span>@endif
+                        @if ($trip)<span class="block tabular-nums">{{ date_numeric($trip->departs_at) }} เวลา {{ $trip->departs_at->format('H:i') }}–{{ $trip->arrives_at->format('H:i') }}</span>@endif
                     </dd>
                 </div>
             @endforeach

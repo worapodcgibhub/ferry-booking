@@ -3,7 +3,7 @@
     <p style="margin:0 0 14px;">เรียน คุณ{{ $booking->contact_name }}<br>เรากันที่นั่งไว้ให้แล้ว การจองจะยืนยันหลังทีมงานตรวจยอดเงินของคุณ</p>
 
     <div style="margin:0 0 16px;padding:14px 16px;background:#FFF1E6;border-left:4px solid #F4720C;">
-        <strong>กรุณาแจ้งโอนและแนบสลิปก่อน {{ thai_datetime($booking->expires_at) }} น.</strong><br>
+        <strong>กรุณาแจ้งโอนและแนบสลิปก่อน {{ datetime_numeric($booking->expires_at) }} น.</strong><br>
         หลังจากนั้นระบบจะคืนที่นั่งและต้องจองใหม่
     </div>
 
@@ -26,7 +26,7 @@
     <div style="margin:0 0 8px;">
         <a href="{{ route('booking.show', $booking->access_token) }}" style="display:inline-block;padding:13px 22px;background:#F4720C;color:#FFFFFF;font-weight:700;text-decoration:none;border-radius:12px;">เปิดหน้าสถานะและแนบสลิป</a>
     </div>
-    <p style="margin:0 0 14px;font-size:13px;">ถ้าโอนทีหลัง ให้กลับมาที่ลิงก์นี้ภายใน {{ thai_datetime($booking->expires_at) }} น.<br>
+    <p style="margin:0 0 14px;font-size:13px;">ถ้าโอนทีหลัง ให้กลับมาที่ลิงก์นี้ภายใน {{ datetime_numeric($booking->expires_at) }} น.<br>
         <a href="{{ route('booking.show', $booking->access_token) }}" style="color:#0558C8;word-break:break-all;">{{ route('booking.show', $booking->access_token) }}</a></p>
     @include('mail.partials.contact-line')
     <p style="margin:0;font-size:12px;color:#64748B;">ลิงก์นี้เป็นของคุณคนเดียว อย่าแชร์ให้ผู้อื่น หากลิงก์หาย ค้นหาได้ที่

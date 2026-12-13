@@ -37,7 +37,7 @@
             <div class="rounded-card border border-danger bg-danger-50 p-4" role="alert" data-refund-notice>
                 <p class="font-semibold">{{ \App\Models\OnlinePayment::REFUND_REASONS[$refund->refund_reason] ?? 'ต้องตรวจสอบการชำระเงิน' }}</p>
                 @if ($refund->status === 'refunded')
-                    <p class="mt-1">ทีมงานคืนเงิน {{ number_format($refund->amount_baht) }} บาท ให้คุณแล้วเมื่อ {{ thai_datetime($refund->refunded_at) }} น.</p>
+                    <p class="mt-1">ทีมงานคืนเงิน {{ number_format($refund->amount_baht) }} บาท ให้คุณแล้วเมื่อ {{ datetime_numeric($refund->refunded_at) }} น.</p>
                 @else
                     <p class="mt-1">ทีมงานจะคืนเงิน {{ number_format($refund->amount_baht) }} บาท ให้คุณเต็มจำนวน ไม่ต้องจ่ายซ้ำ เรากำลังส่งอีเมลแจ้งไปที่ <span class="break-words" data-email>{{ email_wbr($booking->contact_email) }}</span></p>
                 @endif
@@ -60,7 +60,7 @@
                     <p class="font-semibold text-slate-600">ค่าโดยสารเรือ</p>
                     <ul class="mt-1 space-y-1">
                         @foreach ($booking->legs->sortBy(fn ($l) => $l->trip->departs_at) as $leg)
-                            <li><span class="font-semibold">{{ $leg->direction === 'return' ? 'ขากลับ' : 'ขาไป' }}</span> {{ $leg->trip->route->label }} <span class="whitespace-nowrap">{{ trim(preg_replace('/ \d{4}$/', '', thai_date($leg->trip->departs_at))) }} {{ $leg->trip->departs_at->format('H:i') }} น.</span></li>
+                            <li><span class="font-semibold">{{ $leg->direction === 'return' ? 'ขากลับ' : 'ขาไป' }}</span> {{ $leg->trip->route->label }} <span class="whitespace-nowrap">{{ datetime_numeric($leg->trip->departs_at) }} น.</span></li>
                         @endforeach
                     </ul>
                 </div>

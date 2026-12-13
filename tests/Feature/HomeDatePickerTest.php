@@ -49,7 +49,7 @@ it('ปุ่มวันที่เติมศูนย์ และหัว
     $html = Livewire::test(Home::class)->set('tripType', 'round')->set('departDate', '2026-12-13')->set('returnDate', '2027-01-05')->html();
     expect(dpText($html, 'departDate'))->toBe('13/12/2026')->and(dpText($html, 'returnDate'))->toBe('05/01/2027')
         ->and($html)->toContain("pad(vm + 1) + '/' + vy");
-    // หัวเดือนในปฏิทินไม่มีชื่อเดือนไทย/พ.ศ. (ส่วนอื่นของหน้า เช่น หัวตารางเรือ ยังใช้ helper เดิม)
+    // หัวเดือนในปฏิทินไม่มีชื่อเดือนไทย/พ.ศ. (ส่วนอื่นของหน้า เช่น หัวตารางเรือใช้ date_numeric เช่นกัน)
     expect($html)->not->toContain('months[vm]')->not->toContain('vy + 543');
 });
 
@@ -129,7 +129,7 @@ it('วันไปเกินเพดานจองล่วงหน้า:
     $c = dpSearch($over, Carbon::parse($over)->addDay()->toDateString())->assertHasErrors(['departDate' => 'before_or_equal'])->assertNoRedirect();
 
     $html = $c->html();
-    $msg = 'จองล่วงหน้าได้ไม่เกิน '.config('ferry.booking_max_advance_days').' วัน (ถึง '.thai_date(dpLast()).')';
+    $msg = 'จองล่วงหน้าได้ไม่เกิน '.config('ferry.booking_max_advance_days').' วัน (ถึง '.date_numeric(dpLast()).')';
     expect($html)->toContain($msg)->and(strpos($html, $msg))->toBeGreaterThan(strpos($html, 'data-date-picker="departDate"'))
         ->and(strpos($html, $msg))->toBeLessThan(strpos($html, 'data-date-picker="returnDate"'));
 });
@@ -158,4 +158,22 @@ it('รูปแบบวันที่ 12/25/2026 ถูกปฏิเสธ�
 it('ค่า ISO ที่ถูกต้อง (รวมเที่ยวเดียวที่ไม่มีวันกลับ) ยังผ่านเหมือนเดิม และเที่ยวเดียวไม่ตรวจวันกลับ', function () {
     dpSearch('2026-12-10', '2026-12-12')->assertHasNoErrors()->assertRedirect();
     dpSearch('2026-12-10', 'ไม่ใช่วันที่', 'oneway')->assertHasNoErrors()->assertRedirect();
+});
+
+it('datetime_numeric: dd/mm/yyyy HH:mm เติมศูนย์ ข้ามปี null และเขตเวลา Asia/Bangkok รอบเที่ยงคืน UTC', function () {
+    expect(datetime_numeric('2026-12-13 09:05'))->toBe('13/12/2026 09:05')
+        ->and(datetime_numeric('2027-01-05 00:00'))->toBe('05/01/2027 00:00')
+        ->and(datetime_numeric(Carbon::parse('2026-12-31 23:59', 'Asia/Bangkok')))->toBe('31/12/2026 23:59')
+        ->and(datetime_numeric(null))->toBe('-')
+        ->and(datetime_numeric(''))->toBe('-');
+    // 17:30 UTC ของวันที่ 5 = 00:30 ของวันที่ 6 เวลาไทย (เวลาจากฐานข้อมูลเป็น UTC → แสดงตามเขตเวลาแอป)
+    $utc = Carbon::parse('2026-12-05 17:30:00', 'UTC')->setTimezone(config('app.timezone'));
+    expect(config('app.timezone'))->toBe('Asia/Bangkok')
+        ->and(datetime_numeric($utc))->toBe('06/12/2026 00:30')
+        ->and(date_numeric($utc))->toBe('06/12/2026')
+        ->and(date_numeric('2026-12-05 16:59:59'))->toBe('05/12/2026');
+});
+
+it('ไม่มี helper วันที่ไทย/พ.ศ. หลงเหลือ', function () {
+    expect(function_exists('thai_date'))->toBeFalse()->and(function_exists('thai_datetime'))->toBeFalse();
 });

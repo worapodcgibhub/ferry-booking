@@ -7,7 +7,7 @@
     @foreach ($booking->legs as $leg)
         @php($route = $leg->trip->route)
         <tr><td style="padding:14px 16px;border-bottom:1px dashed #CBD5E1;">
-            <div style="font-weight:700;color:#0558C8;">{{ $leg->direction === 'return' ? 'ขากลับ' : 'ขาไป' }} {{ thai_date($leg->trip->departs_at) }}</div>
+            <div style="font-weight:700;color:#0558C8;">{{ $leg->direction === 'return' ? 'ขากลับ' : 'ขาไป' }} {{ date_numeric($leg->trip->departs_at) }}</div>
             <div>ออก <strong>{{ $leg->trip->departs_at->format('H:i') }} น.</strong> จาก {{ $route->origin->name }}</div>
             <div>ถึง <strong>{{ $leg->trip->arrives_at->format('H:i') }} น.</strong> ที่ {{ $route->destination->name }}</div>
             @if ($route->origin->boarding_point)<div style="color:#475569;">จุดขึ้นเรือ: {{ $route->origin->boarding_point }}</div>@endif

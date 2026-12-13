@@ -32,7 +32,7 @@ function returnPathBooking(): Booking
 it('หน้าสถานะที่รอแจ้งโอนบอกให้กลับมาที่หน้านี้ภายในเวลาหมดอายุ มีปุ่มคัดลอกลิงก์และลิงก์ตรวจสอบการจอง', function () {
     Mail::fake();
     $b = returnPathBooking();
-    $deadline = thai_datetime($b->expires_at);
+    $deadline = datetime_numeric($b->expires_at);
 
     Livewire::test(BookingStatus::class, ['token' => $b->access_token])
         ->assertSee('ถ้าโอนทีหลัง ให้กลับมาที่หน้านี้ภายใน '.$deadline.' น.')
@@ -45,7 +45,7 @@ it('หน้าหมดเวลา: บอกเวลาที่หมด �
     Mail::fake();
     $b = returnPathBooking();
     $this->travel(61)->minutes();
-    $deadline = thai_datetime($b->expires_at);
+    $deadline = datetime_numeric($b->expires_at);
 
     Livewire::test(BookingStatus::class, ['token' => $b->access_token])
         ->assertSee('หมดเวลาแจ้งโอน')
@@ -68,7 +68,7 @@ it('สร้างการจองแล้วส่ง BookingReceivedMail �
             && str_contains($html, $b->reference)
             && str_contains($html, route('booking.show', $b->access_token))
             && str_contains($html, number_format($b->total_amount).' บาท')
-            && str_contains($html, thai_datetime($b->expires_at))
+            && str_contains($html, datetime_numeric($b->expires_at))
             && str_contains($html, 'ถ้าโอนทีหลัง ให้กลับมาที่ลิงก์นี้ภายใน');
     });
 });

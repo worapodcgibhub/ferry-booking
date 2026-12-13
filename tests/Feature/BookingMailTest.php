@@ -63,7 +63,7 @@ function expectBookingDetails(string $html, Booking $b): void
         ->toContain(number_format($b->total_amount).' บาท')
         ->toContain(route('booking.show', $b->access_token));
     foreach ($b->legs as $leg) {
-        expect($html)->toContain(thai_date($leg->trip->departs_at))
+        expect($html)->toContain(date_numeric($leg->trip->departs_at))->toMatch('#\d{2}/\d{2}/\d{4}#')->not->toContain('พ.ศ.')
             ->toContain($leg->trip->departs_at->format('H:i'))->toContain($leg->trip->arrives_at->format('H:i'))
             ->toContain($leg->trip->route->origin->name)->toContain($leg->trip->route->destination->name)
             ->toContain(number_format($leg->amount).' บาท');
@@ -84,7 +84,7 @@ it('อีเมลรับคำขอจอง: เลขจอง เที�
     expectBookingDetails($html, $b);
     expectCiMail($html);
     expect($html)->toContain('วิธีชำระเงิน')->toContain('ธนาคารสำหรับเทสต์')->toContain('ผู้รับโอนเทสต์')->toContain('999-9-99999-9')
-        ->toContain('แนบสลิป')->toContain(thai_datetime($b->expires_at))->toContain('#F4720C');
+        ->toContain('แนบสลิป')->toContain(datetime_numeric($b->expires_at))->toMatch('#\d{2}/\d{2}/\d{4} \d{2}:\d{2} น\.#')->toContain('#F4720C');
 });
 
 it('อีเมลรับคำขอจอง: ไม่ได้ตั้งค่าบัญชี ไม่แสดงบัญชี บอกให้ติดต่อร้านเพื่อรับเลขบัญชี', function () {

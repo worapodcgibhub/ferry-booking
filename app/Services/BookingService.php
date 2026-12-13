@@ -235,7 +235,7 @@ class BookingService
     private function noteMailFailure(Booking $booking, string $label): void
     {
         try {
-            $note = self::MAIL_FAILED." ({$label} ".thai_datetime(now()).' น.)';
+            $note = self::MAIL_FAILED." ({$label} ".datetime_numeric(now()).' น.)';
             $old = (string) Booking::whereKey($booking->id)->value('staff_note');
             Booking::whereKey($booking->id)->update(['staff_note' => ltrim($old."\n".$note)]);
         } catch (\Throwable $e) {
@@ -472,7 +472,7 @@ class BookingService
         }
         foreach ($booking->legs as $leg) {
             $t = $leg->trip;
-            $lines[] = ($leg->direction === 'return' ? 'ขากลับ' : 'ขาไป').': '.thai_datetime($t->departs_at).' '.$t->route->label;
+            $lines[] = ($leg->direction === 'return' ? 'ขากลับ' : 'ขาไป').': '.datetime_numeric($t->departs_at).' '.$t->route->label;
             $lines[] = '  ท่าขึ้นเรือ: '.$t->route->origin->name.($t->route->origin->boarding_point ? ' ('.$t->route->origin->boarding_point.')' : '');
         }
         $lines[] = 'ยอดรวม: '.number_format($booking->total_amount).' บาท';

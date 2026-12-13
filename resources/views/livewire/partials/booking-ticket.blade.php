@@ -18,7 +18,7 @@
         <div class="border-b border-dashed border-slate-300 px-4 py-4">
             <div class="flex items-baseline justify-between gap-3">
                 <h2 class="font-bold text-primary">{{ $leg->direction === 'return' ? 'ขากลับ' : 'ขาไป' }}</h2>
-                <p class="font-semibold">{{ thai_date($leg->trip->departs_at) }}</p>
+                <p class="font-semibold">{{ date_numeric($leg->trip->departs_at) }}</p>
             </div>
             <div class="mt-2 grid grid-cols-[1fr_auto_1fr] items-start gap-3">
                 <div>

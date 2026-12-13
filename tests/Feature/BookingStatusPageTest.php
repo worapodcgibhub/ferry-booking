@@ -13,7 +13,7 @@ use Livewire\Livewire;
 
 /*
  * หน้าสถานะการจอง/ชำระเงิน/แนบสลิปที่ลูกค้าเห็น (ขั้น 7A): ข้อมูลบัญชีมาจาก config (.env) เท่านั้น
- * ไม่มีข้อความระบบทดสอบ ยังมีเครดิตภาพปก และวันที่เป็น พ.ศ.
+ * ไม่มีข้อความระบบทดสอบ ยังมีเครดิตภาพปก และวันที่เป็นตัวเลข ค.ศ.
  */
 beforeEach(function () {
     Storage::fake('public');
@@ -96,12 +96,12 @@ it('config อ่านบัญชีจาก .env และค่าเริ
 
 // ---------- เนื้อหาตามสถานะ ----------
 
-it('รอแจ้งโอน: เลขจอง สถานะ เวลาที่เหลือ ขั้นตอนถัดไป และวันเดินทางเป็น พ.ศ.', function () {
+it('รอแจ้งโอน: เลขจอง สถานะ เวลาที่เหลือ ขั้นตอนถัดไป และวันเดินทางเป็นตัวเลข ค.ศ.', function () {
     $b = stBooking();
     $leg = $b->legs->first();
 
     stPage($b)->assertSee($b->reference)->assertSee('ส่งคำขอจองแล้ว')->assertSee('สถานะการจอง: รอดำเนินการ')
-        ->assertSee(thai_date($leg->trip->departs_at))->assertSee('2569')->assertDontSeeText('2026-12')
+        ->assertSee(date_numeric($leg->trip->departs_at))->assertDontSeeText('2569')->assertDontSeeText('2026-12')->assertDontSeeText('พ.ศ.')
         ->assertSee('data-deadline="'.$b->expires_at->timestamp.'"', false)
         ->assertSee('ขั้นต่อไป')->assertSee('data-progress-current="1"', false);
 });
@@ -123,9 +123,9 @@ it('ยกเลิกแล้ว: ไม่มีแถบความคื�
         ->assertDontSee('data-deadline', false)->assertDontSee('data-transfer-box', false)->assertDontSee('แจ้งโอนและแนบสลิป');
 });
 
-it('ช่องวันเวลาโอนแสดงเป็น พ.ศ.', function () {
+it('ช่องวันเวลาโอนแสดงเป็น dd/mm/yyyy HH:mm', function () {
     Livewire::test(BookingStatus::class, ['token' => stBooking()->access_token])
-        ->assertSeeHtml('data-datetime-display')->assertSee('5 ธ.ค. 2569 09:00');
+        ->assertSeeHtml('data-datetime-display')->assertSee('05/12/2026 09:00')->assertDontSeeText('2569');
 });
 
 // ---------- สิ่งที่ลูกค้าต้องไม่เห็น / ต้องเห็น ----------

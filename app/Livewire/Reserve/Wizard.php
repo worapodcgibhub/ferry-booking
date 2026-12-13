@@ -58,7 +58,7 @@ class Wizard extends Component
     #[Locked]
     public bool $retIslandTouched = false;
 
-    /** วันที่เก็บเป็น ISO (Y-m-d ค.ศ.) ตามเวลาไทย ส่วนหน้าจอแสดง พ.ศ. */
+    /** วันที่เก็บเป็น ISO (Y-m-d ค.ศ.) ตามเวลาไทย ส่วนหน้าจอแสดง dd/mm/yyyy */
     public ?string $outDate = null;
     public ?string $retDate = null;
     /** true เมื่อผู้ใช้เลือกวันกลับเอง (จากนั้นวันกลับไม่ตามวันไปแล้ว ยกเว้นเมื่อก่อนวันไป) */
@@ -342,8 +342,8 @@ class Wizard extends Component
             if ($this->retTripId && $this->isRound()) {
                 $this->retClashTripId = null;
                 $this->retResetReason = $ret && $ret->lt($out)
-                    ? 'วันกลับเดิมอยู่ก่อนวันไปที่แก้ใหม่ จึงเลื่อนวันกลับเป็น '.thai_date($out).' กรุณาเลือกรอบขากลับใหม่'
-                    : 'วันกลับเปลี่ยนตามวันไปที่แก้ใหม่เป็น '.thai_date($out).' กรุณาเลือกรอบขากลับใหม่';
+                    ? 'วันกลับเดิมอยู่ก่อนวันไปที่แก้ใหม่ จึงเลื่อนวันกลับเป็น '.date_numeric($out).' กรุณาเลือกรอบขากลับใหม่'
+                    : 'วันกลับเปลี่ยนตามวันไปที่แก้ใหม่เป็น '.date_numeric($out).' กรุณาเลือกรอบขากลับใหม่';
             }
             $this->retDate = $this->outDate;
             $this->retTripId = null;
@@ -770,7 +770,7 @@ class Wizard extends Component
         $error = match (true) {
             ! $date => $missing,
             $date->lt($min) => $tooEarly,
-            $date->gt($this->maxDate()) => 'จองล่วงหน้าได้ไม่เกิน '.$this->advanceDays().' วัน (ถึง '.thai_date($this->maxDate()).')',
+            $date->gt($this->maxDate()) => 'จองล่วงหน้าได้ไม่เกิน '.$this->advanceDays().' วัน (ถึง '.date_numeric($this->maxDate()).')',
             default => null,
         };
         if ($error) {
@@ -1208,8 +1208,8 @@ class Wizard extends Component
             'arrivalPlace' => $this->arrivalPlace(),
             'searchUrl' => $this->searchUrl($outRoute),
             // วันที่ที่พิมพ์ผิดรูปแบบ (ยังไม่ผ่านการตรวจ) ต้องไม่ทำให้แถบสรุปล้ม
-            'outDateLabel' => ($d = $this->parseDate($this->outDate)) ? thai_date($d) : '-',
-            'retDateLabel' => ($d = $this->parseDate($this->retDate)) ? thai_date($d) : '-',
+            'outDateLabel' => ($d = $this->parseDate($this->outDate)) ? date_numeric($d) : '-',
+            'retDateLabel' => ($d = $this->parseDate($this->retDate)) ? date_numeric($d) : '-',
             'outRoute' => $outRoute,
             'retRoute' => $retRoute,
             'outTrip' => $outTrip,

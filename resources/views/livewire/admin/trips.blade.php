@@ -45,7 +45,7 @@
                     </tr>
                 @else
                     <tr wire:key="t-{{ $t->id }}">
-                        <td class="p-3 font-bold">{{ thai_datetime($t->departs_at) }}</td><td>{{ $t->route->label }}</td>
+                        <td class="p-3 font-bold">{{ datetime_numeric($t->departs_at) }}</td><td>{{ $t->route->label }}</td>
                         <td>{{ number_format($t->price) }}</td><td>{{ $t->seats_taken }}/{{ $t->capacity }}</td>
                         <td>{{ $t->status === 'open' ? 'เปิดจอง' : 'ปิดจอง' }}</td>
                         <td class="whitespace-nowrap"><button wire:click="edit({{ $t->id }})" class="btn-line !px-3 !py-1 text-xs">แก้ไข</button>

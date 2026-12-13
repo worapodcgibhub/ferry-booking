@@ -56,11 +56,11 @@
         <div class="card p-4">
             <h2 class="mb-2 font-extrabold">ผู้จองและรอบเรือ</h2>
             <p>{{ $b->contact_name }} · {{ $b->contact_phone }} · {{ $b->contact_email }}</p>
-            <p class="text-sm text-slate-500">จองเมื่อ {{ thai_datetime($b->created_at) }}@if($b->expires_at && $b->booking_status === 'pending') · กำหนดแจ้งโอน {{ thai_datetime($b->expires_at) }}@endif</p>
+            <p class="text-sm text-slate-500">จองเมื่อ {{ datetime_numeric($b->created_at) }}@if($b->expires_at && $b->booking_status === 'pending') · กำหนดแจ้งโอน {{ datetime_numeric($b->expires_at) }}@endif</p>
             @foreach ($b->legs as $leg)
                 <div class="mt-3 rounded-control bg-sea-50 p-3 text-sm">
                     <b>{{ $leg->direction === 'return' ? 'ขากลับ' : 'ขาไป' }}:</b> {{ $leg->trip->route->label }}<br>
-                    {{ thai_date($leg->trip->departs_at) }} ออก {{ $leg->trip->departs_at->format('H:i') }} น. · ท่าขึ้นเรือ {{ $leg->trip->route->origin->name }}<br>
+                    {{ date_numeric($leg->trip->departs_at) }} ออก {{ $leg->trip->departs_at->format('H:i') }} น. · ท่าขึ้นเรือ {{ $leg->trip->route->origin->name }}<br>
                     @include('livewire.partials.leg-price-lines', ['leg' => $leg])
                     <b>รวมขานี้ {{ number_format($leg->amount) }} บาท</b> ({{ $leg->passengers }} ที่นั่ง)
                 </div>
@@ -75,14 +75,14 @@
             @forelse ($b->payments as $p)
                 <div class="mb-3 rounded-control border p-3 text-sm" wire:key="pay-{{ $p->id }}">
                     <div>แจ้งยอด <b>{{ number_format($p->reported_amount) }} บาท</b> {{ $p->reported_amount === $b->total_amount ? '(ตรงกับยอดจอง)' : '(ไม่ตรงกับยอดจอง '.number_format($b->total_amount).')' }}</div>
-                    <div>เวลาโอน {{ thai_datetime($p->transferred_at) }} · แจ้งเมื่อ {{ thai_datetime($p->created_at) }}</div>
+                    <div>เวลาโอน {{ datetime_numeric($p->transferred_at) }} · แจ้งเมื่อ {{ datetime_numeric($p->created_at) }}</div>
                     <div>สถานะ: <b>{{ ['submitted' => 'รอตรวจยอด', 'verified' => 'ตรวจแล้ว', 'rejected' => 'ขอหลักฐานใหม่', 'duplicate_transfer' => 'โอนซ้ำ ต้องตรวจ/คืนเงิน', 'transfer_refunded' => 'ตรวจ/คืนเงินโอนซ้ำแล้ว'][$p->status] ?? $p->status }}</b>@if($p->reviewer) โดย {{ $p->reviewer->name }}@endif</div>
                     @if ($p->review_note)<div class="text-danger">เหตุผล: {{ $p->review_note }}</div>@endif
                     <a target="_blank" href="{{ route('admin.slip', $p) }}" class="btn-line mt-2 !py-1.5 text-sm">เปิดสลิป</a>
                 </div>
             @empty
                 @if ($paidOnline)
-                    <p class="font-semibold text-green-800" data-paid-online>ชำระออนไลน์ ({{ $paidOnline->method_label }}) {{ number_format($paidOnline->amount_baht) }} บาท@if ($paidOnline->paid_at) · {{ thai_datetime($paidOnline->paid_at) }}@endif</p>
+                    <p class="font-semibold text-green-800" data-paid-online>ชำระออนไลน์ ({{ $paidOnline->method_label }}) {{ number_format($paidOnline->amount_baht) }} บาท@if ($paidOnline->paid_at) · {{ datetime_numeric($paidOnline->paid_at) }}@endif</p>
                 @else
                     <p class="text-slate-500">ลูกค้ายังไม่แจ้งโอน</p>
                 @endif
@@ -106,10 +106,10 @@
             @foreach ($b->onlinePayments as $op)
                 <div class="mb-2 rounded-control border p-3 text-sm" wire:key="op-{{ $op->id }}">
                     <div><b>{{ $op->method_label }}</b> · {{ number_format($op->amount_baht) }} บาท · สถานะ <b>{{ \App\Models\OnlinePayment::STATUS_LABELS[$op->status] ?? $op->status }}</b></div>
-                    <div class="text-slate-500">สร้างเมื่อ {{ thai_datetime($op->created_at) }}@if($op->paid_at) · จ่ายเมื่อ {{ thai_datetime($op->paid_at) }}@endif@if($op->failure_code) · เหตุ {{ $op->failure_code }}@endif</div>
+                    <div class="text-slate-500">สร้างเมื่อ {{ datetime_numeric($op->created_at) }}@if($op->paid_at) · จ่ายเมื่อ {{ datetime_numeric($op->paid_at) }}@endif@if($op->failure_code) · เหตุ {{ $op->failure_code }}@endif</div>
                     <div class="font-mono text-xs text-slate-500">{{ $op->charge_id ?? 'ยังไม่มี charge' }} · Omise: {{ $op->gateway_status ?? '-' }}</div>
                     @if ($op->status === 'refunded')
-                        <div class="text-green-800">คืนเงินแล้ว {{ thai_datetime($op->refunded_at) }} โดย {{ $op->refunder?->name ?? '-' }} · {{ $op->refund_note }}</div>
+                        <div class="text-green-800">คืนเงินแล้ว {{ datetime_numeric($op->refunded_at) }} โดย {{ $op->refunder?->name ?? '-' }} · {{ $op->refund_note }}</div>
                     @endif
                 </div>
             @endforeach

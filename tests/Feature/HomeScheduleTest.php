@@ -98,8 +98,8 @@ it('ไป-กลับ: 2 คอลัมน์ ซ้ายขาไปวั�
     expect($s)->toContain('data-schedule-col="out"')->toContain('data-schedule-col="back"');
     expect(strpos($s, 'data-schedule-col="out"'))->toBeLessThan(strpos($s, 'data-schedule-col="back"'));
     [$outCol, $backCol] = explode('data-schedule-col="back"', $s) + [1 => ''];
-    expect($outCol)->toContain('08:00')->toContain(thai_date('2026-12-06'))->not->toContain('07:45')->not->toContain('13:30')
-        ->and($backCol)->toContain('13:30')->toContain(thai_date('2026-12-08'))->not->toContain('14:10')->not->toContain('08:00');
+    expect($outCol)->toContain('08:00')->toContain(date_numeric('2026-12-06'))->not->toContain('07:45')->not->toContain('13:30')
+        ->and($backCol)->toContain('13:30')->toContain(date_numeric('2026-12-08'))->not->toContain('14:10')->not->toContain('08:00');
 });
 
 it('เที่ยวเดียว: มีเฉพาะคอลัมน์ขาไป ไม่มีคอลัมน์ขากลับ', function () {

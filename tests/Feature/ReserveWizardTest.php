@@ -124,8 +124,8 @@ function atStep2(array $set = [])
     return $c->assertSet('step', 1);
 }
 
-it('ขั้น 2 แสดงช่องวันที่แบบ พ.ศ. ย่อ ค่าภายในเป็น ISO และจำกัดช่วงตาม config', function () {
-    atStep2()->assertSee('5 ธ.ค. 2569')
+it('ขั้น 2 แสดงช่องวันที่แบบ dd/mm/yyyy ค่าภายในเป็น ISO และจำกัดช่วงตาม config', function () {
+    atStep2()->assertSee('05/12/2026')
         ->assertSeeHtml('value="2026-12-05"')
         ->assertSeeHtml('min="2026-12-05"')
         ->assertSeeHtml('max="2027-01-19"') // วันนี้ + 45 วัน
@@ -343,7 +343,7 @@ it('ใกล้เที่ยงคืน 23:50 น.: วันนี้ยั
 it('หลังเที่ยงคืน 00:05 น.: วันนี้เป็นวันใหม่ และวันก่อนหน้าถือเป็นวันย้อนหลัง', function () {
     $this->travelTo(Carbon::parse('2026-12-06 00:05', 'Asia/Bangkok')); // = 17:05 UTC ของวันที่ 5
 
-    atStep2()->assertSet('outDate', '2026-12-06')->assertSee('6 ธ.ค. 2569')->assertSeeHtml('min="2026-12-06"')
+    atStep2()->assertSet('outDate', '2026-12-06')->assertSee('06/12/2026')->assertSeeHtml('min="2026-12-06"')
         ->set('outDate', '2026-12-05')->call('next')
         ->assertHasErrors(['outDate'])->assertSee('เลือกวันเดินทางตั้งแต่วันนี้เป็นต้นไป');
 });

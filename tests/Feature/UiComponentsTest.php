@@ -56,10 +56,10 @@ it('renders a select with label, options and error wired for screen readers', fu
         ->toContain('ยังไม่มีเรือ')->toContain('ไม่มีท่าให้เลือก')->toContain('border-danger');
 });
 
-it('renders a date field that shows a short Buddhist-era date over an ISO date input', function () {
+it('renders a date field that shows a numeric dd/mm/yyyy date over an ISO date input', function () {
     $html = ui('<x-ui.date-field label="วันเดินทางขาไป" name="outDate" value="2023-07-20" min="2023-07-01" max="2023-08-15" wire:model.live="outDate" />');
 
-    expect($html)->toContain('20 ก.ค. 2566')
+    expect($html)->toContain('20/07/2023')->not->toContain('2566')
         ->toContain('type="date"')->toContain('value="2023-07-20"')
         ->toContain('min="2023-07-01"')->toContain('max="2023-08-15"')
         ->toContain('wire:model.live="outDate"')->toContain('for="f-outDate"')->toContain('id="f-outDate"');

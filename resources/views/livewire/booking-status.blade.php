@@ -56,7 +56,7 @@
         @if ($open)
             <div data-deadline="{{ $booking->expires_at->timestamp }}">
                 @php($left = max(0, (int) now()->diffInSeconds($booking->expires_at)))
-                @php($deadlineNote = 'แนบสลิปก่อน '.thai_datetime($booking->expires_at).' น. ถ้าเลยเวลา ระบบจะคืนที่นั่ง')
+                @php($deadlineNote = 'แนบสลิปก่อน '.datetime_numeric($booking->expires_at).' น. ถ้าเลยเวลา ระบบจะคืนที่นั่ง')
                 {{-- เกิน 2 ชั่วโมง (เช่น ช่วงส่งหลักฐานใหม่) นับเป็นนาที:วินาทีอ่านยาก บอกเป็นชั่วโมงแทน --}}
                 @if ($left >= 7200)
                     <x-ui.countdown :time="intdiv($left, 3600).' ชั่วโมง'" label="เหลือเวลาประมาณ" :note="$deadlineNote" />
@@ -79,7 +79,7 @@
                     <p class="font-bold text-danger">ได้รับเงิน {{ number_format($refundDue->amount_baht) }} บาท แล้ว แต่ยืนยันการจองนี้ไม่ได้</p>
                 @endif
                 <p class="mt-1">{{ \App\Models\OnlinePayment::REFUND_REASONS[$refundDue->refund_reason] ?? 'ต้องตรวจสอบการชำระเงิน' }}</p>
-                <p class="mt-1">{{ $refundDue->status === 'refunded' ? 'ทีมงานคืนเงินให้คุณแล้วเมื่อ '.thai_datetime($refundDue->refunded_at).' น.' : ($refundDue->refund_reason === 'departed' ? 'ทีมงานจะตรวจสอบและติดต่อกลับ ไม่ต้องจ่ายซ้ำ' : 'ทีมงานจะคืนเงินให้เต็มจำนวน ไม่ต้องจ่ายซ้ำ') }}</p>
+                <p class="mt-1">{{ $refundDue->status === 'refunded' ? 'ทีมงานคืนเงินให้คุณแล้วเมื่อ '.datetime_numeric($refundDue->refunded_at).' น.' : ($refundDue->refund_reason === 'departed' ? 'ทีมงานจะตรวจสอบและติดต่อกลับ ไม่ต้องจ่ายซ้ำ' : 'ทีมงานจะคืนเงินให้เต็มจำนวน ไม่ต้องจ่ายซ้ำ') }}</p>
             </div>
         @endif
 
@@ -94,7 +94,7 @@
         @elseif ($status !== 'pending')
             <div class="rounded-card bg-slate-100 p-4">
                 @if ($status === 'expired')
-                    <p>การจองนี้หมดเวลาแจ้งโอน{{ $booking->expires_at ? 'เมื่อ '.thai_datetime($booking->expires_at).' น.' : '' }} ระบบคืนที่นั่งแล้ว ลิงก์นี้แจ้งโอนไม่ได้อีก</p>
+                    <p>การจองนี้หมดเวลาแจ้งโอน{{ $booking->expires_at ? 'เมื่อ '.datetime_numeric($booking->expires_at).' น.' : '' }} ระบบคืนที่นั่งแล้ว ลิงก์นี้แจ้งโอนไม่ได้อีก</p>
                 @else
                     <p>การจองนี้ถูกยกเลิกและคืนที่นั่งแล้ว</p>
                 @endif
@@ -159,7 +159,7 @@
             @endif
 
             <section class="rounded-card bg-slate-100 p-4">
-                <p class="font-semibold">ถ้าโอนทีหลัง ให้กลับมาที่หน้านี้ภายใน {{ thai_datetime($booking->expires_at) }} น.</p>
+                <p class="font-semibold">ถ้าโอนทีหลัง ให้กลับมาที่หน้านี้ภายใน {{ datetime_numeric($booking->expires_at) }} น.</p>
                 <p class="mt-1 text-sm text-slate-600">เก็บลิงก์นี้ไว้ หรือกลับมาที่ <a href="{{ route('booking.lookup') }}" class="font-semibold text-primary underline">ตรวจสอบการจอง / แจ้งโอนเงิน</a> แล้วกรอกเลขจอง {{ $booking->reference }} กับเบอร์โทรหรืออีเมลที่ใช้จอง</p>
                 <x-copy-box class="mt-3" :text="route('booking.show', $booking->access_token)" label="คัดลอกลิงก์หน้านี้" btn-class="btn-line w-full" />
             </section>

@@ -1,5 +1,5 @@
 <div>
-    <h1 class="mb-4 text-2xl font-extrabold">ภาพรวมวันนี้ · {{ thai_date(now(), false) }}</h1>
+    <h1 class="mb-4 text-2xl font-extrabold">ภาพรวมวันนี้ · {{ date_numeric(now()) }}</h1>
     <div class="mb-6 grid gap-3 sm:grid-cols-3">
         <a href="{{ route('admin.bookings', ['filter' => 'review']) }}" class="card p-4 hover:border-primary">
             <div class="text-sm text-slate-500">รอตรวจยอด</div><div class="text-4xl font-extrabold text-danger">{{ $waiting }}</div></a>

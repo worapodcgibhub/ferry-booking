@@ -262,5 +262,6 @@ it('สร้างข้อความ LINE ที่มีเลขจอง 
     $b = svc()->create(bookingData(['outbound_trip_id' => $out->id]));
     $msg = svc()->lineMessage($b);
 
-    expect($msg)->toContain($b->reference)->toContain('ท่า A')->toContain('2 คน');
+    expect($msg)->toContain($b->reference)->toContain('ท่า A')->toContain('2 คน')
+        ->toContain(datetime_numeric($out->departs_at))->toMatch('#\d{2}/\d{2}/\d{4} \d{2}:\d{2}#')->not->toContain('พ.ศ.');
 });

@@ -28,7 +28,7 @@
         {{-- สรุปการค้นหา --}}
         <div class="card mb-5 grid grid-cols-3 gap-3 bg-sea-50 p-4 text-sm">
             <div><div class="text-slate-500">เส้นทาง</div><div class="font-extrabold">{{ $route?->origin->name }} → {{ $route?->destination->name }}</div></div>
-            <div><div class="text-slate-500">วันที่เดินทาง</div><div class="font-extrabold">{{ thai_date($date) }}@if($isRound) – {{ thai_date($this->ret) }}@endif</div></div>
+            <div><div class="text-slate-500">วันที่เดินทาง</div><div class="font-extrabold">{{ date_numeric($date) }}@if($isRound) – {{ date_numeric($this->ret) }}@endif</div></div>
             <div><div class="text-slate-500">ผู้เดินทาง</div><div class="font-extrabold">{{ $pax }} คน</div></div>
         </div>
 
@@ -38,7 +38,7 @@
 
         @if ($step === 'outbound')
             <h1 class="text-2xl font-extrabold">เลือกรอบเรือขาไป</h1>
-            <p class="mb-3 text-slate-600">{{ $route?->label }} (ขาไป) · {{ thai_date($date, false) }}</p>
+            <p class="mb-3 text-slate-600">{{ $route?->label }} (ขาไป) · {{ date_numeric($date) }}</p>
             @forelse ($outTrips as $t)
                 @include('livewire.partials.trip-card', ['t' => $t, 'action' => 'chooseOutbound', 'route' => $route])
             @empty
@@ -46,7 +46,7 @@
             @endforelse
         @elseif ($step === 'return')
             <h1 class="text-2xl font-extrabold">เลือกรอบเรือขากลับ</h1>
-            <p class="mb-3 text-slate-600">{{ $route?->destination->name }} → {{ $route?->origin->name }} (ขากลับ) · {{ thai_date($this->ret, false) }}</p>
+            <p class="mb-3 text-slate-600">{{ $route?->destination->name }} → {{ $route?->origin->name }} (ขากลับ) · {{ date_numeric($this->ret) }}</p>
             @forelse ($retTrips as $t)
                 @include('livewire.partials.trip-card', ['t' => $t, 'action' => 'chooseReturn', 'route' => $t->route])
             @empty
@@ -79,7 +79,7 @@
                         @if ($tr)
                             <div class="border-b py-2 last:border-0">
                                 <div class="font-bold">{{ $label }}: {{ $tr->route->label }}</div>
-                                <div class="text-sm text-slate-600">{{ thai_date($tr->departs_at) }} · ออก {{ $tr->departs_at->format('H:i') }} น. ถึง {{ $tr->arrives_at->format('H:i') }} น.</div>
+                                <div class="text-sm text-slate-600">{{ date_numeric($tr->departs_at) }} · ออก {{ $tr->departs_at->format('H:i') }} น. ถึง {{ $tr->arrives_at->format('H:i') }} น.</div>
                                 <div class="text-sm text-slate-600">ท่าขึ้นเรือ: {{ $tr->route->origin->name }} · {{ number_format($tr->price) }} บาท × {{ $pax }} คน = {{ number_format($tr->price * $pax) }} บาท</div>
                             </div>
                         @endif

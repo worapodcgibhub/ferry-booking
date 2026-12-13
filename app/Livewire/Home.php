@@ -243,7 +243,7 @@ class Home extends Component
     {
         $lastDay = ReserveSearch::lastBookableDate();
         $badDate = 'รูปแบบวันที่ไม่ถูกต้อง กรุณาเลือกวันจากปฏิทิน';
-        $tooFar = 'จองล่วงหน้าได้ไม่เกิน '.(int) config('ferry.booking_max_advance_days').' วัน (ถึง '.thai_date($lastDay).')';
+        $tooFar = 'จองล่วงหน้าได้ไม่เกิน '.(int) config('ferry.booking_max_advance_days').' วัน (ถึง '.date_numeric($lastDay).')';
         $lastDay = $lastDay->toDateString();
 
         $this->validate([

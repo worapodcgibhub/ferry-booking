@@ -49,7 +49,7 @@
                     @if ($outTrip)
                         <p class="flex items-center gap-2 text-sm text-slate-600" data-out-arrival>
                             <svg class="size-4 shrink-0 text-green" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                            <span>ขาไป {{ thai_date($outTrip->departs_at) }} ออก {{ $outTrip->departs_at->format('H:i') }} ถึง{{ $arrivalPlace }} {{ $outTrip->arrives_at->format('H:i') }}</span>
+                            <span>ขาไป {{ date_numeric($outTrip->departs_at) }} ออก {{ $outTrip->departs_at->format('H:i') }} ถึง{{ $arrivalPlace }} {{ $outTrip->arrives_at->format('H:i') }}</span>
                         </p>
                     @endif
                     @include('livewire.reserve.partials.route-strip', ['route' => $retRoute])

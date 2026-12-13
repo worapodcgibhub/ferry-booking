@@ -159,7 +159,7 @@
             <div class="grid items-stretch gap-4 md:grid-cols-2">
                 @foreach ($schedule['columns'] as $key => $col)
                     <div class="card flex flex-col overflow-hidden" data-schedule-col="{{ $key }}" wire:key="sched-{{ $key }}">
-                        <p class="bg-sea-150 px-4 py-2 font-bold">{{ $col['title'] }}@if ($col['date']) · {{ thai_date($col['date']) }}@endif</p>
+                        <p class="bg-sea-150 px-4 py-2 font-bold">{{ $col['title'] }}@if ($col['date']) · {{ date_numeric($col['date']) }}@endif</p>
                         @if ($col['primary'])
                             @include('livewire.partials.schedule-route', ['block' => $col['primary'], 'date' => $col['date']])
                         @else
