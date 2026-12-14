@@ -57,7 +57,10 @@ it('หน้าแรกมีลิงก์ "จองตั๋ว" ไป /r
     $html = $this->get('/')->assertOk()->getContent();
 
     preg_match_all('#<a [^>]*href="'.preg_quote(route('reserve'), '#').'"[^>]*>(.*?)</a>#su', $html, $m);
-    expect(count(array_filter($m[1], fn ($text) => str_contains($text, 'จองตั๋ว'))))->toBe(2);
+    // R4: เมนูจอใหญ่และมือถือเป็น nav เดียวกัน (site-nav) จึงมีลิงก์ "จองตั๋ว" ตัวเดียว และอยู่ในเมนูของ header (ไม่ใช่ปุ่ม)
+    expect(count(array_filter($m[1], fn ($text) => str_contains($text, 'จองตั๋ว'))))->toBe(1);
+    $nav = substr($html, strpos($html, '<nav id="site-nav"'), strpos($html, '</nav>', strpos($html, '<nav id="site-nav"')) - strpos($html, '<nav id="site-nav"'));
+    expect($nav)->toMatch('#<a href="'.preg_quote(route('reserve'), '#').'"[^>]*>จองตั๋ว</a>#u');
 });
 
 it('หน้าสถานะที่จองไม่สำเร็จแล้ว: ปุ่ม "จองใหม่" ไป /reserve', function () {

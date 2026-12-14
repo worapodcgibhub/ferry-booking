@@ -395,7 +395,8 @@ it('หน้าลิงก์กลับจากธนาคารหมด�
 it('site-header: เมนูทุกข้อ whitespace-nowrap (ไม่ตัดบรรทัดในคำ) · ช่องไฟ gap-3 ช่วง split ถึงก่อน lg แล้ว gap-6 ตั้งแต่ lg · มีตัวเดียว ข้อความเมนูเดิมครบ', function () {
     $html = Blade::render('<x-site-header active="reserve" />');
 
-    preg_match('/<nav class="([^"]*)">/', $html, $nav);
+    // R4a: nav มี id/aria-label/:class ของ Alpine เพิ่ม → จับ class ของ <nav> ตัวเดียวโดยไม่ล็อกลำดับ attribute (เงื่อนไขเดิมไม่เปลี่ยน)
+    preg_match('/<nav\b[^>]*\sclass="([^"]*)"/', $html, $nav);
     expect($nav[1] ?? '')->toContain('gap-3')->toContain('lg:gap-6')->not->toMatch('/(^|\s)gap-6/')
         ->and(substr_count($html, 'data-site-header'))->toBe(1);
 
@@ -414,13 +415,14 @@ it('site-header: เมนูทุกข้อ whitespace-nowrap (ไม่ต�
 it('layouts/app: หน้าแรกเลือก "หน้าแรก" (aria-current) · หน้าตรวจสอบการจองเลือก "ตรวจสอบการจอง / แจ้งโอนเงิน" ไม่ใช่ "หน้าแรก" · มี aria-current เดียวในเมนูเดสก์ท็อป', function () {
     $home = $this->get(route('home'))->assertOk()->getContent();
     expect(substr_count($home, 'aria-current="page"'))->toBe(1)
-        ->and($home)->toMatch('/aria-current="page"\s+class="border-b-2 border-primary pb-1 text-primary">หน้าแรก</')
-        ->toMatch('/<a href="[^"]*"\s+class="hover:text-primary">ตรวจสอบการจอง \/ แจ้งโอนเงิน<\/a>/');
+        // R4b: header มาจาก x-site-header → ตรวจคลาสสำคัญของข้อที่เลือก (สีหลัก + เส้นใต้ตั้งแต่ split) และ hover แทนสตริงตรงตัว
+        ->and($home)->toMatch('/aria-current="page"\s+class="[^"]*\btext-primary\b[^"]*\bsplit:border-b-2 split:border-primary split:pb-1\b[^"]*">หน้าแรก</')
+        ->toMatch('/<a href="[^"]*"[^>]*\sclass="[^"]*\bhover:text-primary\b[^"]*">ตรวจสอบการจอง \/ แจ้งโอนเงิน<\/a>/');
 
     $lookup = $this->get(route('booking.lookup'))->assertOk()->getContent();
     expect(substr_count($lookup, 'aria-current="page"'))->toBe(1)
-        ->and($lookup)->toMatch('/aria-current="page"\s+class="border-b-2 border-primary pb-1 text-primary">ตรวจสอบการจอง \/ แจ้งโอนเงิน</')
-        ->toMatch('/<a href="[^"]*"\s+class="hover:text-primary">หน้าแรก<\/a>/')
+        ->and($lookup)->toMatch('/aria-current="page"\s+class="[^"]*\btext-primary\b[^"]*\bsplit:border-b-2 split:border-primary split:pb-1\b[^"]*">ตรวจสอบการจอง \/ แจ้งโอนเงิน</')
+        ->toMatch('/<a href="[^"]*"[^>]*\sclass="[^"]*\bhover:text-primary\b[^"]*">หน้าแรก<\/a>/')
         ->not->toMatch('/aria-current="page"[^>]*>หน้าแรก</');
 });
 
@@ -443,3 +445,77 @@ it('หน้าสถานะ: ลิงก์ "สำหรับเจ้า
         ->and(substr_count($html, 'สำหรับเจ้าหน้าที่'))->toBe(1)
         ->and(file_get_contents(resource_path('views/components/cover-credits.blade.php')))->toContain('mx-auto max-w-6xl px-4');
 });
+
+// ---- R4a/R4b: site-header ตัวเดียว nav เดียว + แฮมเบอร์เกอร์ต่ำกว่า split (768px) ----
+
+it('site-header: nav เดียว (id site-nav) ลิงก์เมนูละตัวเดียวใน DOM ไม่มีชุด dropdown ซ้ำ · ตอนปิดเป็น hidden ตั้งแต่ split เป็น flex', function () {
+    $html = Blade::render('<x-site-header active="lookup" />');
+
+    expect(substr_count($html, '<nav'))->toBe(1)
+        ->and(substr_count($html, 'data-site-header'))->toBe(1)
+        ->and($html)->toMatch('/<nav id="site-nav" aria-label="เมนูเว็บไซต์" class="hidden [^"]*\bsplit:flex\b[^"]*"/')
+        ->not->toContain('x-show')->not->toContain('x-cloak');
+    foreach ([route('home'), route('reserve'), route('home').'#schedule', route('home').'#ports', route('booking.lookup'), route('home').'#help'] as $href) {
+        // โลโก้ใช้ href หน้าแรกอีกหนึ่งตัว จึงนับเฉพาะลิงก์ใน nav
+        $nav = substr($html, strpos($html, '<nav'));
+        expect(substr_count($nav, 'href="'.$href.'"'))->toBe(1);
+    }
+    expect(substr_count($html, 'aria-current="page"'))->toBe(1)
+        ->and($html)->toMatch('/aria-current="page"\s+class="whitespace-nowrap text-primary split:border-b-2 split:border-primary split:pb-1">ตรวจสอบการจอง \/ แจ้งโอนเงิน</');
+});
+
+it('site-header: ปุ่มแฮมเบอร์เกอร์ type=button + aria-label "เมนู" + aria-controls ตรงกับ id ของ nav + aria-expanded="false" (Alpine สลับ) + split:hidden · Esc/คลิกนอก/เลือกลิงก์ปิดเมนู', function () {
+    $html = Blade::render('<x-site-header />');
+
+    preg_match('/<button ([^>]*)>/', $html, $btn);
+    expect($btn[1] ?? '')->toContain('type="button"')->toContain('class="split:hidden"')->toContain('aria-label="เมนู"')
+        ->toContain('aria-controls="site-nav"')->toContain('aria-expanded="false"')->toContain(':aria-expanded="open.toString()"')
+        ->toContain('x-ref="menuBtn"')->toContain('@click="open = !open"')
+        ->and($html)->toContain('id="site-nav"')
+        ->toContain('@click.outside="open = false"')->toContain('@keydown.escape.window="if (open) { open = false; $refs.menuBtn.focus() }"')
+        ->and(substr_count($html, '@click="open = false"'))->toBe(6)
+        // ลำดับ Tab: โลโก้ → ปุ่ม → ลิงก์เมนู
+        ->and(strpos($html, 'เรือไปเกาะ</span>'))->toBeLessThan(strpos($html, '<button'))
+        ->and(strpos($html, '<button'))->toBeLessThan(strpos($html, '<nav'));
+});
+
+it('site-header: prop container ค่าเริ่มต้น max-w-site ส่งค่าอื่นได้ · ไม่มี md: ในไฟล์ · หน้าเปลือก wide ยัง hidden split:block + max-w-site', function () {
+    expect(Blade::render('<x-site-header />'))->toContain('class="mx-auto flex max-w-site flex-wrap items-center justify-between px-4 py-3"')
+        ->and(Blade::render('<x-site-header container="max-w-6xl" />'))->toContain('class="mx-auto flex max-w-6xl flex-wrap items-center justify-between px-4 py-3"')
+        ->and(file_get_contents(resource_path('views/components/site-header.blade.php')))->not->toContain('md:');
+
+    $html = $this->get(route('booking.show', rspvBooking('pending')->access_token))->assertOk()->getContent();
+    expect(substr_count($html, 'data-site-header'))->toBe(1)
+        ->and(substr_count($html, 'id="site-nav"'))->toBe(1)
+        ->and($html)->toMatch('/<header class="[^"]*\bhidden split:block\b[^"]*"\s+data-site-header/')
+        ->toContain('mx-auto flex max-w-site flex-wrap');
+});
+
+it('R4b: หน้าแรกและหน้าตรวจสอบการจองใช้ x-site-header ตัวเดียว (container max-w-6xl) · nav เดียว ลิงก์ละตัว · aria-current ตัวเดียว · เมนูเต็มตั้งแต่ split ไม่มีแฮมเบอร์เกอร์', function (string $route, string $current) {
+    $html = $this->get(route($route))->assertOk()->getContent();
+
+    expect(substr_count($html, 'data-site-header'))->toBe(1)
+        ->and(substr_count($html, '<header'))->toBe(1)
+        ->and(substr_count($html, 'id="site-nav"'))->toBe(1)
+        ->and(substr_count($html, 'aria-controls="site-nav"'))->toBe(1)
+        ->and(substr_count($html, 'aria-current="page"'))->toBe(1)
+        ->and($html)->toContain('class="mx-auto flex max-w-6xl flex-wrap items-center justify-between px-4 py-3"')
+        ->not->toContain('mx-auto flex max-w-site flex-wrap')
+        // หน้า app ไม่ซ่อน header (ไม่มี hidden split:block แบบหน้า wide)
+        ->toMatch('/<header class="sticky top-0 z-30 border-b border-slate-200 bg-white\/95 backdrop-blur"\s+data-site-header/')
+        ->toMatch('/<nav id="site-nav" aria-label="เมนูเว็บไซต์" class="hidden gap-3 text-sm font-semibold split:flex lg:gap-6"/')
+        ->toMatch('/<button type="button" class="split:hidden"[^>]*aria-expanded="false"/')
+        ->toMatch('/aria-current="page"\s+class="[^"]*">'.preg_quote($current, '/').'</')
+        ;
+    $nav = substr($html, strpos($html, '<nav id="site-nav"'), strpos($html, '</nav>', strpos($html, '<nav id="site-nav"')) - strpos($html, '<nav id="site-nav"'));
+    expect(preg_match_all('/<a href=/', $nav))->toBe(6);
+
+    // site-header ไม่เหลือจุดตัด lg สำหรับแฮมเบอร์เกอร์/การแสดง nav (lg ใช้แค่ช่องไฟ gap-6)
+    $src = file_get_contents(resource_path('views/components/site-header.blade.php'));
+    expect($src)->not->toContain('lg:hidden')->not->toContain('lg:flex ')->not->toContain('max-lg:')->not->toContain('md:')
+        ->and(file_get_contents(resource_path('views/layouts/app.blade.php')))->toContain('<x-site-header :active="$active" container="max-w-6xl" />')
+        ->not->toContain('<nav');
+})->with([
+    'หน้าแรก' => ['home', 'หน้าแรก'],
+    'ตรวจสอบการจอง' => ['booking.lookup', 'ตรวจสอบการจอง / แจ้งโอนเงิน'],
+]);
