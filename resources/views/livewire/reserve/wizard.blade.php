@@ -96,10 +96,10 @@
         @endif
 
         {{--
-            คอลัมน์ขวา (split ขึ้นไป): sticky ตั้งแต่ lg สูงไม่เกินจอ (เกินเลื่อนในกล่อง)
+            คอลัมน์ขวา (split ขึ้นไป): sticky เฉพาะ lg ขึ้นไปที่จอสูง ≥50rem (จอเตี้ยเป็น static เลื่อนหน้าปกติ ไม่มีแถบเลื่อนซ้อน)
             มือถือ: contents = ไม่มีกล่อง ลูกเป็นแถวของฟอร์มตรงๆ (ปุ่มนำทาง fixed ล่างจอเหมือนเดิม)
         --}}
-        <div class="contents split:col-start-2 split:row-start-1 split:flex split:flex-col split:gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto" data-wizard-aside>
+        <div class="contents split:col-start-2 split:row-start-1 split:flex split:flex-col split:gap-4 [@media(min-height:50rem)]:lg:sticky [@media(min-height:50rem)]:lg:top-20" data-wizard-aside>
             @if ($step === 1 && $outRoute)
                 {{-- ค่าค้นหาจากหน้าแรก (เส้นทาง วัน ผู้โดยสาร) พร้อมปุ่มแก้ไขกลับหน้าแรก: element เดียว มือถืออยู่บนสุด split อยู่ขวา --}}
                 <div class="order-first split:order-none">

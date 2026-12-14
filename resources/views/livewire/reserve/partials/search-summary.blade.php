@@ -3,7 +3,7 @@
     <div class="flex items-start gap-3 rounded-card border border-slate-200 bg-white px-4 py-3" data-search-summary>
         <dl class="min-w-0 flex-1 space-y-1 text-sm text-slate-600">
             <dt class="sr-only">เส้นทาง</dt>
-            <dd class="font-semibold text-navy">{{ $outRoute->origin->name }} → {{ $outRoute->destination->name }} · {{ $tripType === 'round' ? 'ไป-กลับ' : 'เที่ยวเดียว' }}</dd>
+            <dd class="font-semibold text-navy">{{ port_name($outRoute->origin->name) }} → {{ port_name($outRoute->destination->name) }} · <span class="whitespace-nowrap">{{ $tripType === 'round' ? 'ไป-กลับ' : 'เที่ยวเดียว' }}</span></dd>
             <dt class="sr-only">วันเดินทาง</dt>
             <dd data-summary-dates>{{ $outDateLabel }}@if ($tripType === 'round') – {{ $retDateLabel }}@endif</dd>
             <dt class="sr-only">ผู้โดยสาร</dt>

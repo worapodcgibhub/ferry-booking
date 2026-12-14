@@ -3,6 +3,25 @@
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
+if (! function_exists('port_name')) {
+    /**
+     * ชื่อท่าเรือที่ตัดบรรทัดได้เฉพาะหลังคำว่า "ท่าเรือ" (ไม่ตัดกลางชื่อสถานที่ เช่น "เกาะ/กูด" "แหลม/ศอก")
+     * ข้อความเดิมครบทุกตัวอักษร ผ่าน e() แล้ว ปลอดภัยต่อ XSS · ชื่อที่ไม่ขึ้นต้นด้วย "ท่าเรือ" ห่อทั้งชื่อด้วย nowrap
+     */
+    function port_name(?string $name): \Illuminate\Support\HtmlString
+    {
+        $name = (string) $name;
+        $prefix = 'ท่าเรือ';
+        if (str_starts_with($name, $prefix) && mb_strlen($name) > mb_strlen($prefix)) {
+            $html = e($prefix).'<wbr><span class="whitespace-nowrap">'.e(mb_substr($name, mb_strlen($prefix))).'</span>';
+        } else {
+            $html = '<span class="whitespace-nowrap">'.e($name).'</span>';
+        }
+
+        return new \Illuminate\Support\HtmlString($html);
+    }
+}
+
 if (! function_exists('email_wbr')) {
     /** อีเมลที่ตัดบรรทัดได้หลัง @ (ไม่ตัดกลางชื่อโดเมน เช่น "example.co / m") ผ่าน e() แล้ว ปลอดภัยต่อ XSS */
     function email_wbr(?string $email): \Illuminate\Support\HtmlString

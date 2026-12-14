@@ -36,7 +36,7 @@
                 <div class="px-4 py-3">
                     <dt class="font-semibold">{{ $leg }}</dt>
                     <dd class="text-slate-600">
-                        {{ $route?->label }}
+                        @if ($route){{ port_name($route->origin->name) }} → {{ port_name($route->destination->name) }}@endif
                         @if ($trip)<span class="block tabular-nums">{{ date_numeric($trip->departs_at) }} เวลา {{ $trip->departs_at->format('H:i') }}–{{ $trip->arrives_at->format('H:i') }}</span>@endif
                     </dd>
                 </div>

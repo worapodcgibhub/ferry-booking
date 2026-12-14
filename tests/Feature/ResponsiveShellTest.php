@@ -208,3 +208,54 @@ it('popover-sheet: ค่าเริ่มต้นชิดซ้ายทุ�
     expect(substr_count($home, 'align="end-tablet"'))->toBe(1)
         ->and($home)->toMatch('/<x-ui\.popover-sheet label="เลือกจำนวนผู้โดยสาร"[^>]*align="end-tablet"/');
 });
+
+// ---- R3a: จัดหน้าเล็ก (ชื่อท่าเรือ, "ไป-กลับ", หัวขั้น, คอลัมน์ขวาขั้น 3) ----
+
+it('port_name: ตัดบรรทัดได้หลัง "ท่าเรือ" เท่านั้น ชื่อสถานที่ห่อ nowrap ข้อความเดิมครบ และ escape ปลอดภัย', function () {
+    $html = (string) port_name('ท่าเรือแหลมศอก');
+    expect($html)->toBe('ท่าเรือ<wbr><span class="whitespace-nowrap">แหลมศอก</span>')
+        ->and(strip_tags($html))->toBe('ท่าเรือแหลมศอก');
+
+    // ไม่ขึ้นต้นด้วย "ท่าเรือ" → ห่อทั้งชื่อ · ชื่อว่าง/มีแต่คำนำหน้า ไม่พัง · อักขระพิเศษถูก escape
+    expect((string) port_name('เกาะกูด'))->toBe('<span class="whitespace-nowrap">เกาะกูด</span>')
+        ->and((string) port_name('ท่าเรือ'))->toBe('<span class="whitespace-nowrap">ท่าเรือ</span>')
+        ->and((string) port_name(null))->toBe('<span class="whitespace-nowrap"></span>')
+        ->and((string) port_name('ท่าเรือ<b>x</b>'))->toContain('&lt;b&gt;')->not->toContain('<b>');
+});
+
+it('ชื่อท่าเรือในแถบเส้นทาง กล่องสรุปขั้น 1-2 และสรุปขั้น 3 ใช้ port_name · "ไป-กลับ" ห่อ nowrap ข้อความเดิมครบ', function () {
+    $c = Livewire::withQueryParams(['adults' => '2'])->test(Wizard::class)->set('outDate', '2026-12-06')->set('retDate', '2026-12-07');
+    $html = $c->html();
+
+    expect($html)->toContain('ท่าเรือ<wbr><span class="whitespace-nowrap">เกาะกูด</span>')
+        ->toContain('ท่าเรือ<wbr><span class="whitespace-nowrap">ตราด</span>')
+        ->toContain('<span class="whitespace-nowrap">ไป-กลับ</span>');
+    $c->assertSeeText('ท่าเรือตราด → ท่าเรือเกาะกูด')->assertSeeText('ไป-กลับ');
+
+    // ขั้น 2: กล่องสรุปฝั่งขวายังมี "ไป-กลับ" ใน nowrap
+    $c->call('pickOutbound', rspvOutTrip()->id)->call('pickReturn', rspvRetTrip()->id)->call('next')->assertSet('step', 2);
+    expect($c->html())->toContain('<span class="whitespace-nowrap">ไป-กลับ</span>');
+
+    // ขั้น 3 (แถว sum-trips): ชื่อท่าครบ อ่านได้เป็นข้อความเดียวต่อขา
+    $c->set('contactName', 'สมชาย ใจดี')->set('contactPhone', '081-234-5678')->set('emergencyPhone', '089-765-4321')
+        ->set('contactEmail', 'somchai@example.com')->set('arrivalBy', 'car')->set('dropoffPlace', 'บ้านริมหาด')
+        ->call('next')->assertSet('step', 3)
+        ->assertSeeText('ท่าเรือตราด → ท่าเรือเกาะกูด')->assertSeeText('ท่าเรือเกาะกูด → ท่าเรือตราด');
+    expect($c->html())->toContain('ท่าเรือ<wbr><span class="whitespace-nowrap">เกาะกูด</span>');
+});
+
+it('step-header: หัวข้อ h1 ลดเป็น text-lg บนมือถือ (ต่ำกว่า split) เพื่อให้หัวขั้น 3 บรรทัดเดียวที่ 360', function () {
+    $html = Blade::render('<x-ui.step-header :step="3" :total="4" title="ตรวจสอบข้อมูลการจอง" />');
+    expect($html)->toContain('<h1 class="min-w-0 flex-1 text-title max-split:text-lg">ตรวจสอบข้อมูลการจอง</h1>');
+});
+
+it('คอลัมน์ขวา (data-wizard-aside) ไม่มีแถบเลื่อนซ้อน: ไม่มี max-h/overflow-y-auto · sticky เฉพาะ lg บนจอสูง', function () {
+    $html = Livewire::withQueryParams(['adults' => '2'])->test(Wizard::class)->set('outDate', '2026-12-06')->html();
+    preg_match('/<div class="([^"]*)" data-wizard-aside/', $html, $m);
+
+    expect($m[1] ?? '')->not->toBe('')
+        ->not->toContain('overflow-y-auto')->not->toContain('max-h-')
+        ->toContain('[@media(min-height:50rem)]:lg:sticky')->toContain('[@media(min-height:50rem)]:lg:top-20');
+    // lg:sticky เปล่า (ไม่ผูกความสูงจอ) ต้องไม่เหลือ
+    expect($m[1])->not->toMatch('/(^|\s)lg:sticky/');
+});

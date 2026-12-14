@@ -69,7 +69,7 @@ it('เปิดจากค่าค้นหาต้นทางเกาะ:
         ->assertSet('outIslandId', $kood)->assertSet('outPortId', $sok)
         ->assertSet('retIslandId', $kood)->assertSet('retPortId', $sok)
         ->assertSet('outDate', '2026-12-10')->assertSet('totalPax', 2)
-        ->assertSee('ท่าเรือเกาะกูด → ท่าเรือแหลมศอก');
+        ->assertSeeText('ท่าเรือเกาะกูด → ท่าเรือแหลมศอก');
 });
 
 it('เที่ยวเดียวออกจากเกาะ: ถึงหน้าตรวจสอบและกดชำระเงินได้การจองของรอบที่ถูกขา', function () {

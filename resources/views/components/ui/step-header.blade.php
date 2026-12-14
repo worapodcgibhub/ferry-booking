@@ -25,7 +25,7 @@
                 <svg class="size-6" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>
             </a>
         @endif
-        <h1 class="min-w-0 flex-1 text-title">{{ $title }}</h1>
+        <h1 class="min-w-0 flex-1 text-title max-split:text-lg">{{ $title }}</h1>
         <span data-step="{{ $step }}" @if ($tone) data-tone="{{ $tone }}" @endif class="{{ $badge }} inline-flex shrink-0 items-center rounded-full px-3 py-1 text-sm font-bold text-white tabular-nums">
             <span class="sr-only">ขั้นตอนที่ </span>{{ $step }}/{{ $total }}
         </span>
