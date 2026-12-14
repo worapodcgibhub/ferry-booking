@@ -67,12 +67,14 @@ it('หน้า wizard ใช้เปลือก wide: header เว็บไ
         ->and(substr_count($html, 'data-site-header'))->toBe(1);
 });
 
-it('หน้าสถานะการจอง (R3) ยังเป็นกรอบ 480px เดิม ไม่มี header เว็บไซต์ · หน้าชำระเงินใช้เปลือก wide (R2)', function () {
+it('หน้าสถานะการจอง (R3b) และหน้าชำระเงิน (R2) ใช้เปลือก wide: header เว็บไซต์ตัวเดียว (ซ่อนบนมือถือ) กรอบมือถือ 480px เดิมยังอยู่', function () {
     $b = app(BookingService::class)->create(['outbound_trip_id' => rspvOutTrip()->id, 'passengers' => 1, 'contact_name' => 'ทดสอบ',
         'contact_phone' => '0812345678', 'contact_email' => 'rs@example.test', 'idempotency_key' => bin2hex(random_bytes(8))]);
 
     $html = $this->get(route('booking.show', $b->access_token))->assertOk()->getContent();
-    expect($html)->toContain('max-w-[480px]')->not->toContain('data-shell="wide"')->not->toContain('data-site-header')->not->toContain('split:');
+    expect($html)->toContain('data-shell="wide"')->toContain('max-w-[480px]')->toContain('split:max-w-site')
+        ->toMatch('/<header class="[^"]*\bhidden split:block\b[^"]*"[^>]*data-site-header/')
+        ->and(substr_count($html, 'data-site-header'))->toBe(1);
 
     $html = $this->get(route('booking.pay', $b->access_token))->assertOk()->getContent();
     expect($html)->toContain('data-shell="wide"')->toContain('max-w-[480px]')
@@ -259,3 +261,112 @@ it('คอลัมน์ขวา (data-wizard-aside) ไม่มีแถบ�
     // lg:sticky เปล่า (ไม่ผูกความสูงจอ) ต้องไม่เหลือ
     expect($m[1])->not->toMatch('/(^|\s)lg:sticky/');
 });
+
+// ---- R3b: หน้าสถานะการจอง (/booking/{token}) เปลือก wide + สองคอลัมน์เฉพาะตอนมีฟอร์มแนบสลิป ----
+
+/** การจองทดสอบตามสถานะ ผ่าน BookingService ตัวจริง (refund = ยืนยันแล้ว + รายการชำระออนไลน์ซ้ำที่ต้องคืนเงิน) */
+function rspvBooking(string $state): \App\Models\Booking
+{
+    Storage::fake('local');
+    $svc = app(BookingService::class);
+    $owner = \App\Models\User::where('email', 'owner@demo.test')->firstOrFail();
+    $b = $svc->create(['outbound_trip_id' => rspvOutTrip()->id, 'passengers' => 2, 'contact_name' => 'ทดสอบ '.$state,
+        'contact_phone' => '0812345678', 'contact_email' => 'rs@example.test', 'idempotency_key' => bin2hex(random_bytes(8))]);
+    $slip = fn () => $svc->submitPayment($b->fresh(), (int) $b->total_amount, now()->subMinute(), \Illuminate\Http\UploadedFile::fake()->image('slip.png'));
+    $refundRow = fn (string $reason) => \App\Models\OnlinePayment::create(['booking_id' => $b->id, 'method' => 'promptpay', 'charge_id' => 'chrg_test_'.bin2hex(random_bytes(4)),
+        'ref_id' => 'r'.bin2hex(random_bytes(6)), 'return_token' => bin2hex(random_bytes(8)), 'amount_satang' => 100, 'currency' => 'THB',
+        'status' => 'refund_required', 'refund_reason' => $reason, 'refund_required_at' => now()]);
+
+    match ($state) {
+        'pending' => null,
+        'submitted' => $slip(),
+        'rejected' => [$slip(), $svc->requestNewEvidence($b->fresh(), $owner, 'ยอดไม่ตรง')],
+        'confirmed' => [$slip(), $svc->confirm($b->fresh(), $owner)],
+        'cancelled' => $svc->cancel($b->fresh(), $owner, 'ทดสอบ'),
+        'expired' => [\App\Models\Booking::whereKey($b->id)->update(['expires_at' => now()->subSecond()]), $svc->release($b->fresh(), 'expired')],
+        'refund' => [$slip(), $svc->confirm($b->fresh(), $owner), $refundRow('duplicate')],
+        'pending-refund' => $refundRow('mismatch'),
+    };
+
+    return $b->fresh();
+}
+
+it('หน้าสถานะ: header เว็บไซต์ตัวเดียว เมนู "ตรวจสอบการจอง / แจ้งโอนเงิน" ถูกเลือก · split ขึ้นไปโลโก้ในแถบของหน้าซ่อน ลิงก์ "ค้นหาการจองอื่น" ยังอยู่ · poll เดิม', function () {
+    $html = $this->get(route('booking.show', rspvBooking('pending')->access_token))->assertOk()->getContent();
+
+    expect(substr_count($html, 'data-site-header'))->toBe(1)
+        ->and($html)->toMatch('/aria-current="page"\s+class="[^"]*text-primary[^"]*">ตรวจสอบการจอง \/ แจ้งโอนเงิน</')
+        ->toMatch('/<header class="[^"]*split:justify-end split:px-6">\s*<a href="[^"]*" class="[^"]*\bsplit:hidden\b/')
+        ->toContain('>ค้นหาการจองอื่น</a>')
+        ->toContain('wire:poll.15s')
+        // ไม่ผูกกับ md: (จุดเปลี่ยน split ตั้งที่เดียวใน @theme)
+        ->and(file_get_contents(resource_path('views/livewire/booking-status.blade.php')))->not->toContain('md:');
+});
+
+it('หน้าสถานะ รอโอน/แนบสลิป: สองคอลัมน์ตั้งแต่ split · DOM A → ขวา (เส้นตาย + ตั๋ว) → B (ชำระ/โอน/ฟอร์ม) · sticky เฉพาะจอสูง ไม่มีแถบเลื่อนซ้อน', function () {
+    $html = $this->get(route('booking.show', rspvBooking('pending')->access_token))->assertOk()->getContent();
+    $pos = fn ($x) => strpos($html, $x);
+
+    expect($html)->toContain('data-status-layout="split"')
+        ->toContain('split:grid split:grid-cols-[minmax(0,1fr)_300px] split:grid-rows-[auto_1fr]')
+        ->toContain('lg:grid-cols-[minmax(0,1fr)_360px]')
+        ->toMatch('/class="space-y-4 split:col-start-1 split:row-start-1" data-status-main/')
+        ->toMatch('/class="space-y-4 split:col-start-2 split:row-span-2 split:row-start-1 \[@media\(min-height:50rem\)\]:lg:sticky \[@media\(min-height:50rem\)\]:lg:top-20" data-status-aside/')
+        ->toMatch('/class="space-y-4 split:col-start-1 split:row-start-2" data-status-rest/')
+        ->not->toContain('split:max-w-2xl');
+    preg_match('/<div class="([^"]*)" data-status-aside/', $html, $m);
+    expect($m[1])->not->toContain('overflow-y-auto')->not->toContain('max-h-')->not->toMatch('/(^|\s)lg:sticky/');
+
+    // ลำดับ DOM เดิมของเนื้อหา: หัวเรื่อง → ความคืบหน้า → เส้นตาย → ตั๋ว → ชำระออนไลน์/โอน → ฟอร์ม → ติดต่อ → กลับหน้าแรก
+    expect($pos('data-status-main'))->toBeLessThan($pos('data-progress-current'))
+        ->and($pos('data-progress-current'))->toBeLessThan($pos('data-status-aside'))
+        ->and($pos('data-status-aside'))->toBeLessThan($pos('data-deadline='))
+        ->and($pos('data-deadline='))->toBeLessThan($pos('aria-label="ตั๋วการจอง"'))
+        ->and($pos('aria-label="ตั๋วการจอง"'))->toBeLessThan($pos('data-status-rest'))
+        ->and($pos('data-status-rest'))->toBeLessThan($pos('id="pay"'))
+        ->and($pos('id="pay"'))->toBeLessThan($pos('data-contact-line'))
+        ->and($pos('data-contact-line'))->toBeLessThan($pos('>กลับหน้าแรก<'));
+    // มือถือ: เรียงด้วย flex-col ตาม DOM ไม่มี order
+    expect($html)->toContain('flex flex-1 flex-col gap-4 px-4 py-5')->not->toMatch('/data-status-(main|aside|rest)[^>]*order-|order-\d[^"]*"[^>]*data-status-/');
+});
+
+it('หน้าสถานะทุกสถานะ: element ที่ E2E หามีจำนวนเท่าเดิม (ไม่ render ซ้ำ) และเลือกโครงสองคอลัมน์เฉพาะตอนมีฟอร์มแนบสลิป', function (string $state, array $expect) {
+    $b = rspvBooking($state);
+    $html = $this->get(route('booking.show', $b->access_token))->assertOk()->getContent();
+
+    $counts = [
+        'deadline' => substr_count($html, 'data-deadline='),
+        'timer' => preg_match_all('/data-deadline="\d+">.*?role="timer"/s', $html),
+        'slip' => substr_count($html, 'id="slip"'),
+        'pay' => substr_count($html, 'id="pay"'),
+        'ticket' => substr_count($html, 'aria-label="ตั๋วการจอง"'),
+        'progress' => substr_count($html, 'data-progress-current='),
+        'submit' => preg_match_all('/>\s*ส่งสลิปแจ้งโอน\s*</u', $html),
+        'siteHeader' => substr_count($html, 'data-site-header'),
+        'main' => substr_count($html, 'data-status-main'), 'aside' => substr_count($html, 'data-status-aside'), 'rest' => substr_count($html, 'data-status-rest'),
+    ];
+    expect($counts)->toBe(['deadline' => $expect[0], 'timer' => $expect[0], 'slip' => $expect[1], 'pay' => $expect[1], 'ticket' => 1,
+        'progress' => $expect[2], 'submit' => $expect[1], 'siteHeader' => 1, 'main' => 1, 'aside' => 1, 'rest' => 1]);
+
+    $layout = $expect[3];
+    expect($html)->toContain('data-status-layout="'.$layout.'"');
+    if ($layout === 'single') {
+        expect($html)->toContain('split:mx-auto split:w-full split:max-w-2xl split:px-6')->not->toContain('split:grid-cols-[minmax(0,1fr)_300px]')
+            ->not->toContain('split:row-span-2');
+    }
+    // ข้อความที่ E2E อ่านจาก innerText ยังอยู่ครบ
+    expect($html)->toContain('สถานะการจอง: '.$b->booking_status_label)->toContain('การชำระเงิน: '.$b->payment_status_label);
+    if ($state === 'submitted') {
+        expect($html)->toContain('เรารับสลิปแล้ว');
+    }
+})->with([
+    // [เส้นตาย(+ตัวนับ), ฟอร์มแนบสลิป(#slip/#pay/ปุ่ม), แถบความคืบหน้า, โครง]
+    'รอโอน' => ['pending', [1, 1, 1, 'split']],
+    'แจ้งโอนแล้ว รอตรวจ' => ['submitted', [0, 0, 1, 'single']],
+    'ขอหลักฐานใหม่ (ฟอร์มกลับมา)' => ['rejected', [1, 1, 1, 'split']],
+    'ยืนยันแล้ว' => ['confirmed', [0, 0, 1, 'single']],
+    'ยกเลิก' => ['cancelled', [0, 0, 0, 'single']],
+    'หมดเวลา' => ['expired', [0, 0, 0, 'single']],
+    'ยืนยันแล้ว + ต้องคืนเงินรายการซ้ำ' => ['refund', [0, 0, 1, 'single']],
+    'รอโอน + มีรายการต้องคืนเงิน (เงื่อนไขเดียวกับหน้าชำระเงิน)' => ['pending-refund', [1, 1, 1, 'single']],
+]);

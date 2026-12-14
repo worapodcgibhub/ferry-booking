@@ -19,17 +19,29 @@
         $payment === 'submitted' => 2,
         default => 1,
     };
+    // จัดหน้าอย่างเดียว (R3b) เงื่อนไขเดียวกับ $payLayout ของหน้าชำระเงิน + ต้องมีฟอร์มแนบสลิป (#pay):
+    //   ตั้งแต่ split = สองคอลัมน์ ซ้าย A (หัวเรื่อง/ความคืบหน้า) แถว 1 + B (ชำระ/โอน/ฟอร์ม/ที่เหลือ) แถว 2 · ขวา = เส้นตาย + ตั๋ว (กินสองแถว)
+    //   DOM คงลำดับเดิม A → ขวา → B (มือถือ flex-col เรียงเหมือนเดิมทุกอย่าง ไม่ใช้ order) · สถานะอื่น: คอลัมน์เดียวกลางจอ max-w-2xl
+    $twoCol = $status === 'pending' && $open && $payment !== 'submitted'
+        && ! $booking->onlinePayments->contains(fn ($p) => in_array($p->status, ['refund_required', 'refunded'], true));
 @endphp
-<div class="flex min-h-dvh flex-col" @if ($status === 'pending') wire:poll.15s @endif>
-    <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-        <a href="{{ route('home') }}" class="flex items-center gap-2 rounded-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+<div class="flex min-h-dvh flex-col split:min-h-0" @if ($status === 'pending') wire:poll.15s @endif>
+  <div class="flex flex-1 flex-col split:rounded-card split:border split:border-slate-200 split:bg-white split:shadow-sm" data-status-card>
+    {{-- split ขึ้นไป: โลโก้อยู่ใน header เว็บไซต์แล้ว แถบนี้เหลือลิงก์ "ค้นหาการจองอื่น" (แบบเดียวกับหน้าชำระเงิน R2c) --}}
+    <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 split:justify-end split:px-6">
+        <a href="{{ route('home') }}" class="flex items-center gap-2 split:hidden rounded-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
             <x-ship-logo class="size-8" />
             <span class="text-title">เรือไปเกาะ</span>
         </a>
         <a href="{{ route('booking.lookup') }}" class="rounded-small text-sm font-semibold text-primary underline focus-visible:outline-2 focus-visible:outline-primary">ค้นหาการจองอื่น</a>
     </header>
 
-    <div class="flex-1 space-y-4 px-4 py-5">
+    <div @class([
+        'flex flex-1 flex-col gap-4 px-4 py-5',
+        'split:grid split:grid-cols-[minmax(0,1fr)_300px] split:grid-rows-[auto_1fr] split:items-start split:gap-x-6 split:gap-y-4 split:px-6 split:pb-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-8' => $twoCol,
+        'split:mx-auto split:w-full split:max-w-2xl split:px-6' => ! $twoCol,
+    ]) data-status-layout="{{ $twoCol ? 'split' : 'single' }}">
+      <div @class(['space-y-4', 'split:col-start-1 split:row-start-1' => $twoCol]) data-status-main>
         <div>
             <h1 class="text-2xl font-bold">{{ $title }}</h1>
             <p class="mt-1 text-slate-600"><span class="font-semibold text-navy">ขั้นต่อไป:</span> {{ $next }}</p>
@@ -52,7 +64,10 @@
                 @endforeach
             </ol>
         @endif
+      </div>
 
+      {{-- คอลัมน์ขวา (split): เส้นตาย + ตั๋ว · sticky เฉพาะ lg บนจอสูง ≥50rem แบบเดียวกับขั้น 3 (ไม่มีแถบเลื่อนซ้อน) --}}
+      <div @class(['space-y-4', 'split:col-start-2 split:row-span-2 split:row-start-1 [@media(min-height:50rem)]:lg:sticky [@media(min-height:50rem)]:lg:top-20' => $twoCol]) data-status-aside>
         @if ($open)
             <div data-deadline="{{ $booking->expires_at->timestamp }}">
                 @php($left = max(0, (int) now()->diffInSeconds($booking->expires_at)))
@@ -67,6 +82,9 @@
         @endif
 
         @include('livewire.partials.booking-ticket', ['booking' => $booking])
+      </div>
+
+      <div @class(['space-y-4', 'split:col-start-1 split:row-start-2' => $twoCol]) data-status-rest>
 
         @php($paidOnline = $booking->onlinePayments->first(fn ($p) => $p->status === 'verified'))
         @php($refundDue = $booking->onlinePayments->first(fn ($p) => in_array($p->status, ['refund_required', 'refunded'], true)))
@@ -169,9 +187,11 @@
 
         <x-ui.button :href="route('home')" variant="outline" block>กลับหน้าแรก</x-ui.button>
         <p class="text-center text-sm text-slate-500">ลิงก์หน้านี้เป็นของคุณคนเดียว อย่าแชร์ให้ผู้อื่น</p>
+      </div>
     </div>
+  </div>
 
-    <footer class="border-t border-slate-200 pt-4">
+    <footer class="border-t border-slate-200 pt-4 split:border-t-0 split:pt-2">
         <p class="px-4 pb-3 text-sm text-slate-500"><a class="underline" href="{{ route('login') }}">สำหรับเจ้าหน้าที่</a></p>
         <x-cover-credits />
     </footer>

@@ -98,6 +98,6 @@ class BookingStatus extends Component
         app(BookingService::class)->expireDue();
 
         return view('livewire.booking-status', ['booking' => $this->booking(), 'bank' => ContactInfo::bank()])
-            ->layout('components.layouts.mobile', ['title' => 'สถานะการจอง — เรือไปเกาะ']);
+            ->layout('components.layouts.mobile', ['title' => 'สถานะการจอง — เรือไปเกาะ', 'wide' => true, 'active' => 'lookup']); // wide: เปลือก responsive (มือถือหน้าตาเดิม) จัดหน้าอย่างเดียว
     }
 }
