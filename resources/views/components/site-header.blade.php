@@ -22,10 +22,11 @@
             <x-ship-logo class="h-9 w-9" />
             <span class="text-2xl font-extrabold text-navy">เรือไปเกาะ</span>
         </a>
-        <nav class="hidden gap-6 text-sm font-semibold md:flex">
+        {{-- ช่วง split ถึงก่อน lg ลดช่องไฟเมนู (gap-3) ให้ทุกข้ออยู่บรรทัดเดียว (whitespace-nowrap) ตั้งแต่ lg เป็น gap-6 เหมือนเดิม --}}
+        <nav class="hidden gap-3 text-sm font-semibold md:flex lg:gap-6">
             @foreach ($items as $key => [$href, $label])
                 <a href="{{ $href }}" @if ($key === $active) aria-current="page" @endif
-                   @class(['border-b-2 border-primary pb-1 text-primary' => $key === $active, 'hover:text-primary' => $key !== $active])>{{ $label }}</a>
+                   @class(['whitespace-nowrap', 'border-b-2 border-primary pb-1 text-primary' => $key === $active, 'hover:text-primary' => $key !== $active])>{{ $label }}</a>
             @endforeach
         </nav>
         <button type="button" class="md:hidden" @click="open = !open" aria-label="เมนู">

@@ -23,12 +23,12 @@
             <div class="mt-2 grid grid-cols-[1fr_auto_1fr] items-start gap-3">
                 <div>
                     <p class="text-2xl font-bold tabular-nums">{{ $leg->trip->departs_at->format('H:i') }}</p>
-                    <p class="text-sm leading-snug">{{ $route->origin->name }}</p>
+                    <p class="text-sm leading-snug">{{ port_name($route->origin->name) }}</p>
                 </div>
                 <svg class="mt-3 h-3 w-12 text-primary" viewBox="0 0 48 12" fill="none" stroke="currentColor" stroke-width="2" aria-label="ไปยัง" role="img"><circle cx="4" cy="6" r="3"/><path stroke-dasharray="3 4" d="M10 6h28"/><circle cx="44" cy="6" r="3" fill="currentColor"/></svg>
                 <div class="text-right">
                     <p class="text-2xl font-bold tabular-nums">{{ $leg->trip->arrives_at->format('H:i') }}</p>
-                    <p class="text-sm leading-snug">{{ $route->destination->name }}</p>
+                    <p class="text-sm leading-snug">{{ port_name($route->destination->name) }}</p>
                 </div>
             </div>
             @if ($route->origin->boarding_point)<p class="mt-2 text-sm text-slate-600">จุดขึ้นเรือ: {{ $route->origin->boarding_point }}</p>@endif

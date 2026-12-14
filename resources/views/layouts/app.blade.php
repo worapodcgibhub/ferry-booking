@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th">@php($active ??= 'home')
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,11 +15,11 @@
                 <span class="text-2xl font-extrabold text-navy">เรือไปเกาะ</span>
             </a>
             <nav class="hidden gap-6 text-sm font-semibold md:flex">
-                <a href="{{ route('home') }}" class="border-b-2 border-primary pb-1 text-primary">หน้าแรก</a>
+                <a href="{{ route('home') }}" @if ($active === 'home') aria-current="page" @endif @class(['border-b-2 border-primary pb-1 text-primary' => $active === 'home', 'hover:text-primary' => $active !== 'home'])>หน้าแรก</a>
                 <a href="{{ route('reserve') }}" class="hover:text-primary">จองตั๋ว</a>
                 <a href="{{ route('home') }}#schedule" class="hover:text-primary">ตารางเรือ</a>
                 <a href="{{ route('home') }}#ports" class="hover:text-primary">ข้อมูลท่าเรือ</a>
-                <a href="{{ route('booking.lookup') }}" class="hover:text-primary">ตรวจสอบการจอง / แจ้งโอนเงิน</a>
+                <a href="{{ route('booking.lookup') }}" @if ($active === 'lookup') aria-current="page" @endif @class(['border-b-2 border-primary pb-1 text-primary' => $active === 'lookup', 'hover:text-primary' => $active !== 'lookup'])>ตรวจสอบการจอง / แจ้งโอนเงิน</a>
                 <a href="{{ route('home') }}#help" class="hover:text-primary">ช่วยเหลือ</a>
             </nav>
             <button class="md:hidden" @click="open = !open" aria-label="เมนู">

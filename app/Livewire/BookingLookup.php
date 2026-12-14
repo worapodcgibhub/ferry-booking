@@ -67,6 +67,6 @@ class BookingLookup extends Component
     public function render()
     {
         return view('livewire.booking-lookup')
-            ->layout('layouts::app', ['title' => 'ตรวจสอบการจอง / แจ้งโอนเงิน — เรือไปเกาะ']);
+            ->layout('layouts::app', ['title' => 'ตรวจสอบการจอง / แจ้งโอนเงิน — เรือไปเกาะ', 'active' => 'lookup']);
     }
 }

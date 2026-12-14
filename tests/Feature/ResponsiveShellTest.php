@@ -370,3 +370,76 @@ it('หน้าสถานะทุกสถานะ: element ที่ E2E �
     'ยืนยันแล้ว + ต้องคืนเงินรายการซ้ำ' => ['refund', [0, 0, 1, 'single']],
     'รอโอน + มีรายการต้องคืนเงิน (เงื่อนไขเดียวกับหน้าชำระเงิน)' => ['pending-refund', [1, 1, 1, 'single']],
 ]);
+
+// ---- R3c: หน้าลิงก์กลับหมดอายุ · header เมนูบรรทัดเดียว · เมนูที่เลือกของหน้า app · ชื่อท่าในตั๋ว · footer หน้าสถานะ ----
+
+it('หน้าลิงก์กลับจากธนาคารหมดอายุ: เปลือก wide + เมนู "ตรวจสอบการจอง" ถูกเลือก · การ์ด max-w-xl · โลโก้ของหน้าซ่อนตั้งแต่ split · ข้อความและปุ่มเดิมครบ', function () {
+    $b = rspvBooking('pending');
+    \App\Models\OnlinePayment::create(['booking_id' => $b->id, 'method' => 'promptpay', 'ref_id' => 'r'.bin2hex(random_bytes(6)), 'return_token' => $tok = str_repeat('a1B2', 10),
+        'amount_satang' => 100, 'currency' => 'THB', 'status' => 'expired', 'created_at' => now()->subHours(25), 'updated_at' => now()->subHours(25)]);
+
+    $html = $this->get(route('payment.return', $tok))->assertOk()->getContent();
+
+    expect($html)->toContain('data-shell="wide"')->toContain('split:max-w-site')->toContain('max-w-[480px]')
+        ->and(substr_count($html, 'data-site-header'))->toBe(1)
+        ->and($html)->toMatch('/<header class="[^"]*\bhidden split:block\b[^"]*"[^>]*data-site-header/')
+        ->toMatch('/aria-current="page"\s+class="[^"]*text-primary[^"]*">ตรวจสอบการจอง \/ แจ้งโอนเงิน</')
+        // การ์ดกลางจอ: ต่ำกว่า split ยังเป็นเต็มจอเดิม (min-h-dvh/px-4/py-8) · โลโก้ของหน้า split:hidden
+        ->toContain('flex min-h-dvh flex-col justify-center gap-4 px-4 py-8 split:mx-auto')->toContain('split:max-w-xl')
+        ->toMatch('/<a href="[^"]*" class="flex items-center gap-2 split:hidden" aria-label="เรือไปเกาะ กลับหน้าแรก">/')
+        ->toContain('data-return-expired')->toContain('ตรวจสถานะการจองจากอีเมล')->toContain('ลิงก์กลับจากแอปธนาคารนี้ใช้ได้ช่วงสั้นๆ')
+        ->and(substr_count($html, 'data-return-expired'))->toBe(1)
+        ->and(file_get_contents(resource_path('views/payment-return-expired.blade.php')))->not->toContain('md:');
+});
+
+it('site-header: เมนูทุกข้อ whitespace-nowrap (ไม่ตัดบรรทัดในคำ) · ช่องไฟ gap-3 ช่วง split ถึงก่อน lg แล้ว gap-6 ตั้งแต่ lg · มีตัวเดียว ข้อความเมนูเดิมครบ', function () {
+    $html = Blade::render('<x-site-header active="reserve" />');
+
+    preg_match('/<nav class="([^"]*)">/', $html, $nav);
+    expect($nav[1] ?? '')->toContain('gap-3')->toContain('lg:gap-6')->not->toMatch('/(^|\s)gap-6/')
+        ->and(substr_count($html, 'data-site-header'))->toBe(1);
+
+    // เมนูเดสก์ท็อป 6 ข้อ (ใน nav แรก) ทุกข้อมี whitespace-nowrap
+    $desktop = explode('</nav>', $html)[0];
+    preg_match_all('/<a href="[^"]*"[^>]*class="([^"]*)">([^<]+)<\/a>/', $desktop, $items, PREG_SET_ORDER);
+    $menu = array_values(array_filter($items, fn ($m) => $m[2] !== 'เรือไปเกาะ'));
+    expect(array_column($menu, 2))->toBe(['หน้าแรก', 'จองตั๋ว', 'ตารางเรือ', 'ข้อมูลท่าเรือ', 'ตรวจสอบการจอง / แจ้งโอนเงิน', 'ช่วยเหลือ']);
+    foreach ($menu as $m) {
+        expect($m[1])->toContain('whitespace-nowrap');
+    }
+    // ข้อที่เลือกอยู่ยังเน้นเหมือนเดิม
+    expect($html)->toMatch('/aria-current="page"\s+class="[^"]*whitespace-nowrap[^"]*text-primary[^"]*">จองตั๋ว</');
+});
+
+it('layouts/app: หน้าแรกเลือก "หน้าแรก" (aria-current) · หน้าตรวจสอบการจองเลือก "ตรวจสอบการจอง / แจ้งโอนเงิน" ไม่ใช่ "หน้าแรก" · มี aria-current เดียวในเมนูเดสก์ท็อป', function () {
+    $home = $this->get(route('home'))->assertOk()->getContent();
+    expect(substr_count($home, 'aria-current="page"'))->toBe(1)
+        ->and($home)->toMatch('/aria-current="page"\s+class="border-b-2 border-primary pb-1 text-primary">หน้าแรก</')
+        ->toMatch('/<a href="[^"]*"\s+class="hover:text-primary">ตรวจสอบการจอง \/ แจ้งโอนเงิน<\/a>/');
+
+    $lookup = $this->get(route('booking.lookup'))->assertOk()->getContent();
+    expect(substr_count($lookup, 'aria-current="page"'))->toBe(1)
+        ->and($lookup)->toMatch('/aria-current="page"\s+class="border-b-2 border-primary pb-1 text-primary">ตรวจสอบการจอง \/ แจ้งโอนเงิน</')
+        ->toMatch('/<a href="[^"]*"\s+class="hover:text-primary">หน้าแรก<\/a>/')
+        ->not->toMatch('/aria-current="page"[^>]*>หน้าแรก</');
+});
+
+it('ตั๋ว (booking-ticket): ชื่อท่าใช้ port_name ตัดบรรทัดได้หลัง "ท่าเรือ" เท่านั้น ข้อความชื่อท่าเดิมครบ', function () {
+    $b = rspvBooking('confirmed');
+    $html = $this->get(route('booking.show', $b->access_token))->assertOk()->getContent();
+
+    $origin = $b->legs->first()->trip->route->origin->name;
+    $dest = $b->legs->first()->trip->route->destination->name;
+    expect($html)->toContain((string) port_name($origin))->toContain((string) port_name($dest))
+        ->toContain('<p class="text-sm leading-snug">'.port_name($origin).'</p>')
+        ->toContain('<p class="text-sm leading-snug">'.port_name($dest).'</p>');
+    $this->get(route('booking.show', $b->access_token))->assertSeeText($origin)->assertSeeText($dest);
+});
+
+it('หน้าสถานะ: ลิงก์ "สำหรับเจ้าหน้าที่" ใช้คอนเทนเนอร์ max-w-6xl px-4 เดียวกับเครดิตภาพ (แนวเดียวกันบนจอกว้าง) · ลิงก์ไป /login เดิม', function () {
+    $html = $this->get(route('booking.show', rspvBooking('confirmed')->access_token))->assertOk()->getContent();
+
+    expect($html)->toContain('<p class="mx-auto max-w-6xl px-4 pb-3 text-sm text-slate-500"><a class="underline" href="'.route('login').'">สำหรับเจ้าหน้าที่</a></p>')
+        ->and(substr_count($html, 'สำหรับเจ้าหน้าที่'))->toBe(1)
+        ->and(file_get_contents(resource_path('views/components/cover-credits.blade.php')))->toContain('mx-auto max-w-6xl px-4');
+});

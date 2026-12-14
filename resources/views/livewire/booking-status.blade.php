@@ -192,7 +192,7 @@
   </div>
 
     <footer class="border-t border-slate-200 pt-4 split:border-t-0 split:pt-2">
-        <p class="px-4 pb-3 text-sm text-slate-500"><a class="underline" href="{{ route('login') }}">สำหรับเจ้าหน้าที่</a></p>
+        <p class="mx-auto max-w-6xl px-4 pb-3 text-sm text-slate-500"><a class="underline" href="{{ route('login') }}">สำหรับเจ้าหน้าที่</a></p>
         <x-cover-credits />
     </footer>
 </div>
