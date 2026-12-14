@@ -35,7 +35,7 @@ class Passengers extends Component
 
         return view('livewire.admin.passengers', [
             'trips' => $trips, 'trip' => $trip, 'legs' => $legs,
-            'confirmedPax' => $legs->where('booking.booking_status', 'confirmed')->sum('passengers'),
+            'confirmedPax' => $legs->where('booking.booking_status', 'confirmed')->sum(fn ($l) => $l->people()),
         ])->layout('layouts::admin', ['title' => 'ผู้โดยสารตามรอบ']);
     }
 }

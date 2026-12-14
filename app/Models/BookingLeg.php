@@ -8,8 +8,27 @@ class BookingLeg extends Model
 {
     protected $guarded = [];
 
+    /**
+     * จำนวน "คน" บนเรือ (นับเด็กเล็กนั่งตักด้วย) สำหรับ query รวมยอด — ข้อมูลเก่าที่ headcount เป็น null ใช้ passengers
+     * ระบุชื่อตารางเต็มเพราะตาราง bookings ก็มีคอลัมน์ passengers (กันกำกวมเวลา join)
+     * ที่นั่งที่กันไว้ยังเป็น booking_legs.passengers (takeSeats/release ใช้ค่านั้น ไม่เกี่ยวกับค่านี้)
+     */
+    public const PEOPLE_SQL = 'COALESCE(booking_legs.headcount, booking_legs.passengers)';
+
     public function booking() { return $this->belongsTo(Booking::class); }
     public function trip() { return $this->belongsTo(Trip::class); }
+
+    /** จำนวนคนบนเรือของขานี้ (ผู้ใหญ่ + เด็กทุกคน รวมเด็กเล็กนั่งตัก); ข้อมูลเก่าที่ headcount เป็น null ใช้ passengers */
+    public function people(): int
+    {
+        return (int) ($this->headcount ?? $this->passengers);
+    }
+
+    /** ข้อความ "(ใช้ M ที่นั่ง)" เฉพาะเมื่อที่นั่งไม่เท่าจำนวนคน (รูปแบบเดียวกับตั๋ว) ไม่เช่นนั้นว่าง */
+    public function seatsNote(): string
+    {
+        return (int) $this->passengers !== $this->people() ? '(ใช้ '.(int) $this->passengers.' ที่นั่ง)' : '';
+    }
 
     /**
      * รายการราคาของขานี้จากค่าที่แช่แข็งไว้ตอนจอง: [label, count, unit, amount] เฉพาะกลุ่มที่มีจำนวน

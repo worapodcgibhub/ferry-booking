@@ -14,10 +14,10 @@ class Dashboard extends Component
         $today = now()->toDateString();
         $trips = Trip::with('route.origin', 'route.destination')->whereDate('departs_at', $today)->orderBy('departs_at')->get();
 
-        // ผู้โดยสารที่ยืนยันแล้วของรอบวันนี้
+        // ผู้โดยสาร (จำนวนคน รวมเด็กเล็กนั่งตัก) ที่ยืนยันแล้วของรอบวันนี้ — ที่นั่งที่กันไว้แสดงแยกจาก seats_taken
         $confirmed = BookingLeg::whereIn('trip_id', $trips->pluck('id'))
             ->whereHas('booking', fn ($q) => $q->where('booking_status', 'confirmed'))
-            ->selectRaw('trip_id, SUM(passengers) as pax')->groupBy('trip_id')->pluck('pax', 'trip_id');
+            ->selectRaw('trip_id, SUM('.BookingLeg::PEOPLE_SQL.') as pax')->groupBy('trip_id')->pluck('pax', 'trip_id');
 
         return view('livewire.admin.dashboard', [
             'waiting' => Booking::where('booking_status', 'pending')->where('payment_status', 'submitted')->count(),

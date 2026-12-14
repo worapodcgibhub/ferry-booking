@@ -18,7 +18,7 @@
                 <tbody class="divide-y">
                 @forelse ($legs as $l)
                     <tr wire:key="l-{{ $l->id }}"><td class="p-3"><a class="font-bold text-primary underline" href="{{ route('admin.bookings.show', $l->booking_id) }}">{{ $l->booking->reference }}</a></td>
-                        <td>{{ $l->booking->contact_name }}</td><td>{{ $l->booking->contact_phone }}</td><td>{{ $l->passengers }}</td>
+                        <td>{{ $l->booking->contact_name }}</td><td>{{ $l->booking->contact_phone }}</td><td>{{ $l->people() }}@if ($l->seatsNote() !== '')<span class="block text-sm font-normal text-slate-600">{{ $l->seatsNote() }}</span>@endif</td>
                         <td>{{ $l->direction === 'return' ? 'กลับ' : 'ไป' }}</td><td>{{ $l->booking->booking_status_label }} / {{ $l->booking->payment_status_label }}</td></tr>
                 @empty
                     <tr><td colspan="6" class="p-4 text-slate-500">ยังไม่มีรายการจองในรอบนี้</td></tr>
