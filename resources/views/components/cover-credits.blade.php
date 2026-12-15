@@ -6,8 +6,8 @@
         : collect();
 @endphp
 @if ($islands->isNotEmpty())
-    <div class="mx-auto max-w-6xl px-4 pb-6 text-xs leading-relaxed text-slate-500" data-cover-credits>
-        <span class="font-semibold">เครดิตภาพปก (Wikimedia Commons):</span>
+    <div class="mx-auto max-w-6xl px-4 pb-2 text-[11px] leading-relaxed text-slate-500" data-cover-credits>
+        <span>เครดิตภาพปก (Wikimedia Commons):</span>
         @foreach ($islands as $island)
             @php($c = $credits[$island->cover_path])
             {{ $island->name }} —

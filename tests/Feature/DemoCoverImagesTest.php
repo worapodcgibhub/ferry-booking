@@ -3,6 +3,7 @@
 use App\Livewire\Home;
 use App\Models\Island;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -37,14 +38,16 @@ it('seeder คัดลอกภาพเข้า storage และตั้ง
     expect(Storage::disk('public')->get('covers/koh-mak.jpg'))->toBe('ของแอดมิน');
 });
 
-it('ท้ายหน้าเว็บแสดงเครดิตผู้ถ่ายและสัญญาอนุญาตของภาพที่ใช้อยู่', function () {
+// H2a: เครดิตไม่แสดงในหน้าใดแล้ว (ไม่เรียก <x-cover-credits /> ใน layout) แต่ component และ config ยังอยู่ จึงตรวจที่ตัว component โดยตรง
+it('component cover-credits (ไม่ได้ใช้ในหน้าใด) ยังแสดงเครดิตผู้ถ่ายและสัญญาอนุญาตของภาพที่ใช้อยู่ · หน้าแรกไม่เรียกใช้', function () {
     Storage::fake('public');
     $this->seed(DatabaseSeeder::class);
 
-    $this->get('/')->assertOk()
-        ->assertSee('เครดิตภาพปก')->assertSee('Sry85')->assertSee('CC BY-SA 3.0')
-        ->assertSee('Vyacheslav Argenberg')->assertSee('CC BY 4.0')
-        ->assertSee('commons.wikimedia.org', false)->assertSee('creativecommons.org/licenses/by/4.0/', false);
+    $html = Blade::render('<x-cover-credits />');
+    expect($html)->toContain('เครดิตภาพปก')->toContain('Sry85')->toContain('CC BY-SA 3.0')
+        ->toContain('Vyacheslav Argenberg')->toContain('CC BY 4.0')
+        ->toContain('commons.wikimedia.org')->toContain('creativecommons.org/licenses/by/4.0/');
+    $this->get('/')->assertOk()->assertDontSee('เครดิตภาพปก')->assertDontSee('Sry85');
 });
 
 it('เกาะที่เปลี่ยนเป็นภาพของตัวเองแล้ว เครดิตของเกาะนั้นหายไป เกาะอื่นยังอยู่', function () {
@@ -52,10 +55,11 @@ it('เกาะที่เปลี่ยนเป็นภาพของต�
     $this->seed(DatabaseSeeder::class);
     Island::where('slug', 'koh-kood')->update(['cover_path' => 'covers/uploaded-by-admin.jpg']);
 
-    $this->get('/')->assertOk()->assertDontSee('Sry85')->assertDontSee('CC BY-SA 3.0')->assertSee('Vyacheslav Argenberg');
+    $html = Blade::render('<x-cover-credits />');
+    expect($html)->not->toContain('Sry85')->not->toContain('CC BY-SA 3.0')->toContain('Vyacheslav Argenberg');
 
     Island::where('slug', 'koh-mak')->update(['is_active' => false]);
-    $this->get('/')->assertOk()->assertDontSee('เครดิตภาพปก'); // ไม่มีเกาะที่ใช้ภาพมีเครดิตเหลือ
+    expect(Blade::render('<x-cover-credits />'))->not->toContain('เครดิตภาพปก'); // ไม่มีเกาะที่ใช้ภาพมีเครดิตเหลือ
 });
 
 it('หน้าแรกใช้ภาพปกจริงของเกาะเป็นภาพหลัก และสลับเกาะแล้วภาพเปลี่ยนตาม', function () {

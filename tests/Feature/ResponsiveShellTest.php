@@ -400,11 +400,11 @@ it('site-header: เมนูทุกข้อ whitespace-nowrap (ไม่ต�
     expect($nav[1] ?? '')->toContain('gap-3')->toContain('lg:gap-6')->not->toMatch('/(^|\s)gap-6/')
         ->and(substr_count($html, 'data-site-header'))->toBe(1);
 
-    // เมนูเดสก์ท็อป 6 ข้อ (ใน nav แรก) ทุกข้อมี whitespace-nowrap
+    // เมนูเดสก์ท็อป 5 ข้อ (ใน nav แรก) ทุกข้อมี whitespace-nowrap
     $desktop = explode('</nav>', $html)[0];
     preg_match_all('/<a href="[^"]*"[^>]*class="([^"]*)">([^<]+)<\/a>/', $desktop, $items, PREG_SET_ORDER);
     $menu = array_values(array_filter($items, fn ($m) => $m[2] !== 'เรือไปเกาะ'));
-    expect(array_column($menu, 2))->toBe(['หน้าแรก', 'จองตั๋ว', 'ตารางเรือ', 'ข้อมูลท่าเรือ', 'ตรวจสอบการจอง / แจ้งโอนเงิน', 'ช่วยเหลือ']);
+    expect(array_column($menu, 2))->toBe(['หน้าแรก', 'จองตั๋ว', 'ตารางเรือ', 'ข้อมูลท่าเรือ', 'ตรวจสอบการจอง / แจ้งโอนเงิน']);
     foreach ($menu as $m) {
         expect($m[1])->toContain('whitespace-nowrap');
     }
@@ -438,12 +438,14 @@ it('ตั๋ว (booking-ticket): ชื่อท่าใช้ port_name ต�
     $this->get(route('booking.show', $b->access_token))->assertSeeText($origin)->assertSeeText($dest);
 });
 
-it('หน้าสถานะ: ลิงก์ "สำหรับเจ้าหน้าที่" ใช้คอนเทนเนอร์ max-w-6xl px-4 เดียวกับเครดิตภาพ (แนวเดียวกันบนจอกว้าง) · ลิงก์ไป /login เดิม', function () {
+it('หน้าสถานะ: ลิงก์ "สำหรับเจ้าหน้าที่" อยู่ในแถว data-footer-legal (คอนเทนเนอร์ max-w-6xl px-4) · ไป /login เดิม · มี 1 ครั้ง', function () {
     $html = $this->get(route('booking.show', rspvBooking('confirmed')->access_token))->assertOk()->getContent();
 
-    expect($html)->toContain('<p class="mx-auto max-w-6xl px-4 pb-3 text-sm text-slate-500"><a class="underline" href="'.route('login').'">สำหรับเจ้าหน้าที่</a></p>')
+    expect($html)->toContain('data-footer-legal')
+        ->and(substr_count($html, 'data-footer-legal'))->toBe(1)
+        ->and($html)->toMatch('/data-footer-legal>\s*<p>© 2026 เรือไปเกาะ<\/p>\s*<a class="underline hover:text-slate-600" href="'.preg_quote(route('login'), '/').'">สำหรับเจ้าหน้าที่<\/a>/')
         ->and(substr_count($html, 'สำหรับเจ้าหน้าที่'))->toBe(1)
-        ->and(file_get_contents(resource_path('views/components/cover-credits.blade.php')))->toContain('mx-auto max-w-6xl px-4');
+        ->and(file_get_contents(resource_path('views/components/site-footer-legal.blade.php')))->toContain('mx-auto flex max-w-6xl')->not->toContain('md:');
 });
 
 // ---- R4a/R4b: site-header ตัวเดียว nav เดียว + แฮมเบอร์เกอร์ต่ำกว่า split (768px) ----
@@ -455,7 +457,7 @@ it('site-header: nav เดียว (id site-nav) ลิงก์เมนู�
         ->and(substr_count($html, 'data-site-header'))->toBe(1)
         ->and($html)->toMatch('/<nav id="site-nav" aria-label="เมนูเว็บไซต์" class="hidden [^"]*\bsplit:flex\b[^"]*"/')
         ->not->toContain('x-show')->not->toContain('x-cloak');
-    foreach ([route('home'), route('reserve'), route('home').'#schedule', route('home').'#ports', route('booking.lookup'), route('home').'#help'] as $href) {
+    foreach ([route('home'), route('reserve'), route('home').'#schedule', route('home').'#ports', route('booking.lookup')] as $href) {
         // โลโก้ใช้ href หน้าแรกอีกหนึ่งตัว จึงนับเฉพาะลิงก์ใน nav
         $nav = substr($html, strpos($html, '<nav'));
         expect(substr_count($nav, 'href="'.$href.'"'))->toBe(1);
@@ -473,7 +475,7 @@ it('site-header: ปุ่มแฮมเบอร์เกอร์ type=button
         ->toContain('x-ref="menuBtn"')->toContain('@click="open = !open"')
         ->and($html)->toContain('id="site-nav"')
         ->toContain('@click.outside="open = false"')->toContain('@keydown.escape.window="if (open) { open = false; $refs.menuBtn.focus() }"')
-        ->and(substr_count($html, '@click="open = false"'))->toBe(6)
+        ->and(substr_count($html, '@click="open = false"'))->toBe(5)
         // ลำดับ Tab: โลโก้ → ปุ่ม → ลิงก์เมนู
         ->and(strpos($html, 'เรือไปเกาะ</span>'))->toBeLessThan(strpos($html, '<button'))
         ->and(strpos($html, '<button'))->toBeLessThan(strpos($html, '<nav'));
@@ -508,7 +510,7 @@ it('R4b: หน้าแรกและหน้าตรวจสอบกา�
         ->toMatch('/aria-current="page"\s+class="[^"]*">'.preg_quote($current, '/').'</')
         ;
     $nav = substr($html, strpos($html, '<nav id="site-nav"'), strpos($html, '</nav>', strpos($html, '<nav id="site-nav"')) - strpos($html, '<nav id="site-nav"'));
-    expect(preg_match_all('/<a href=/', $nav))->toBe(6);
+    expect(preg_match_all('/<a href=/', $nav))->toBe(5);
 
     // site-header ไม่เหลือจุดตัด lg สำหรับแฮมเบอร์เกอร์/การแสดง nav (lg ใช้แค่ช่องไฟ gap-6)
     $src = file_get_contents(resource_path('views/components/site-header.blade.php'));

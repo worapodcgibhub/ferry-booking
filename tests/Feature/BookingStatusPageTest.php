@@ -13,7 +13,7 @@ use Livewire\Livewire;
 
 /*
  * หน้าสถานะการจอง/ชำระเงิน/แนบสลิปที่ลูกค้าเห็น (ขั้น 7A): ข้อมูลบัญชีมาจาก config (.env) เท่านั้น
- * ไม่มีข้อความระบบทดสอบ ยังมีเครดิตภาพปก และวันที่เป็นตัวเลข ค.ศ.
+ * ไม่มีข้อความระบบทดสอบ ไม่แสดงเครดิตภาพปก (H2a) และวันที่เป็นตัวเลข ค.ศ.
  */
 beforeEach(function () {
     Storage::fake('public');
@@ -137,11 +137,11 @@ it('ไม่มีข้อความระบบทดสอบบนหน�
     $this->get($url)->assertOk()->assertDontSee('ระบบทดสอบ')->assertDontSee('ข้อมูลทดสอบ')->assertDontSee('ข้อมูลสมมติ');
 })->with(['booking', '/', '/booking-lookup']);
 
-it('เครดิตภาพปกยังแสดงที่ท้ายหน้าสถานะการจองและหน้าแรก', function (string $path) {
+it('เครดิตภาพปกไม่แสดงที่ท้ายหน้าสถานะการจองและหน้าแรก (H2a: เอาออกจากการแสดงผล)', function (string $path) {
     $url = $path === 'booking' ? route('booking.show', stBooking()->access_token) : $path;
 
-    $this->get($url)->assertOk()->assertSee('data-cover-credits', false)
-        ->assertSee('Sry85')->assertSee('CC BY-SA 3.0')->assertSee('Vyacheslav Argenberg')->assertSee('CC BY 4.0');
+    $this->get($url)->assertOk()->assertDontSee('data-cover-credits', false)->assertDontSee('เครดิตภาพปก')
+        ->assertDontSee('Sry85')->assertDontSee('Vyacheslav Argenberg');
 })->with(['booking', '/']);
 
 it('เหลือเวลาเกิน 2 ชั่วโมง (ขอหลักฐานใหม่): บอกเป็นชั่วโมง ไม่นับเป็นนาทีหลักพัน', function () {

@@ -17,7 +17,6 @@
         'schedule' => [route('home').'#schedule', 'ตารางเรือ'],
         'ports' => [route('home').'#ports', 'ข้อมูลท่าเรือ'],
         'lookup' => [route('booking.lookup'), 'ตรวจสอบการจอง / แจ้งโอนเงิน'],
-        'help' => [route('home').'#help', 'ช่วยเหลือ'],
     ];
 @endphp
 <header {{ $attributes->class('sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur') }} data-site-header

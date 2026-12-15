@@ -12,14 +12,9 @@
 
     {{ $slot }}
 
-    <footer id="help" class="mt-12 border-t border-slate-200 bg-white">
-        <div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-slate-600 md:flex-row md:justify-between">
-            <p>ช่วยเหลือ: จองแล้วโอนเงินเอง → แจ้งโอนพร้อมแนบสลิปภายในเวลาที่กำหนด → ทีมงานตรวจยอด → ยืนยันทางอีเมล
-                · โอนทีหลังหรือปิดหน้าไปแล้ว <a class="font-bold text-primary underline" href="{{ route('booking.lookup') }}">ตรวจสอบการจอง / แจ้งโอนเงิน</a> ด้วยเลขอ้างอิงและเบอร์โทรหรืออีเมลที่ใช้จอง</p>
-            <p class="shrink-0"><a class="underline" href="{{ route('login') }}">สำหรับเจ้าหน้าที่</a></p>
-        </div>
-        <x-contact-line class="mx-auto mb-4 max-w-6xl px-4" />
-        <x-cover-credits />
+    <footer class="mt-12 border-t border-slate-200 bg-white">
+        <x-contact-line class="mx-auto mt-6 mb-2 max-w-6xl px-4" />
+        <x-site-footer-legal />
     </footer>
 </body>
 </html>

@@ -153,7 +153,7 @@
     </section>
 
     {{-- ตารางเรือ (ดูอย่างเดียว ทางเข้าจองมีทางเดียวคือกล่องค้นหา) --}}
-    <section id="schedule" class="mx-auto mt-10 max-w-6xl px-4">
+    <section id="schedule" class="mx-auto mt-10 scroll-mt-20 max-w-6xl px-4">
         <h2 class="mb-3 text-2xl font-extrabold">ตารางเรือ <span class="whitespace-nowrap">{{ $island?->name }}</span></h2>
         @if (empty($schedule['columns']))
             <div class="card p-6 text-slate-500">ยังไม่มีเส้นทางนี้</div>
@@ -183,7 +183,7 @@
     </section>
 
     {{-- คู่มือท่าเรือ --}}
-    <section id="ports" class="mx-auto mt-10 max-w-6xl px-4">
+    <section id="ports" class="mx-auto mt-10 scroll-mt-20 max-w-6xl px-4">
         <h2 class="mb-3 text-2xl font-extrabold">คู่มือท่าเรือ</h2>
         <div class="grid gap-4 md:grid-cols-2">
             @foreach ($guidePorts as $p)

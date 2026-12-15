@@ -88,14 +88,13 @@ it('จำกัดตามเลขอ้างอิงด้วย: เป�
     lookup($b->reference, '0812345678')->assertNoRedirect()->assertSee('ลองค้นหาหลายครั้งเกินไป');
 });
 
-it('เมนูบน (เดสก์ท็อป+มือถือ) และ footer มีลิงก์ตรวจสอบการจอง / แจ้งโอนเงิน', function () {
+it('เมนูบน (เดสก์ท็อป+มือถือ) มีลิงก์ตรวจสอบการจอง / แจ้งโอนเงิน 1 ลิงก์ · footer ไม่มีลิงก์นี้', function () {
     $html = $this->get('/')->assertOk()->getContent();
-    // R4: เมนูบนเดสก์ท็อป+มือถือเป็น nav เดียว (site-nav) → ลิงก์ในเมนู 1 + footer 1
+    // R4: เมนูบนเดสก์ท็อป+มือถือเป็น nav เดียว (site-nav) → ลิงก์ในเมนู 1 · H2a: footer ไม่มีลิงก์นี้แล้ว
     $nav = substr($html, strpos($html, '<nav id="site-nav"'), strpos($html, '</nav>', strpos($html, '<nav id="site-nav"')) - strpos($html, '<nav id="site-nav"'));
     $footer = substr($html, strpos($html, '<footer'));
     expect(substr_count($nav, 'href="'.route('booking.lookup').'"'))->toBe(1)
-        ->and(substr_count($footer, 'href="'.route('booking.lookup').'"'))->toBeGreaterThanOrEqual(1)
-        ->and(substr_count($html, route('booking.lookup')))->toBeGreaterThanOrEqual(2)
+        ->and(substr_count($footer, 'href="'.route('booking.lookup').'"'))->toBe(0)
         ->and($html)->toContain('ตรวจสอบการจอง / แจ้งโอนเงิน');
     $this->get(route('booking.lookup'))->assertOk()->assertSee('เลขอ้างอิงการจอง');
 });
