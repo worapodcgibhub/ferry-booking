@@ -387,7 +387,6 @@ class Home extends Component
 
         $schedule = $this->schedule($island, $routes, $route);
 
-        $guidePorts = $routes->flatMap(fn ($r) => [$r->origin, $r->destination])->unique('id')->values();
         $childPlan = $this->childPlan();
 
         return view('livewire.home', [
@@ -402,7 +401,6 @@ class Home extends Component
             // เพดานวันที่เลือกได้ = ค่าเดียวกับที่ /reserve ใช้ (ReserveSearch: booking_max_advance_days)
             'maxDate' => ReserveSearch::lastBookableDate()->toDateString(),
             'childMaxAge' => (int) config('ferry.child_max_age'),
-            'guidePorts' => $guidePorts,
         ])->layout('layouts::app', ['title' => ($island?->headline_text ?? 'จองเรือไปเกาะ').' — เรือไปเกาะ']);
     }
 }

@@ -15,7 +15,7 @@
         'home' => [route('home'), 'หน้าแรก'],
         'reserve' => [route('reserve'), 'จองตั๋ว'],
         'schedule' => [route('home').'#schedule', 'ตารางเรือ'],
-        'ports' => [route('home').'#ports', 'ข้อมูลท่าเรือ'],
+        'ports' => [route('home').'#ports', 'ข่าวสารและบทความ'],
         'lookup' => [route('booking.lookup'), 'ตรวจสอบการจอง / แจ้งโอนเงิน'],
     ];
 @endphp

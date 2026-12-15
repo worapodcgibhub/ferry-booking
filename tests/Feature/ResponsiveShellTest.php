@@ -404,7 +404,7 @@ it('site-header: เมนูทุกข้อ whitespace-nowrap (ไม่ต�
     $desktop = explode('</nav>', $html)[0];
     preg_match_all('/<a href="[^"]*"[^>]*class="([^"]*)">([^<]+)<\/a>/', $desktop, $items, PREG_SET_ORDER);
     $menu = array_values(array_filter($items, fn ($m) => $m[2] !== 'เรือไปเกาะ'));
-    expect(array_column($menu, 2))->toBe(['หน้าแรก', 'จองตั๋ว', 'ตารางเรือ', 'ข้อมูลท่าเรือ', 'ตรวจสอบการจอง / แจ้งโอนเงิน']);
+    expect(array_column($menu, 2))->toBe(['หน้าแรก', 'จองตั๋ว', 'ตารางเรือ', 'ข่าวสารและบทความ', 'ตรวจสอบการจอง / แจ้งโอนเงิน']);
     foreach ($menu as $m) {
         expect($m[1])->toContain('whitespace-nowrap');
     }

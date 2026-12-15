@@ -182,22 +182,27 @@
         @endif
     </section>
 
-    {{-- คู่มือท่าเรือ --}}
+    {{-- ข่าวสารและบทความ (เมนู "ข่าวสารและบทความ" ชี้ #ports): การ์ดบทความ 3 ใบ (ข้อมูลคงที่ ยังไม่มีหน้าบทความ จึงคลิกไม่ได้) --}}
+    {{-- กำหนดข้อมูลแบบบรรทัดเดียวเหมือนจุดอื่นในไฟล์นี้ (ห้ามใช้แบบบล็อกปิดท้าย เพราะ Blade จะจับคู่ผิดกับตัวบรรทัดเดียวด้านบน) --}}
+    @php($articles = [
+            ['title' => 'ท่าเรือแหลมศอก', 'img' => 'images/articles/laemsok.jpg', 'alt' => 'ภาพประกอบ: ผู้โดยสารเดินบนทางเดินท่าเรือไปขึ้นเรือ',
+                'intro' => 'ท่าเรือสำหรับเดินทางสู่เกาะกูดและเกาะหมาก'],
+            ['title' => 'เตรียมตัวก่อนขึ้นเรือ', 'img' => 'images/articles/prepare.jpg', 'alt' => 'ภาพประกอบ: ผู้โดยสารเตรียมขึ้นเรือที่ท่า',
+                'intro' => 'เช็กของที่ควรพกและเอกสารการจองให้พร้อม เพื่อขึ้นเรือได้สะดวก'],
+            ['title' => 'เที่ยวเกาะกูด / เกาะหมาก', 'img' => 'images/articles/trip.jpg', 'alt' => 'ภาพมุมสูงเกาะที่ปกคลุมด้วยป่าเขียว ทะเลสีฟ้าครามมีเรือลำเล็ก และเมฆขาวบนท้องฟ้า',
+                'intro' => 'ไอเดียเที่ยวทะเลสองเกาะ เล่นน้ำ ชมธรรมชาติ และพักผ่อนริมหาด'],
+    ])
     <section id="ports" class="mx-auto mt-10 scroll-mt-20 max-w-6xl px-4">
-        <h2 class="mb-3 text-2xl font-extrabold">คู่มือท่าเรือ</h2>
-        <div class="grid gap-4 md:grid-cols-2">
-            @foreach ($guidePorts as $p)
-                <div class="card flex gap-4 p-4" wire:key="p-{{ $p->id }}">
-                    <div class="flex h-24 w-24 shrink-0 items-center justify-center rounded-control bg-sea-100 text-sea">
-                        <svg class="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        <h2 class="mb-3 text-2xl font-extrabold">ข่าวสารและบทความ</h2>
+        <div class="grid gap-4 split:grid-cols-3">
+            @foreach ($articles as $art)
+                <article class="card overflow-hidden" data-article-card>
+                    <img src="{{ asset($art['img']) }}" alt="{{ $art['alt'] }}" width="1200" height="800" loading="lazy" class="aspect-[3/2] w-full object-cover">
+                    <div class="p-4">
+                        <h3 class="text-lg font-extrabold">{{ $art['title'] }}</h3>
+                        <p class="mt-1 text-sm text-slate-600">{{ $art['intro'] }}</p>
                     </div>
-                    <div class="min-w-0">
-                        <h3 class="text-lg font-extrabold">{{ $p->name }}</h3>
-                        <p class="text-sm text-slate-600">{{ $p->location }}</p>
-                        @if ($p->boarding_point)<p class="mt-1 text-sm"><b>{{ $p->boarding_point }}</b>@if($p->note) · {{ $p->note }}@endif</p>@endif
-                        @if ($p->map_url)<a href="{{ $p->map_url }}" target="_blank" rel="noopener" class="mt-1 inline-block text-sm font-semibold text-primary underline">ดูแผนที่</a>@endif
-                    </div>
-                </div>
+                </article>
             @endforeach
         </div>
     </section>
